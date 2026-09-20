@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/result/app_result.dart';
@@ -16,14 +18,26 @@ class AuthCubit extends Cubit<AuthState> {
     required GetCurrentSession getCurrentSessionUseCase,
     required SignIn signInUseCase,
     required SignOut signOutUseCase,
+    required Stream<void> logoutStream,
   }) : _getCurrentSessionUseCase = getCurrentSessionUseCase,
        _signInUseCase = signInUseCase,
        _signOutUseCase = signOutUseCase,
-       super(const AuthInitial());
+       super(const AuthInitial()) {
+    _logoutSubscription = logoutStream.listen((_) {
+      emit(const Unauthenticated());
+    });
+  }
 
   final GetCurrentSession _getCurrentSessionUseCase;
   final SignIn _signInUseCase;
   final SignOut _signOutUseCase;
+  late final StreamSubscription<void> _logoutSubscription;
+
+  @override
+  Future<void> close() {
+    _logoutSubscription.cancel();
+    return super.close();
+  }
 
   Future<void> initialize() async {
     emit(const AuthLoading());
@@ -70,13 +84,18 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> signOut() async {
-    emit(const AuthLoading());
-    final result = await _signOutUseCase(const NoParams());
-    switch (result) {
-      case Success<void>():
-        emit(const Unauthenticated());
-      case FailureResult<void>(failure: final failure):
-        emit(AuthFailureState(failure.message));
-    }
+    final currentState = state;
+    if (currentState is! Authenticated) return;
+
+    final session = currentState.session;
+    
+    // UX: Emitir inmediatamente para que la UI navegue al instante
+    emit(const Unauthenticated());
+
+    // La limpieza de sesión en SecureStorage se hace primero dentro del repositorio
+    // Y luego hace la petición HTTP en background.
+    await _signOutUseCase(
+      SignOutParams(refreshToken: session.refreshToken),
+    );
   }
 }

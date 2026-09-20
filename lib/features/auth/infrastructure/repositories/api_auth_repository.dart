@@ -115,12 +115,79 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AppResult<void>> signOut() async {
+  Future<AppResult<AuthSession>> refreshSession(String refreshToken) async {
     try {
-      await _storage.clearSession();
-      return const Success(null);
+      final response = await _client.post<Map<String, dynamic>>(
+        'auth/refresh',
+        data: {'refreshToken': refreshToken},
+      );
+
+      final data = response.data;
+      if (data == null) {
+        return const FailureResult(ServerFailure());
+      }
+
+      final userData = data['user'] as Map<String, dynamic>;
+      final user = User(
+        id: userData['userId'] as String,
+        email: userData['email'] as String,
+        status: userData['status'] as String,
+        displayName: userData['fullName'] as String?,
+      );
+
+      final expiresIn = data['expiresIn'] as int;
+      final expiresAt = DateTime.now().add(Duration(seconds: expiresIn));
+
+      final session = AuthSession(
+        user: user,
+        accessToken: data['accessToken'] as String,
+        idToken: data['idToken'] as String,
+        refreshToken: data['refreshToken'] as String,
+        tokenType: data['tokenType'] as String? ?? 'Bearer',
+        expiresAt: expiresAt,
+      );
+
+      await _storage.saveSession(session);
+
+      return Success(session);
+    } on DioException catch (e) {
+      if (e.response != null) {
+        final statusCode = e.response!.statusCode;
+        if (statusCode == 401) {
+          return const FailureResult(SessionExpiredFailure());
+        } else if (statusCode == 403) {
+          return const FailureResult(SessionRevokedFailure());
+        } else if (statusCode == 404) {
+          return const FailureResult(UserNotFoundFailure());
+        }
+      }
+      return const FailureResult(ServerFailure());
     } catch (_) {
       return const FailureResult(ServerFailure());
     }
+  }
+
+  @override
+  Future<AppResult<void>> signOut({
+    required String refreshToken,
+    String? sessionId,
+    bool allDevices = false,
+  }) async {
+    // UX Optimización: Borrar la sesión local inmediatamente
+    await _storage.clearSession();
+
+    try {
+      await _client.post<void>(
+        'auth/logout',
+        data: {
+          'refreshToken': refreshToken,
+          if (sessionId != null) 'sessionId': sessionId,
+          'allDevices': allDevices,
+        },
+      );
+    } catch (_) {
+      // Ignorar fallos de red en el logout, lo importante es que se borró localmente
+    }
+    return const Success(null);
   }
 }
