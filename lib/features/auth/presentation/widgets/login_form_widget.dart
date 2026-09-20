@@ -86,6 +86,13 @@ class LoginFormWidget extends HookWidget {
                 isPassword: true,
                 validator: (value) => Password(value ?? '').validate(),
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => context.push('/forgot-password'),
+                  child: Text(l10n.forgotPasswordLink),
+                ),
+              ),
               if (errorMessage != null) ...[
                 const SizedBox(height: 16),
                 Text(

@@ -75,6 +75,45 @@ class AppLocalizationsEs extends AppLocalizations {
   String get orContinueWith => 'O CONTINUAR CON';
 
   @override
+  String get forgotPasswordLink => '¿Olvidaste tu contraseña?';
+
+  @override
+  String get forgotPasswordTitle => 'Recuperar Contraseña';
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'Ingresa tu correo para recibir un código de recuperación';
+
+  @override
+  String get sendCodeButton => 'Enviar código';
+
+  @override
+  String get resetPasswordTitle => 'Nueva Contraseña';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Ingresa el código que enviamos a tu correo y tu nueva contraseña';
+
+  @override
+  String get codeLabel => 'Código de verificación';
+
+  @override
+  String get codeHint => '123456';
+
+  @override
+  String get codeErrorEmpty => 'Ingresa el código';
+
+  @override
+  String get newPasswordLabel => 'Nueva Contraseña';
+
+  @override
+  String get resetButton => 'Restablecer Contraseña';
+
+  @override
+  String get resetSuccess =>
+      'Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña.';
+
+  @override
   String get verifyEmailTitle => 'Verifica tu correo electrónico';
 
   @override

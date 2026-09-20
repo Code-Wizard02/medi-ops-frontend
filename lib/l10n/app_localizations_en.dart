@@ -73,6 +73,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orContinueWith => 'OR CONTINUE WITH';
 
   @override
+  String get forgotPasswordLink => 'Forgot your password?';
+
+  @override
+  String get forgotPasswordTitle => 'Reset Password';
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'Enter your email to receive a recovery code';
+
+  @override
+  String get sendCodeButton => 'Send code';
+
+  @override
+  String get resetPasswordTitle => 'New Password';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Enter the code we sent to your email and your new password';
+
+  @override
+  String get codeLabel => 'Verification code';
+
+  @override
+  String get codeHint => '123456';
+
+  @override
+  String get codeErrorEmpty => 'Enter the code';
+
+  @override
+  String get newPasswordLabel => 'New Password';
+
+  @override
+  String get resetButton => 'Reset Password';
+
+  @override
+  String get resetSuccess =>
+      'Password reset successfully. Sign in with your new password.';
+
+  @override
   String get verifyEmailTitle => 'Verify your email';
 
   @override

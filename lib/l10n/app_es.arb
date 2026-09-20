@@ -33,5 +33,17 @@
     "continueButton": "Continuar",
     "signUpButton": "Registrarse",
     "registrationSuccess": "Registro exitoso. Revisa tu correo para verificar la cuenta.",
-    "orContinueWith": "O CONTINUAR CON"
+    "orContinueWith": "O CONTINUAR CON",
+    "forgotPasswordLink": "¿Olvidaste tu contraseña?",
+    "forgotPasswordTitle": "Recuperar Contraseña",
+    "forgotPasswordSubtitle": "Ingresa tu correo para recibir un código de recuperación",
+    "sendCodeButton": "Enviar código",
+    "resetPasswordTitle": "Nueva Contraseña",
+    "resetPasswordSubtitle": "Ingresa el código que enviamos a tu correo y tu nueva contraseña",
+    "codeLabel": "Código de verificación",
+    "codeHint": "123456",
+    "codeErrorEmpty": "Ingresa el código",
+    "newPasswordLabel": "Nueva Contraseña",
+    "resetButton": "Restablecer Contraseña",
+    "resetSuccess": "Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña."
 }

@@ -224,6 +224,78 @@ abstract class AppLocalizations {
   /// **'OR CONTINUE WITH'**
   String get orContinueWith;
 
+  /// No description provided for @forgotPasswordLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your password?'**
+  String get forgotPasswordLink;
+
+  /// No description provided for @forgotPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Password'**
+  String get forgotPasswordTitle;
+
+  /// No description provided for @forgotPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email to receive a recovery code'**
+  String get forgotPasswordSubtitle;
+
+  /// No description provided for @sendCodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get sendCodeButton;
+
+  /// No description provided for @resetPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get resetPasswordTitle;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code we sent to your email and your new password'**
+  String get resetPasswordSubtitle;
+
+  /// No description provided for @codeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get codeLabel;
+
+  /// No description provided for @codeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'123456'**
+  String get codeHint;
+
+  /// No description provided for @codeErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code'**
+  String get codeErrorEmpty;
+
+  /// No description provided for @newPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get newPasswordLabel;
+
+  /// No description provided for @resetButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Password'**
+  String get resetButton;
+
+  /// No description provided for @resetSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset successfully. Sign in with your new password.'**
+  String get resetSuccess;
+
   /// No description provided for @verifyEmailTitle.
   ///
   /// In en, this message translates to:

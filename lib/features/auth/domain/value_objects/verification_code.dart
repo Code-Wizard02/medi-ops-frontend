@@ -16,6 +16,8 @@ class VerificationCode extends Equatable {
     return null;
   }
 
+  bool get isValid => validate() == null;
+
   @override
   List<Object?> get props => [value];
 }

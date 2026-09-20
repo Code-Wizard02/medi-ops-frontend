@@ -32,3 +32,23 @@ final class AccountNotVerifiedFailure extends AuthFailure {
 final class ServerFailure extends AuthFailure {
   const ServerFailure() : super('server_error');
 }
+
+final class SessionExpiredFailure extends AuthFailure {
+  const SessionExpiredFailure() : super('session_expired');
+}
+
+final class SessionRevokedFailure extends AuthFailure {
+  const SessionRevokedFailure() : super('session_revoked');
+}
+
+final class TooManyRequestsFailure extends AuthFailure {
+  const TooManyRequestsFailure() : super('too_many_requests');
+}
+
+final class UserNotFoundFailure extends AuthFailure {
+  const UserNotFoundFailure() : super('user_not_found');
+}
+
+final class PasswordPolicyFailure extends AuthFailure {
+  const PasswordPolicyFailure(super.message);
+}
