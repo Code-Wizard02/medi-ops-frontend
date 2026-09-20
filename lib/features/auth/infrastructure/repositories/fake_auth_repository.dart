@@ -42,7 +42,31 @@ class FakeAuthRepository implements AuthRepository {
   Future<AppResult<AuthSession?>> currentSession() async => Success(_session);
 
   @override
-  Future<AppResult<void>> signOut() async {
+  Future<AppResult<AuthSession>> refreshSession(String refreshToken) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    return Success(
+      AuthSession(
+        user: const User(
+          id: 'fake-user-id',
+          email: 'test@mediops.com',
+          status: 'ACTIVE',
+        ),
+        accessToken: 'new-fake-jwt-token',
+        idToken: 'new-fake-id-token',
+        refreshToken: 'new-fake-refresh-token',
+        tokenType: 'Bearer',
+        expiresAt: DateTime.now().add(const Duration(hours: 1)),
+      ),
+    );
+  }
+
+  @override
+  Future<AppResult<void>> signOut({
+    required String refreshToken,
+    String? sessionId,
+    bool allDevices = false,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 1));
     _session = null;
     return const Success(null);
   }

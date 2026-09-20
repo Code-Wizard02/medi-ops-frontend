@@ -11,5 +11,11 @@ abstract interface class AuthRepository {
 
   Future<AppResult<AuthSession?>> currentSession();
 
-  Future<AppResult<void>> signOut();
+  Future<AppResult<AuthSession>> refreshSession(String refreshToken);
+
+  Future<AppResult<void>> signOut({
+    required String refreshToken,
+    String? sessionId,
+    bool allDevices = false,
+  });
 }

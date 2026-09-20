@@ -2,8 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../application/use_cases/register.dart';
 import '../application/use_cases/confirm_email.dart';
+import '../application/use_cases/register.dart';
 import '../application/use_cases/resend_code.dart';
 import '../domain/repositories/register_repository.dart';
 import '../infrastructure/repositories/api_register_repository.dart';
@@ -22,9 +22,25 @@ void configureRegisterDependencies(GetIt serviceLocator) {
         headers: {'Content-Type': 'application/json'},
       ),
     ),
+    instanceName: 'public',
   );
+
+  serviceLocator.registerLazySingleton<Dio>(
+    () {
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: AppConfig.apiBaseUrl,
+          headers: {'Content-Type': 'application/json'},
+        ),
+      );
+      return dio;
+    },
+    instanceName: 'authenticated',
+  );
+
   serviceLocator.registerLazySingleton<RegisterRepository>(
-    () => ApiRegisterRepository(client: serviceLocator<Dio>()),
+    () => ApiRegisterRepository(
+        client: serviceLocator<Dio>(instanceName: 'public')),
   );
   serviceLocator.registerLazySingleton(
     () => Register(serviceLocator<RegisterRepository>()),
