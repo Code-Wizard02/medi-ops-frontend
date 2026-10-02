@@ -48,7 +48,7 @@ class VerifyEmailCubit extends Cubit<VerifyEmailState> {
   }
 
   Future<void> resendCode({required String email}) async {
-    emit(const VerifyEmailLoading());
+    emit(const CodeResentLoading());
 
     final emailVO = Email(email);
     final emailError = emailVO.validate();

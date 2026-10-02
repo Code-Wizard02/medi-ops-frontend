@@ -22,14 +22,29 @@ import '../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../features/auth/presentation/cubits/change_password_cubit.dart';
 import '../../features/auth/presentation/cubits/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubits/reset_password_cubit.dart';
+import '../../features/doctors/di/register_dependencies.dart';
+import '../../features/home/di/register_dependencies.dart';
+import '../../features/invitations/di/register_dependencies.dart';
+import '../../features/onboarding/di/register_dependencies.dart';
+import '../../features/organizations/di/register_dependencies.dart';
+import '../../features/privacy/di/register_dependencies.dart';
 import '../cubits/settings_cubit.dart';
 
 final GetIt serviceLocator = GetIt.instance;
 
 Future<void> configureDependencies() async {
-  configureRegisterDependencies(serviceLocator);
-  if (serviceLocator.isRegistered<AuthRepository>()) return;
+  // Configuración base (como DIO) está dentro de auth/register_dependencies.dart
+  // para la parte de Auth. Eventualmente podemos mover la conf de red aquí.
 
+  configureAuthDependencies(serviceLocator);
+  configureDoctorsDependencies(serviceLocator);
+  configureHomeDependencies(serviceLocator);
+  configureInvitationsDependencies(serviceLocator);
+  configureOnboardingDependencies(serviceLocator);
+  configurePrivacyDependencies(serviceLocator);
+  configureOrganizationsDependencies(serviceLocator);
+
+  // Cubits de la aplicación (los que necesitan estar vivos a nivel global);
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
   serviceLocator.registerLazySingleton<SettingsCubit>(
@@ -44,6 +59,18 @@ Future<void> configureDependencies() async {
   serviceLocator.registerLazySingleton<StreamController<void>>(
     () => logoutController,
     instanceName: 'logout_controller',
+  );
+
+  final privacyPendingController = StreamController<void>.broadcast();
+  serviceLocator.registerLazySingleton<StreamController<void>>(
+    () => privacyPendingController,
+    instanceName: 'privacy_pending_controller',
+  );
+
+  final onboardingPendingController = StreamController<void>.broadcast();
+  serviceLocator.registerLazySingleton<StreamController<void>>(
+    () => onboardingPendingController,
+    instanceName: 'onboarding_pending_controller',
   );
 
   serviceLocator.registerLazySingleton<AuthRepository>(
@@ -89,6 +116,10 @@ Future<void> configureDependencies() async {
       publicDio: serviceLocator<Dio>(instanceName: 'public'),
       logoutController: serviceLocator<StreamController<void>>(
           instanceName: 'logout_controller'),
+      privacyPendingController: serviceLocator<StreamController<void>>(
+          instanceName: 'privacy_pending_controller'),
+      onboardingPendingController: serviceLocator<StreamController<void>>(
+          instanceName: 'onboarding_pending_controller'),
     ),
   );
 
@@ -97,13 +128,19 @@ Future<void> configureDependencies() async {
         serviceLocator<AuthInterceptor>(),
       );
 
-  serviceLocator.registerFactory(
+  serviceLocator.registerLazySingleton(
     () => AuthCubit(
       getCurrentSessionUseCase: serviceLocator<GetCurrentSession>(),
       signInUseCase: serviceLocator<SignIn>(),
       signOutUseCase: serviceLocator<SignOut>(),
       logoutStream: serviceLocator<StreamController<void>>(
               instanceName: 'logout_controller')
+          .stream,
+      privacyPendingStream: serviceLocator<StreamController<void>>(
+              instanceName: 'privacy_pending_controller')
+          .stream,
+      onboardingPendingStream: serviceLocator<StreamController<void>>(
+              instanceName: 'onboarding_pending_controller')
           .stream,
     ),
   );

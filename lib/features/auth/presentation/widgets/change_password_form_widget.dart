@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+import '../../../../shared/widgets/app_loading.dart';
 import '../cubits/change_password_cubit.dart';
 import '../cubits/change_password_state.dart';
 
+/// Card-based form for changing the current password.
 class ChangePasswordFormWidget extends StatelessWidget {
   const ChangePasswordFormWidget({super.key});
 
@@ -21,10 +27,12 @@ class _ChangePasswordFormContent extends StatefulWidget {
   const _ChangePasswordFormContent();
 
   @override
-  State<_ChangePasswordFormContent> createState() => _ChangePasswordFormContentState();
+  State<_ChangePasswordFormContent> createState() =>
+      _ChangePasswordFormContentState();
 }
 
-class _ChangePasswordFormContentState extends State<_ChangePasswordFormContent> {
+class _ChangePasswordFormContentState
+    extends State<_ChangePasswordFormContent> {
   final _oldPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   bool _obscureOldPassword = true;
@@ -47,22 +55,24 @@ class _ChangePasswordFormContentState extends State<_ChangePasswordFormContent> 
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
     return BlocConsumer<ChangePasswordCubit, ChangePasswordState>(
       listener: (context, state) {
         if (state is ChangePasswordSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Contraseña actualizada con éxito'),
-              backgroundColor: Colors.green,
+          ShadToaster.of(context).show(
+            const ShadToast(
+              title: Text('Éxito'),
+              description: Text('Contraseña actualizada con éxito'),
             ),
           );
           _oldPasswordController.clear();
           _newPasswordController.clear();
         } else if (state is ChangePasswordFailure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: Colors.red,
+          ShadToaster.of(context).show(
+            ShadToast.destructive(
+              title: const Text('Error'),
+              description: Text(state.message),
             ),
           );
         }
@@ -70,74 +80,85 @@ class _ChangePasswordFormContentState extends State<_ChangePasswordFormContent> 
       builder: (context, state) {
         final isLoading = state is ChangePasswordLoading;
 
-        return Card(
-          elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        return Container(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: AppDimensions.borderRadiusXl,
+            border: Border.all(color: colors.border),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: AppDimensions.paddingCard,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Cambiar contraseña',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: AppTypography.heading2(context),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
-                TextField(
+                AppDimensions.gap24,
+                ShadInputFormField(
                   controller: _oldPasswordController,
                   obscureText: _obscureOldPassword,
                   enabled: !isLoading,
-                  decoration: InputDecoration(
-                    labelText: 'Contraseña actual',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureOldPassword ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureOldPassword = !_obscureOldPassword;
-                        });
-                      },
+                  placeholder: const Text('Contraseña actual'),
+                  leading: Padding(
+                    padding:
+                        const EdgeInsets.only(right: AppDimensions.space8),
+                    child: Icon(LucideIcons.lock,
+                        size: AppDimensions.iconMd, color: colors.textMuted),
+                  ),
+                  trailing: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _obscureOldPassword = !_obscureOldPassword;
+                      });
+                    },
+                    child: Icon(
+                      _obscureOldPassword
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
+                      size: AppDimensions.iconMd,
+                      color: colors.textMuted,
                     ),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextField(
+                AppDimensions.gap16,
+                ShadInputFormField(
                   controller: _newPasswordController,
                   obscureText: _obscureNewPassword,
                   enabled: !isLoading,
-                  decoration: InputDecoration(
-                    labelText: 'Nueva contraseña',
-                    prefixIcon: const Icon(Icons.lock),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureNewPassword ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureNewPassword = !_obscureNewPassword;
-                        });
-                      },
+                  placeholder: const Text('Nueva contraseña'),
+                  leading: Padding(
+                    padding:
+                        const EdgeInsets.only(right: AppDimensions.space8),
+                    child: Icon(LucideIcons.keyRound,
+                        size: AppDimensions.iconMd, color: colors.textMuted),
+                  ),
+                  trailing: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _obscureNewPassword = !_obscureNewPassword;
+                      });
+                    },
+                    child: Icon(
+                      _obscureNewPassword
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
+                      size: AppDimensions.iconMd,
+                      color: colors.textMuted,
                     ),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  height: 48,
-                  child: isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : FilledButton(
-                          onPressed: _submit,
-                          child: const Text('Actualizar contraseña'),
-                        ),
-                ),
+                AppDimensions.gap32,
+                isLoading
+                    ? const AppLoading()
+                    : ShadButton(
+                        onPressed: _submit,
+                        width: double.infinity,
+                        child: const Text('Actualizar contraseña'),
+                      ),
               ],
             ),
           ),

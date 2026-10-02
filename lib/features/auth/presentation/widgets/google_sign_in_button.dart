@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+
+/// Google Sign-In button styled for MediOps design system.
 class GoogleSignInButton extends StatelessWidget {
   const GoogleSignInButton({super.key, required this.onPressed});
 
@@ -7,27 +13,30 @@ class GoogleSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
 
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: theme.colorScheme.outline),
-        ),
-        child: Image.asset(
-          'assets/images/google_logo.png',
-          height: 24,
-          width: 24,
-          errorBuilder: (context, error, stackTrace) => Icon(
-            Icons.g_mobiledata,
-            size: 24,
-            color: theme.colorScheme.onSurface,
+    return ShadButton.outline(
+      onPressed: onPressed,
+      size: ShadButtonSize.lg,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/images/google_logo.png',
+            height: AppDimensions.iconLg,
+            width: AppDimensions.iconLg,
+            errorBuilder: (context, error, stackTrace) => Icon(
+              LucideIcons.globe,
+              size: AppDimensions.iconLg,
+              color: colors.textBody,
+            ),
           ),
-        ),
+          AppDimensions.hGap8,
+          Text(
+            'Google',
+            style: AppTypography.labelLarge(context),
+          ),
+        ],
       ),
     );
   }

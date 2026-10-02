@@ -19,12 +19,20 @@ class AuthCubit extends Cubit<AuthState> {
     required SignIn signInUseCase,
     required SignOut signOutUseCase,
     required Stream<void> logoutStream,
-  }) : _getCurrentSessionUseCase = getCurrentSessionUseCase,
-       _signInUseCase = signInUseCase,
-       _signOutUseCase = signOutUseCase,
-       super(const AuthInitial()) {
+    required Stream<void> privacyPendingStream,
+    required Stream<void> onboardingPendingStream,
+  })  : _getCurrentSessionUseCase = getCurrentSessionUseCase,
+        _signInUseCase = signInUseCase,
+        _signOutUseCase = signOutUseCase,
+        super(const AuthInitial()) {
     _logoutSubscription = logoutStream.listen((_) {
       emit(const Unauthenticated());
+    });
+    _privacySubscription = privacyPendingStream.listen((_) {
+      emit(const PrivacyConsentRequired());
+    });
+    _onboardingSubscription = onboardingPendingStream.listen((_) {
+      emit(const OnboardingRequired());
     });
   }
 
@@ -32,10 +40,14 @@ class AuthCubit extends Cubit<AuthState> {
   final SignIn _signInUseCase;
   final SignOut _signOutUseCase;
   late final StreamSubscription<void> _logoutSubscription;
+  late final StreamSubscription<void> _privacySubscription;
+  late final StreamSubscription<void> _onboardingSubscription;
 
   @override
   Future<void> close() {
     _logoutSubscription.cancel();
+    _privacySubscription.cancel();
+    _onboardingSubscription.cancel();
     return super.close();
   }
 
@@ -88,7 +100,7 @@ class AuthCubit extends Cubit<AuthState> {
     if (currentState is! Authenticated) return;
 
     final session = currentState.session;
-    
+
     // UX: Emitir inmediatamente para que la UI navegue al instante
     emit(const Unauthenticated());
 

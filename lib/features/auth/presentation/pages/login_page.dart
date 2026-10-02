@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../cubits/auth_cubit.dart';
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+import '../../../onboarding/presentation/cubits/onboarding_cubit.dart';
+import '../../../privacy/presentation/cubits/privacy_config_cubit.dart';
 import '../cubits/register_cubit.dart';
 import '../widgets/auth_header_widget.dart';
 import '../widgets/auth_hero_panel.dart';
@@ -19,8 +24,12 @@ class LoginPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => serviceLocator<AuthCubit>()..initialize()),
         BlocProvider(create: (_) => serviceLocator<RegisterCubit>()),
+        BlocProvider(create: (_) => serviceLocator<OnboardingCubit>()),
+        BlocProvider(
+          create: (_) =>
+              serviceLocator<PrivacyConfigCubit>()..fetchCurrentConfig(),
+        ),
       ],
       child: const _AuthView(),
     );
@@ -33,14 +42,15 @@ class _AuthView extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final selectedTabIndex = useState(0);
-
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context)!;
 
     void googleSignIn() {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google Sign In coming soon')),
+      ShadToaster.of(context).show(
+        const ShadToast(
+          title: Text('Google Sign In'),
+          description: Text('Próximamente...'),
+        ),
       );
     }
 
@@ -48,65 +58,23 @@ class _AuthView extends HookWidget {
     Widget buildTabSelector() {
       return Container(
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
+          color: colors.surfaceSubtle,
+          borderRadius: AppDimensions.borderRadiusLg,
         ),
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppDimensions.space4),
         child: Row(
           children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () => selectedTabIndex.value = 0,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: selectedTabIndex.value == 0
-                        ? colorScheme.primaryContainer
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    l10n.signInTab,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: selectedTabIndex.value == 0
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: selectedTabIndex.value == 0
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
+            _buildTab(
+              context: context,
+              label: l10n.signInTab,
+              isSelected: selectedTabIndex.value == 0,
+              onTap: () => selectedTabIndex.value = 0,
             ),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => selectedTabIndex.value = 1,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: selectedTabIndex.value == 1
-                        ? colorScheme.primaryContainer
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    l10n.signUpTab,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: selectedTabIndex.value == 1
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: selectedTabIndex.value == 1
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
+            _buildTab(
+              context: context,
+              label: l10n.signUpTab,
+              isSelected: selectedTabIndex.value == 1,
+              onTap: () => selectedTabIndex.value = 1,
             ),
           ],
         ),
@@ -117,24 +85,22 @@ class _AuthView extends HookWidget {
     Widget buildSocialFooter() {
       return Column(
         children: [
-          const SizedBox(height: 32),
+          AppDimensions.gap32,
           Row(
             children: [
-              Expanded(child: Divider(color: colorScheme.outline)),
+              Expanded(child: Divider(color: colors.border)),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.space16),
                 child: Text(
                   l10n.orContinueWith,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.5,
-                  ),
+                  style: AppTypography.caption(context),
                 ),
               ),
-              Expanded(child: Divider(color: colorScheme.outline)),
+              Expanded(child: Divider(color: colors.border)),
             ],
           ),
-          const SizedBox(height: 32),
+          AppDimensions.gap32,
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [GoogleSignInButton(onPressed: googleSignIn)],
@@ -144,13 +110,13 @@ class _AuthView extends HookWidget {
     }
 
     final formContent = SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
+      padding: AppDimensions.paddingSection,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const AuthHeaderWidget(),
-          const SizedBox(height: 32),
+          AppDimensions.gap32,
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOutCubicEmphasized,
@@ -184,22 +150,29 @@ class _AuthView extends HookWidget {
     );
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: colors.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final isDesktop = constraints.maxWidth > 800;
+          final isDesktop = constraints.maxWidth > AppDimensions.breakpointTablet;
           if (isDesktop) {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  maxWidth: 1000,
+                  maxWidth: AppDimensions.maxWidthDesktop,
                   maxHeight: 700,
                 ),
-                child: Card(
-                  elevation: 4,
-                  shadowColor: Colors.black.withValues(alpha: 0.1),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: AppDimensions.borderRadius3xl,
+                    border: Border.all(color: colors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 32,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(
@@ -214,11 +187,53 @@ class _AuthView extends HookWidget {
           }
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints:
+                  const BoxConstraints(maxWidth: AppDimensions.maxWidthCompact),
               child: formContent,
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildTab({
+    required BuildContext context,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final colors = AppColors.of(context);
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding:
+              const EdgeInsets.symmetric(vertical: AppDimensions.space12),
+          decoration: BoxDecoration(
+            color: isSelected ? colors.surface : Colors.transparent,
+            borderRadius: AppDimensions.borderRadiusMd,
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: AppTypography.labelLarge(context).copyWith(
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? colors.textHeading : colors.textMuted,
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../../core/result/app_result.dart';
 import '../../features/auth/application/use_cases/refresh_session.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
-import '../../core/result/app_result.dart';
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
@@ -12,15 +12,21 @@ class AuthInterceptor extends Interceptor {
     required RefreshSession refreshSessionUseCase,
     required Dio publicDio,
     required StreamController<void> logoutController,
+    required StreamController<void> privacyPendingController,
+    required StreamController<void> onboardingPendingController,
   })  : _storage = storage,
         _refreshSessionUseCase = refreshSessionUseCase,
         _publicDio = publicDio,
-        _logoutController = logoutController;
+        _logoutController = logoutController,
+        _privacyPendingController = privacyPendingController,
+        _onboardingPendingController = onboardingPendingController;
 
   final SecureTokenStorage _storage;
   final RefreshSession _refreshSessionUseCase;
   final Dio _publicDio;
   final StreamController<void> _logoutController;
+  final StreamController<void> _privacyPendingController;
+  final StreamController<void> _onboardingPendingController;
 
   bool _isRefreshing = false;
   final _requestsQueue = <Map<String, dynamic>>[];
@@ -45,9 +51,21 @@ class AuthInterceptor extends Interceptor {
     final statusCode = err.response?.statusCode;
 
     if (statusCode == 403) {
-      await _storage.clearSession();
-      _logoutController.add(null);
-      return handler.next(err);
+      final data = err.response?.data;
+      final code = data is Map ? data['code'] as String? : null;
+
+      switch (code) {
+        case 'AVISO_PRIVACIDAD_PENDIENTE':
+          _privacyPendingController.add(null);
+          return handler.next(err);
+        case 'ALTA_INCOMPLETA':
+          _onboardingPendingController.add(null);
+          return handler.next(err);
+        default:
+          await _storage.clearSession();
+          _logoutController.add(null);
+          return handler.next(err);
+      }
     }
 
     if (statusCode == 401) {
@@ -95,11 +113,12 @@ class AuthInterceptor extends Interceptor {
               final response = await _publicDio.fetch<dynamic>(
                 err.requestOptions,
               );
-              
+
               for (final request in _requestsQueue) {
                 final options = request['options'] as RequestOptions;
-                final completer = request['completer'] as Completer<Response<dynamic>>;
-                
+                final completer =
+                    request['completer'] as Completer<Response<dynamic>>;
+
                 options.headers['Authorization'] = 'Bearer $newAccessToken';
                 _publicDio.fetch<dynamic>(options).then((res) {
                   completer.complete(res);
@@ -107,7 +126,8 @@ class AuthInterceptor extends Interceptor {
                   if (error is DioException) {
                     completer.completeError(error);
                   } else {
-                    completer.completeError(DioException(requestOptions: options, error: error));
+                    completer.completeError(
+                        DioException(requestOptions: options, error: error));
                   }
                 });
               }

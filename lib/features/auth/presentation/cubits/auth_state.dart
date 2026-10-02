@@ -51,3 +51,11 @@ class AccountNotVerified extends AuthState {
 final class RegistrationSucceeded extends AuthState {
   const RegistrationSucceeded();
 }
+
+final class PrivacyConsentRequired extends AuthState {
+  const PrivacyConsentRequired();
+}
+
+final class OnboardingRequired extends AuthState {
+  const OnboardingRequired();
+}

@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+import '../../../../shared/widgets/app_loading.dart';
 import '../../domain/value_objects/password.dart';
 import '../../domain/value_objects/verification_code.dart';
 import '../cubits/reset_password_cubit.dart';
@@ -19,28 +24,37 @@ class ResetPasswordPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
     final formContent = BlocProvider(
       create: (context) => serviceLocator<ResetPasswordCubit>(),
       child: _ResetPasswordForm(email: email),
     );
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: colors.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final isDesktop = constraints.maxWidth > 800;
+          final isDesktop = constraints.maxWidth > AppDimensions.breakpointTablet;
           if (isDesktop) {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  maxWidth: 1000,
+                  maxWidth: AppDimensions.maxWidthDesktop,
                   maxHeight: 700,
                 ),
-                child: Card(
-                  elevation: 4,
-                  shadowColor: Colors.black.withValues(alpha: 0.1),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: AppDimensions.borderRadius3xl,
+                    border: Border.all(color: colors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 32,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(
@@ -55,7 +69,8 @@ class ResetPasswordPage extends StatelessWidget {
           }
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints:
+                  const BoxConstraints(maxWidth: AppDimensions.maxWidthCompact),
               child: formContent,
             ),
           );
@@ -76,8 +91,7 @@ class _ResetPasswordForm extends HookWidget {
     final codeController = useTextEditingController();
     final newPasswordController = useTextEditingController();
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context)!;
 
     void submit() {
@@ -92,78 +106,130 @@ class _ResetPasswordForm extends HookWidget {
     return BlocConsumer<ResetPasswordCubit, ResetPasswordState>(
       listener: (context, state) {
         if (state is ResetPasswordSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.resetSuccess)),
+          ShadToaster.of(context).show(
+            ShadToast(
+              title: const Text('Éxito'),
+              description: Text(l10n.resetSuccess),
+            ),
           );
           context.go('/');
         }
       },
       builder: (context, state) {
         final isLoading = state is ResetPasswordLoading;
-        final errorMessage = state is ResetPasswordFailure ? state.message : null;
+        final errorMessage =
+            state is ResetPasswordFailure ? state.message : null;
 
         return Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+            padding: AppDimensions.paddingFormDesktop,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+              constraints: const BoxConstraints(
+                  maxWidth: AppDimensions.maxWidthCompact),
               child: Form(
                 key: formKey,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Container(
+                      width: AppDimensions.iconHero,
+                      height: AppDimensions.iconHero,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
+                        borderRadius: AppDimensions.borderRadiusXl,
+                      ),
+                      child: Icon(
+                        LucideIcons.shieldCheck,
+                        size: AppDimensions.iconXl,
+                        color: colors.primary,
+                      ),
+                    ),
+                    AppDimensions.gap24,
                     Text(
                       l10n.resetPasswordTitle,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
+                      style: AppTypography.heading1(context),
                     ),
-                    const SizedBox(height: 8),
+                    AppDimensions.gap8,
                     Text(
                       l10n.resetPasswordSubtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                      style: AppTypography.bodyMedium(context).copyWith(
+                        color: colors.textMuted,
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    AppDimensions.gap32,
                     AuthTextField(
                       controller: codeController,
                       label: l10n.codeLabel,
                       hintText: l10n.codeHint,
-                      prefixIcon: Icons.pin_outlined,
+                      prefixIcon: LucideIcons.hash,
                       keyboardType: TextInputType.number,
-                      validator: (value) => VerificationCode(value ?? '').validate(),
+                      validator: (value) =>
+                          VerificationCode(value).validate(),
                     ),
-                    const SizedBox(height: 16),
+                    AppDimensions.gap16,
                     AuthTextField(
                       controller: newPasswordController,
                       label: l10n.newPasswordLabel,
                       hintText: l10n.passwordHint,
-                      prefixIcon: Icons.lock_outline,
+                      prefixIcon: LucideIcons.lock,
                       isPassword: true,
-                      validator: (value) => Password(value ?? '').validate(),
+                      validator: (value) => Password(value).validate(),
                     ),
                     if (errorMessage != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        errorMessage,
-                        style: TextStyle(color: colorScheme.error),
-                        textAlign: TextAlign.center,
+                      AppDimensions.gap16,
+                      Container(
+                        padding: AppDimensions.paddingCardCompact,
+                        decoration: BoxDecoration(
+                          color: colors.errorContainer,
+                          borderRadius: AppDimensions.borderRadiusMd,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.alertCircle,
+                                size: AppDimensions.iconSm,
+                                color: colors.error),
+                            AppDimensions.hGap8,
+                            Expanded(
+                              child: Text(
+                                errorMessage,
+                                style: AppTypography.bodySmall(context)
+                                    .copyWith(color: colors.onError),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 32),
+                    AppDimensions.gap32,
                     isLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : FilledButton(
+                        ? const AppLoading()
+                        : ShadButton(
                             onPressed: submit,
+                            width: double.infinity,
                             child: Text(l10n.resetButton),
                           ),
-                    const SizedBox(height: 24),
-                    TextButton(
-                      onPressed: () => context.go('/'),
-                      child: const Text('Volver al inicio de sesión'),
+                    AppDimensions.gap24,
+                    Center(
+                      child: ShadButton.ghost(
+                        onPressed: () => context.go('/'),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.arrowLeft,
+                                size: AppDimensions.iconSm,
+                                color: colors.textMuted),
+                            AppDimensions.hGap4,
+                            Text(
+                              'Volver al inicio de sesión',
+                              style: AppTypography.bodyMedium(context).copyWith(
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),

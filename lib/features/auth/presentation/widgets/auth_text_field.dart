@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+
+/// Reusable text field for authentication forms.
+///
+/// Uses [ShadInputFormField] with consistent styling from the design system.
 class AuthTextField extends StatefulWidget {
   const AuthTextField({
     super.key,
@@ -17,7 +25,7 @@ class AuthTextField extends StatefulWidget {
   final String hintText;
   final IconData prefixIcon;
   final bool isPassword;
-  final FormFieldValidator<String>? validator;
+  final String? Function(String)? validator;
   final TextInputType? keyboardType;
 
   @override
@@ -49,7 +57,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = AppColors.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,36 +65,33 @@ class _AuthTextFieldState extends State<AuthTextField> {
       children: [
         Text(
           widget.label.toUpperCase(),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
+          style: AppTypography.overline(context),
         ),
-        const SizedBox(height: 8),
-        TextFormField(
+        AppDimensions.gap8,
+        ShadInputFormField(
           controller: widget.controller,
           obscureText: _obscureText,
           validator: widget.validator,
           keyboardType: widget.keyboardType,
-          decoration: InputDecoration(
-            hintText: widget.hintText,
-            prefixIcon: Icon(
+          placeholder: Text(widget.hintText),
+          leading: Padding(
+            padding: const EdgeInsets.only(right: AppDimensions.space8),
+            child: Icon(
               widget.prefixIcon,
-              color: theme.colorScheme.onSurfaceVariant,
-              size: 20,
+              color: colors.textMuted,
+              size: AppDimensions.iconMd,
             ),
-            suffixIcon: widget.isPassword
-                ? IconButton(
-                    icon: Icon(
-                      _obscureText ? Icons.visibility_off : Icons.visibility,
-                      color: theme.colorScheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    onPressed: _toggleObscureText,
-                  )
-                : null,
           ),
+          trailing: widget.isPassword
+              ? GestureDetector(
+                  onTap: _toggleObscureText,
+                  child: Icon(
+                    _obscureText ? LucideIcons.eyeOff : LucideIcons.eye,
+                    color: colors.textMuted,
+                    size: AppDimensions.iconMd,
+                  ),
+                )
+              : null,
         ),
       ],
     );

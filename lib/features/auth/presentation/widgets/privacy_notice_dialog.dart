@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
 
+/// Informational dialog displaying the privacy notice template.
 class PrivacyNoticeDialog extends StatelessWidget {
   const PrivacyNoticeDialog({super.key});
 
@@ -14,100 +19,124 @@ class PrivacyNoticeDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context)!;
 
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+          borderRadius: AppDimensions.borderRadiusXl),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 800),
+        constraints: const BoxConstraints(
+            maxWidth: AppDimensions.maxWidthMedium, maxHeight: 800),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppBar(
-              title: Text(l10n.privacyNoticeTitle),
-              centerTitle: true,
-              automaticallyImplyLeading: false,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
+            // ── Header ──
+            Container(
+              width: double.infinity,
+              padding: AppDimensions.paddingCard,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  bottom: BorderSide(color: colors.border),
                 ),
-              ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.privacyNoticeTitle,
+                      style: AppTypography.heading2(context),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(LucideIcons.x,
+                        color: colors.textMuted,
+                        size: AppDimensions.iconMd),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
             ),
+
+            // ── Body ──
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppDimensions.paddingCard,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Warning banner
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: AppDimensions.paddingCardCompact,
                       decoration: BoxDecoration(
-                        color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        color: colors.warningContainer,
+                        borderRadius: AppDimensions.borderRadiusMd,
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.warning_amber_rounded,
-                              color: colorScheme.onErrorContainer),
-                          const SizedBox(width: 16),
+                          Icon(LucideIcons.alertTriangle,
+                              color: colors.onWarning,
+                              size: AppDimensions.iconMd),
+                          AppDimensions.hGap12,
                           Expanded(
                             child: Text(
                               'ESTO ES UN TEMPLATE DE PRUEBA',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colorScheme.onErrorContainer,
-                                fontWeight: FontWeight.bold,
+                              style:
+                                  AppTypography.labelLarge(context).copyWith(
+                                color: colors.onWarning,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    AppDimensions.gap24,
                     Text(
                       l10n.privacyNoticeTitle,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppTypography.heading2(context),
                     ),
-                    const SizedBox(height: 16),
+                    AppDimensions.gap16,
                     Text(
                       'Este documento es un marcador de posición (placeholder) para el futuro Aviso de Privacidad de MediOps. '
                       'El contenido legal y las normativas aplicables se insertarán aquí antes del lanzamiento a producción.',
-                      style: theme.textTheme.bodyLarge,
+                      style: AppTypography.bodyLarge(context),
                     ),
-                    const SizedBox(height: 16),
+                    AppDimensions.gap16,
                     Text(
                       'En este espacio se detallarán aspectos como:',
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: AppTypography.bodyLarge(context)
+                          .copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 8),
-                    const _BulletPoint('Identidad y domicilio del responsable.'),
-                    const _BulletPoint(
-                        'Datos personales que serán sometidos a tratamiento.'),
-                    const _BulletPoint('Finalidades del tratamiento de datos.'),
-                    const _BulletPoint(
-                        'Opciones y medios para limitar el uso o divulgación de los datos.'),
-                    const _BulletPoint(
-                        'Medios para ejercer los derechos ARCO (Acceso, Rectificación, Cancelación y Oposición).'),
-                    const _BulletPoint('Transferencias de datos.'),
-                    const _BulletPoint('Cambios al Aviso de Privacidad.'),
+                    AppDimensions.gap8,
+                    ...[
+                      'Identidad y domicilio del responsable.',
+                      'Datos personales que serán sometidos a tratamiento.',
+                      'Finalidades del tratamiento de datos.',
+                      'Opciones y medios para limitar el uso o divulgación de los datos.',
+                      'Medios para ejercer los derechos ARCO (Acceso, Rectificación, Cancelación y Oposición).',
+                      'Transferencias de datos.',
+                      'Cambios al Aviso de Privacidad.',
+                    ].map((text) => _BulletPoint(text)),
                   ],
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: SizedBox(
+
+            // ── Footer ──
+            Container(
+              width: double.infinity,
+              padding: AppDimensions.paddingCard,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(top: BorderSide(color: colors.border)),
+              ),
+              child: ShadButton(
+                onPressed: () => Navigator.of(context).pop(),
                 width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cerrar'),
-                ),
+                child: const Text('Cerrar'),
               ),
             ),
           ],
@@ -124,14 +153,25 @@ class _BulletPoint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.space4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('• ', style: TextStyle(fontSize: 18, height: 1.2)),
+          Container(
+            width: 6,
+            height: 6,
+            margin: const EdgeInsets.only(top: 7, right: AppDimensions.space8),
+            decoration: BoxDecoration(
+              color: colors.textMuted,
+              shape: BoxShape.circle,
+            ),
+          ),
           Expanded(
-              child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+            child: Text(text, style: AppTypography.bodyLarge(context)),
+          ),
         ],
       ),
     );

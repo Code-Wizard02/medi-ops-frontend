@@ -2,8 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/theme/app_colors.dart';
+import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../shared/theme/app_typography.dart';
+import '../../../../shared/widgets/app_loading.dart';
+import '../../../privacy/presentation/cubits/privacy_config_cubit.dart';
+import '../../../privacy/presentation/cubits/privacy_config_state.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/full_name.dart';
 import '../../domain/value_objects/password.dart';
@@ -24,17 +31,20 @@ class RegisterFormWidget extends HookWidget {
     final emailController = useTextEditingController();
     final passwordController = useTextEditingController();
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context)!;
 
     void submit() {
       if (!formKey.currentState!.validate()) return;
+
+      final privacyState = context.read<PrivacyConfigCubit>().state;
+      if (privacyState is! PrivacyConfigLoaded) return;
+
       context.read<RegisterCubit>().submit(
             fullName: nameController.text.trim(),
             email: emailController.text.trim(),
             password: passwordController.text,
-            privacyVersion: '2026.1',
+            privacyVersion: privacyState.config.version,
           );
     }
 
@@ -52,6 +62,16 @@ class RegisterFormWidget extends HookWidget {
         final isLoading = state is RegisterLoading;
         final errorMessage = state is RegisterFailed ? state.message : null;
 
+        final privacyConfigState = context.watch<PrivacyConfigCubit>().state;
+        final isPrivacyLoading = privacyConfigState is PrivacyConfigLoading ||
+            privacyConfigState is PrivacyConfigInitial;
+        final privacyVersion = privacyConfigState is PrivacyConfigLoaded
+            ? privacyConfigState.config.version
+            : null;
+        final privacyError = privacyConfigState is PrivacyConfigFailure
+            ? privacyConfigState.message
+            : null;
+
         return Form(
           key: formKey,
           child: Column(
@@ -59,65 +79,62 @@ class RegisterFormWidget extends HookWidget {
             children: [
               Text(
                 l10n.signUpTitle,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
+                style: AppTypography.heading1(context),
               ),
-              const SizedBox(height: 8),
+              AppDimensions.gap8,
               Text(
                 l10n.signUpSubtitle,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                style: AppTypography.bodyMedium(context).copyWith(
+                  color: colors.textMuted,
                 ),
               ),
               if (tabSelector != null) ...[
-                const SizedBox(height: 24),
+                AppDimensions.gap24,
                 tabSelector!,
               ],
-              const SizedBox(height: 24),
+              AppDimensions.gap24,
               AuthTextField(
                 controller: nameController,
                 label: l10n.fullNameLabel,
                 hintText: l10n.fullNameHint,
-                prefixIcon: Icons.person_outline,
-                validator: (value) => FullName(value ?? '').validate(),
+                prefixIcon: LucideIcons.user,
+                validator: (value) => FullName(value).validate(),
               ),
-              const SizedBox(height: 16),
+              AppDimensions.gap16,
               AuthTextField(
                 controller: emailController,
                 label: l10n.emailLabel,
                 hintText: l10n.emailHint,
-                prefixIcon: Icons.email_outlined,
+                prefixIcon: LucideIcons.mail,
                 keyboardType: TextInputType.emailAddress,
-                validator: (value) => Email(value ?? '').validate(),
+                validator: (value) => Email(value).validate(),
               ),
-              const SizedBox(height: 16),
+              AppDimensions.gap16,
               AuthTextField(
                 controller: passwordController,
                 label: l10n.passwordLabel,
                 hintText: l10n.passwordHint,
-                prefixIcon: Icons.lock_outline,
+                prefixIcon: LucideIcons.lock,
                 isPassword: true,
-                validator: (value) => Password(value ?? '').validate(),
+                validator: (value) => Password(value).validate(),
               ),
-              const SizedBox(height: 16),
+              AppDimensions.gap16,
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   FormField<bool>(
                     initialValue: false,
-                    validator: (value) => value == true ? null : l10n.privacyNoticeRequired,
+                    validator: (value) =>
+                        value == true ? null : l10n.privacyNoticeRequired,
                     builder: (state) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Checkbox(
-                                value: state.value,
+                              ShadCheckbox(
+                                value: state.value ?? false,
                                 onChanged: (value) => state.didChange(value),
-                                isError: state.hasError,
                               ),
                               GestureDetector(
                                 onTap: () => PrivacyNoticeDialog.show(context),
@@ -126,15 +143,17 @@ class RegisterFormWidget extends HookWidget {
                                     children: [
                                       TextSpan(
                                         text: '${l10n.privacyNoticeCheckbox} ',
-                                        style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
+                                        style: AppTypography.bodyMedium(context)
+                                            .copyWith(
+                                          color: colors.textMuted,
                                         ),
                                       ),
                                       TextSpan(
                                         text: l10n.privacyNoticeLink,
-                                        style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: colorScheme.primary,
-                                          fontWeight: FontWeight.bold,
+                                        style: AppTypography.bodyMedium(context)
+                                            .copyWith(
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.w600,
                                           decoration: TextDecoration.underline,
                                         ),
                                       ),
@@ -146,11 +165,13 @@ class RegisterFormWidget extends HookWidget {
                           ),
                           if (state.hasError)
                             Padding(
-                              padding: const EdgeInsets.only(left: 12.0, top: 4.0),
+                              padding: const EdgeInsets.only(
+                                  left: AppDimensions.space12,
+                                  top: AppDimensions.space4),
                               child: Text(
                                 state.errorText!,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.error,
+                                style: AppTypography.caption(context).copyWith(
+                                  color: colors.error,
                                 ),
                               ),
                             ),
@@ -161,18 +182,61 @@ class RegisterFormWidget extends HookWidget {
                 ],
               ),
               if (errorMessage != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  errorMessage,
-                  style: TextStyle(color: colorScheme.error),
-                  textAlign: TextAlign.center,
+                AppDimensions.gap16,
+                Container(
+                  padding: AppDimensions.paddingCardCompact,
+                  decoration: BoxDecoration(
+                    color: colors.errorContainer,
+                    borderRadius: AppDimensions.borderRadiusMd,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.alertCircle,
+                          size: AppDimensions.iconSm, color: colors.error),
+                      AppDimensions.hGap8,
+                      Expanded(
+                        child: Text(
+                          errorMessage,
+                          style: AppTypography.bodySmall(context).copyWith(
+                            color: colors.onError,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-              const SizedBox(height: 32),
-              isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : FilledButton(
-                      onPressed: submit,
+              if (privacyError != null) ...[
+                AppDimensions.gap16,
+                Container(
+                  padding: AppDimensions.paddingCardCompact,
+                  decoration: BoxDecoration(
+                    color: colors.warningContainer,
+                    borderRadius: AppDimensions.borderRadiusMd,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.alertTriangle,
+                          size: AppDimensions.iconSm, color: colors.warning),
+                      AppDimensions.hGap8,
+                      Expanded(
+                        child: Text(
+                          'Error cargando el aviso de privacidad: $privacyError',
+                          style: AppTypography.bodySmall(context).copyWith(
+                            color: colors.onWarning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              AppDimensions.gap32,
+              (isLoading || isPrivacyLoading)
+                  ? const AppLoading()
+                  : ShadButton(
+                      onPressed: privacyVersion != null ? submit : null,
+                      width: double.infinity,
                       child: Text(l10n.signUpButton),
                     ),
             ],

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../core/router/app_router.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/theme/app_theme.dart';
+import '../features/auth/presentation/cubits/auth_cubit.dart';
 import 'cubits/settings_cubit.dart';
 import 'cubits/settings_state.dart';
 import 'di/service_locator.dart';
@@ -14,16 +16,28 @@ class MediopsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => serviceLocator<SettingsCubit>(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => serviceLocator<AuthCubit>()..initialize(),
+        ),
+        BlocProvider(
+          create: (_) => serviceLocator<SettingsCubit>(),
+        ),
+      ],
       child: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, state) {
-          return MaterialApp.router(
+          return ShadApp.router(
             title: 'Mediops',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
+            theme: AppTheme.shadLight,
+            darkTheme: AppTheme.shadDark,
             themeMode: state.themeMode,
+            materialThemeBuilder: (context, theme) {
+              return state.themeMode == ThemeMode.dark
+                  ? AppTheme.dark
+                  : AppTheme.light;
+            },
             locale: state.locale,
             localizationsDelegates: const [
               AppLocalizations.delegate,

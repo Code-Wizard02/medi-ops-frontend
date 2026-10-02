@@ -12,7 +12,7 @@ import '../presentation/cubits/verify_email_cubit.dart';
 
 final GetIt registerServiceLocator = GetIt.instance;
 
-void configureRegisterDependencies(GetIt serviceLocator) {
+void configureAuthDependencies(GetIt serviceLocator) {
   if (serviceLocator.isRegistered<Register>()) return;
 
   serviceLocator.registerLazySingleton<Dio>(
@@ -20,6 +20,9 @@ void configureRegisterDependencies(GetIt serviceLocator) {
       BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
         headers: {'Content-Type': 'application/json'},
+        connectTimeout: const Duration(seconds: 45),
+        receiveTimeout: const Duration(seconds: 45),
+        sendTimeout: const Duration(seconds: 45),
       ),
     ),
     instanceName: 'public',
@@ -31,6 +34,9 @@ void configureRegisterDependencies(GetIt serviceLocator) {
         BaseOptions(
           baseUrl: AppConfig.apiBaseUrl,
           headers: {'Content-Type': 'application/json'},
+          connectTimeout: const Duration(seconds: 45),
+          receiveTimeout: const Duration(seconds: 45),
+          sendTimeout: const Duration(seconds: 45),
         ),
       );
       return dio;

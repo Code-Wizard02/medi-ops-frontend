@@ -28,6 +28,10 @@ final class VerifyEmailFailed extends VerifyEmailState {
   List<Object?> get props => [message];
 }
 
+final class CodeResentLoading extends VerifyEmailState {
+  const CodeResentLoading();
+}
+
 final class CodeResentSucceeded extends VerifyEmailState {
   const CodeResentSucceeded();
 }

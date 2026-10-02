@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/result/app_result.dart';
@@ -62,9 +64,13 @@ class ApiAuthRepository implements AuthRepository {
 
       return Success(session);
     } on DioException catch (e) {
+      log('DioException en signIn: ${e.message}',
+          name: 'ApiAuthRepository', error: e);
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
         final data = e.response!.data;
+        log('Response Status: $statusCode, Data: $data',
+            name: 'ApiAuthRepository');
 
         if (statusCode == 401) {
           return const FailureResult(InvalidCredentialsFailure());
@@ -99,7 +105,9 @@ class ApiAuthRepository implements AuthRepository {
         }
       }
       return const FailureResult(ServerFailure());
-    } catch (_) {
+    } catch (e, stackTrace) {
+      log('Error desconocido en signIn: $e',
+          name: 'ApiAuthRepository', error: e, stackTrace: stackTrace);
       return const FailureResult(ServerFailure());
     }
   }
@@ -173,6 +181,10 @@ class ApiAuthRepository implements AuthRepository {
     String? sessionId,
     bool allDevices = false,
   }) async {
+    // Leer la sesión antes de destruirla para obtener el token de acceso
+    final session = await _storage.loadSession();
+    final accessToken = session?.accessToken;
+
     // UX Optimización: Borrar la sesión local inmediatamente
     await _storage.clearSession();
 
@@ -184,6 +196,11 @@ class ApiAuthRepository implements AuthRepository {
           if (sessionId != null) 'sessionId': sessionId,
           'allDevices': allDevices,
         },
+        options: Options(
+          headers: {
+            if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+          },
+        ),
       );
     } catch (_) {
       // Ignorar fallos de red en el logout, lo importante es que se borró localmente
