@@ -1,8 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/result/app_result.dart';
 import '../../application/use_cases/change_password.dart';
+import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/password.dart';
+import '../../domain/value_objects/value_object.dart';
+import '../utils/auth_failure_mapper.dart';
 import 'change_password_state.dart';
 
 class ChangePasswordCubit extends Cubit<ChangePasswordState> {
@@ -22,12 +24,10 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
     final oldPasswordVo = Password(oldPassword);
     final newPasswordVo = Password(newPassword);
 
-    if (!oldPasswordVo.isValid) {
-      emit(ChangePasswordFailure(oldPasswordVo.validate()!));
-      return;
-    }
-    if (!newPasswordVo.isValid) {
-      emit(ChangePasswordFailure(newPasswordVo.validate()!));
+    final validationError =
+        <ValueObject>[oldPasswordVo, newPasswordVo].validateFirst();
+    if (validationError != null) {
+      emit(ChangePasswordFailure(validationError));
       return;
     }
 
@@ -38,11 +38,13 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
       ),
     );
 
-    switch (result) {
-      case Success<void>():
-        emit(const ChangePasswordSuccess());
-      case FailureResult<void>(failure: final failure):
-        emit(ChangePasswordFailure(failure.message));
-    }
+    result.fold(
+      (_) => emit(const ChangePasswordSuccess()),
+      (failure) => emit(ChangePasswordFailure(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 }

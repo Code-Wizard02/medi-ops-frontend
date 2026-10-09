@@ -5,7 +5,7 @@ sealed class AuthFailure extends Failure {
 }
 
 final class InvalidCredentialsFailure extends AuthFailure {
-  const InvalidCredentialsFailure() : super('invalid_credentials');
+  const InvalidCredentialsFailure([super.message = 'invalid_credentials']);
 }
 
 final class SessionUnavailableFailure extends AuthFailure {

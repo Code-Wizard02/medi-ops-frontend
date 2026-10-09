@@ -10,7 +10,6 @@ import '../../../../shared/widgets/app_loading.dart';
 import '../cubits/change_password_cubit.dart';
 import '../cubits/change_password_state.dart';
 
-/// Card-based form for changing the current password.
 class ChangePasswordFormWidget extends StatelessWidget {
   const ChangePasswordFormWidget({super.key});
 
@@ -104,8 +103,7 @@ class _ChangePasswordFormContentState
                   enabled: !isLoading,
                   placeholder: const Text('Contraseña actual'),
                   leading: Padding(
-                    padding:
-                        const EdgeInsets.only(right: AppDimensions.space8),
+                    padding: const EdgeInsets.only(right: AppDimensions.space8),
                     child: Icon(LucideIcons.lock,
                         size: AppDimensions.iconMd, color: colors.textMuted),
                   ),
@@ -131,8 +129,7 @@ class _ChangePasswordFormContentState
                   enabled: !isLoading,
                   placeholder: const Text('Nueva contraseña'),
                   leading: Padding(
-                    padding:
-                        const EdgeInsets.only(right: AppDimensions.space8),
+                    padding: const EdgeInsets.only(right: AppDimensions.space8),
                     child: Icon(LucideIcons.keyRound,
                         size: AppDimensions.iconMd, color: colors.textMuted),
                   ),

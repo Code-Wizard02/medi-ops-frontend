@@ -2,7 +2,7 @@ import 'dart:developer';
 
 import 'package:dio/dio.dart';
 
-import '../../../../core/config/app_config.dart';
+import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
 import '../../domain/errors/register_failure.dart';
 import '../../domain/repositories/register_repository.dart';
@@ -12,17 +12,9 @@ import '../../domain/value_objects/password.dart';
 import '../../domain/value_objects/verification_code.dart';
 
 class ApiRegisterRepository implements RegisterRepository {
-  ApiRegisterRepository({Dio? client})
-      : _client = client ??
-            Dio(
-              BaseOptions(
-                baseUrl: AppConfig.apiBaseUrl,
-                headers: {'Content-Type': 'application/json'},
-                connectTimeout: const Duration(seconds: 45),
-                receiveTimeout: const Duration(seconds: 45),
-                sendTimeout: const Duration(seconds: 45),
-              ),
-            );
+  const ApiRegisterRepository({
+    required Dio client,
+  }) : _client = client;
 
   final Dio _client;
 
@@ -50,30 +42,9 @@ class ApiRegisterRepository implements RegisterRepository {
       final data = error.response?.data;
       log('Response Status: ${error.response?.statusCode}, Data: $data',
           name: 'ApiRegisterRepository');
-      if (data is Map<String, dynamic>) {
-        String errorMessage = '';
-
-        final invalidParams = data['invalid_params'];
-        if (invalidParams is List && invalidParams.isNotEmpty) {
-          final reasons = invalidParams
-              .whereType<Map<String, dynamic>>()
-              .map((param) => param['reason'])
-              .whereType<String>();
-          if (reasons.isNotEmpty) {
-            errorMessage = reasons.join('\n');
-          }
-        }
-
-        if (errorMessage.isEmpty) {
-          final detail = data['detail'] ?? data['title'];
-          if (detail is String && detail.isNotEmpty) {
-            errorMessage = detail;
-          }
-        }
-
-        if (errorMessage.isNotEmpty) {
-          return FailureResult(RegisterFailure(errorMessage));
-        }
+      final errorMessage = error.userFriendlyMessage;
+      if (errorMessage != null) {
+        return FailureResult(RegisterFailure(errorMessage));
       }
       return FailureResult(
         RegisterFailure(
@@ -103,11 +74,9 @@ class ApiRegisterRepository implements RegisterRepository {
       final data = error.response?.data;
       log('Response Status: ${error.response?.statusCode}, Data: $data',
           name: 'ApiRegisterRepository');
-      if (data is Map<String, dynamic>) {
-        final detail = data['detail'] ?? data['title'];
-        if (detail is String && detail.isNotEmpty) {
-          return FailureResult(RegisterFailure(detail));
-        }
+      final errorMessage = error.userFriendlyMessage;
+      if (errorMessage != null) {
+        return FailureResult(RegisterFailure(errorMessage));
       }
       return FailureResult(
         RegisterFailure(
@@ -135,11 +104,9 @@ class ApiRegisterRepository implements RegisterRepository {
       final data = error.response?.data;
       log('Response Status: ${error.response?.statusCode}, Data: $data',
           name: 'ApiRegisterRepository');
-      if (data is Map<String, dynamic>) {
-        final detail = data['detail'] ?? data['title'];
-        if (detail is String && detail.isNotEmpty) {
-          return FailureResult(RegisterFailure(detail));
-        }
+      final errorMessage = error.userFriendlyMessage;
+      if (errorMessage != null) {
+        return FailureResult(RegisterFailure(errorMessage));
       }
       return FailureResult(
         RegisterFailure(

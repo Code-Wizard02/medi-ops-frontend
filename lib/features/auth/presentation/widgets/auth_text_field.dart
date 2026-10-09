@@ -5,9 +5,6 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 
-/// Reusable text field for authentication forms.
-///
-/// Uses [ShadInputFormField] with consistent styling from the design system.
 class AuthTextField extends StatefulWidget {
   const AuthTextField({
     super.key,

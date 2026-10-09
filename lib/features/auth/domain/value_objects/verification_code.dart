@@ -1,10 +1,9 @@
-import 'package:equatable/equatable.dart';
+import 'value_object.dart';
 
-class VerificationCode extends Equatable {
-  const VerificationCode(this.value);
+class VerificationCode extends ValueObject<String> {
+  const VerificationCode(super.value);
 
-  final String value;
-
+  @override
   String? validate() {
     if (value.isEmpty) {
       return 'El código es requerido.';
@@ -15,9 +14,4 @@ class VerificationCode extends Equatable {
     }
     return null;
   }
-
-  bool get isValid => validate() == null;
-
-  @override
-  List<Object?> get props => [value];
 }

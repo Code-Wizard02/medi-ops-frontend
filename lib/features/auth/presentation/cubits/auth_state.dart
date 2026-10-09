@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/auth_session.dart';
 
 sealed class AuthState extends Equatable {
@@ -22,12 +23,13 @@ final class Unauthenticated extends AuthState {
 }
 
 final class Authenticated extends AuthState {
-  const Authenticated(this.session);
+  const Authenticated(this.session, this.profile);
 
   final AuthSession session;
+  final UserProfile profile;
 
   @override
-  List<Object?> get props => [session];
+  List<Object?> get props => [session, profile];
 }
 
 final class AuthFailureState extends AuthState {

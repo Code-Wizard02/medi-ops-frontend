@@ -19,3 +19,13 @@ abstract class ValueObject<T> {
   @override
   String toString() => 'ValueObject($value)';
 }
+
+extension ValueObjectIterableExtension<T extends ValueObject> on Iterable<T> {
+  String? validateFirst() {
+    for (final vo in this) {
+      final error = vo.validate();
+      if (error != null) return error;
+    }
+    return null;
+  }
+}

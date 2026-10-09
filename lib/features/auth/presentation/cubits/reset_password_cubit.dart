@@ -1,12 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/result/app_result.dart';
 import '../../application/use_cases/reset_password.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/password.dart';
+import '../../domain/value_objects/value_object.dart';
 import '../../domain/value_objects/verification_code.dart';
-
+import '../utils/auth_failure_mapper.dart';
 import 'reset_password_state.dart';
 
 class ResetPasswordCubit extends Cubit<ResetPasswordState> {
@@ -28,16 +28,10 @@ class ResetPasswordCubit extends Cubit<ResetPasswordState> {
     final codeVo = VerificationCode(code);
     final passwordVo = Password(newPassword);
 
-    if (!emailVo.isValid) {
-      emit(ResetPasswordFailure(emailVo.validate()!));
-      return;
-    }
-    if (!codeVo.isValid) {
-      emit(ResetPasswordFailure(codeVo.validate()!));
-      return;
-    }
-    if (!passwordVo.isValid) {
-      emit(ResetPasswordFailure(passwordVo.validate()!));
+    final validationError =
+        <ValueObject>[emailVo, codeVo, passwordVo].validateFirst();
+    if (validationError != null) {
+      emit(ResetPasswordFailure(validationError));
       return;
     }
 
@@ -49,17 +43,13 @@ class ResetPasswordCubit extends Cubit<ResetPasswordState> {
       ),
     );
 
-    switch (result) {
-      case Success<void>():
-        emit(const ResetPasswordSuccess());
-      case FailureResult<void>(failure: final failure):
-        if (failure is PasswordPolicyFailure) {
-          emit(ResetPasswordFailure(failure.message));
-        } else if (failure is UserNotFoundFailure) {
-          emit(const ResetPasswordFailure('Usuario no encontrado o código expirado.'));
-        } else {
-          emit(ResetPasswordFailure(failure.message));
-        }
-    }
+    result.fold(
+      (_) => emit(const ResetPasswordSuccess()),
+      (failure) => emit(ResetPasswordFailure(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/result/app_result.dart';
 import '../../application/use_cases/forgot_password.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
-
+import '../../domain/value_objects/value_object.dart';
+import '../utils/auth_failure_mapper.dart';
 import 'forgot_password_state.dart';
 
 class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
@@ -19,8 +19,9 @@ class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
     emit(const ForgotPasswordLoading());
 
     final emailVo = Email(email);
-    if (!emailVo.isValid) {
-      emit(ForgotPasswordFailure(emailVo.validate()!));
+    final validationError = <ValueObject>[emailVo].validateFirst();
+    if (validationError != null) {
+      emit(ForgotPasswordFailure(validationError));
       return;
     }
 
@@ -28,15 +29,13 @@ class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
       ForgotPasswordParams(email: emailVo),
     );
 
-    switch (result) {
-      case Success<void>():
-        emit(ForgotPasswordSuccess(email));
-      case FailureResult<void>(failure: final failure):
-        if (failure is TooManyRequestsFailure) {
-          emit(const ForgotPasswordFailure('Has excedido el límite de solicitudes. Intenta más tarde.'));
-        } else {
-          emit(ForgotPasswordFailure(failure.message));
-        }
-    }
+    result.fold(
+      (_) => emit(ForgotPasswordSuccess(email)),
+      (failure) => emit(ForgotPasswordFailure(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 }

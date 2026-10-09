@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/result/app_result.dart';
 import '../../application/use_cases/register.dart';
+import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/full_name.dart';
 import '../../domain/value_objects/password.dart';
+import '../../domain/value_objects/value_object.dart';
+import '../utils/auth_failure_mapper.dart';
 import 'register_state.dart';
 
 class RegisterCubit extends Cubit<RegisterState> {
@@ -24,16 +26,10 @@ class RegisterCubit extends Cubit<RegisterState> {
     final fullNameVo = FullName(fullName);
     final passwordVo = Password(password);
 
-    if (!emailVo.isValid) {
-      emit(RegisterFailed(emailVo.validate()!));
-      return;
-    }
-    if (!fullNameVo.isValid) {
-      emit(RegisterFailed(fullNameVo.validate()!));
-      return;
-    }
-    if (!passwordVo.isValid) {
-      emit(RegisterFailed(passwordVo.validate()!));
+    final validationError =
+        <ValueObject>[emailVo, fullNameVo, passwordVo].validateFirst();
+    if (validationError != null) {
+      emit(RegisterFailed(validationError));
       return;
     }
 
@@ -45,11 +41,14 @@ class RegisterCubit extends Cubit<RegisterState> {
         privacyVersion: privacyVersion,
       ),
     );
-    switch (result) {
-      case Success<void>():
-        emit(const RegisterSucceeded());
-      case FailureResult<void>(failure: final failure):
-        emit(RegisterFailed(failure.message));
-    }
+
+    result.fold(
+      (_) => emit(const RegisterSucceeded()),
+      (failure) => emit(RegisterFailed(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 }

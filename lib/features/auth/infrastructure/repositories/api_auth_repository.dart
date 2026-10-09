@@ -2,6 +2,7 @@ import 'dart:developer';
 
 import 'package:dio/dio.dart';
 
+import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
 import '../../domain/entities/auth_session.dart';
 import '../../domain/entities/user.dart';
@@ -72,37 +73,15 @@ class ApiAuthRepository implements AuthRepository {
         log('Response Status: $statusCode, Data: $data',
             name: 'ApiAuthRepository');
 
-        if (statusCode == 401) {
-          return const FailureResult(InvalidCredentialsFailure());
-        } else if (statusCode == 403) {
-          return const FailureResult(AccountSuspendedFailure());
-        } else if (statusCode == 409) {
-          return FailureResult(AccountNotVerifiedFailure(email.value));
-        } else if (statusCode == 400 && data is Map<String, dynamic>) {
-          String errorMessage = '';
-
-          final invalidParams = data['invalid_params'];
-          if (invalidParams is List && invalidParams.isNotEmpty) {
-            final reasons = invalidParams
-                .whereType<Map<String, dynamic>>()
-                .map((param) => param['reason'])
-                .whereType<String>();
-            if (reasons.isNotEmpty) {
-              errorMessage = reasons.join('\n');
-            }
-          }
-
-          if (errorMessage.isEmpty) {
-            final detail = data['detail'] ?? data['title'];
-            if (detail is String && detail.isNotEmpty) {
-              errorMessage = detail;
-            }
-          }
-
-          if (errorMessage.isNotEmpty) {
-            return FailureResult(RegistrationFailure(errorMessage));
-          }
-        }
+        return switch (statusCode) {
+          400 when e.userFriendlyMessage != null =>
+            FailureResult(RegistrationFailure(e.userFriendlyMessage!)),
+          401 => FailureResult(InvalidCredentialsFailure(
+              e.userFriendlyMessage ?? 'invalid_credentials')),
+          403 => const FailureResult(AccountSuspendedFailure()),
+          409 => FailureResult(AccountNotVerifiedFailure(email.value)),
+          _ => const FailureResult(ServerFailure()),
+        };
       }
       return const FailureResult(ServerFailure());
     } catch (e, stackTrace) {
@@ -161,13 +140,12 @@ class ApiAuthRepository implements AuthRepository {
     } on DioException catch (e) {
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
-        if (statusCode == 401) {
-          return const FailureResult(SessionExpiredFailure());
-        } else if (statusCode == 403) {
-          return const FailureResult(SessionRevokedFailure());
-        } else if (statusCode == 404) {
-          return const FailureResult(UserNotFoundFailure());
-        }
+        return switch (statusCode) {
+          401 => const FailureResult(SessionExpiredFailure()),
+          403 => const FailureResult(SessionRevokedFailure()),
+          404 => const FailureResult(UserNotFoundFailure()),
+          _ => const FailureResult(ServerFailure()),
+        };
       }
       return const FailureResult(ServerFailure());
     } catch (_) {
@@ -181,11 +159,8 @@ class ApiAuthRepository implements AuthRepository {
     String? sessionId,
     bool allDevices = false,
   }) async {
-    // Leer la sesión antes de destruirla para obtener el token de acceso
     final session = await _storage.loadSession();
     final accessToken = session?.accessToken;
-
-    // UX Optimización: Borrar la sesión local inmediatamente
     await _storage.clearSession();
 
     try {
@@ -202,9 +177,7 @@ class ApiAuthRepository implements AuthRepository {
           },
         ),
       );
-    } catch (_) {
-      // Ignorar fallos de red en el logout, lo importante es que se borró localmente
-    }
+    } catch (_) {}
     return const Success(null);
   }
 }

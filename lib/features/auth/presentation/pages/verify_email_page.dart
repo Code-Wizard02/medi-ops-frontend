@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
-import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../shared/widgets/app_icon_badge.dart';
 import '../../../../shared/widgets/app_loading.dart';
+import '../../../../shared/widgets/app_primary_button.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../cubits/verify_email_cubit.dart';
 import '../cubits/verify_email_state.dart';
+import '../widgets/auth_page_layout.dart';
+import '../widgets/back_to_login_button.dart';
 import '../widgets/verification_code_input.dart';
 
 class VerifyEmailPage extends StatelessWidget {
@@ -35,7 +38,6 @@ class _VerifyEmailView extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final codeController = useTextEditingController();
-    final colors = AppColors.of(context);
 
     void submit() {
       context.read<VerifyEmailCubit>().submit(
@@ -48,57 +50,30 @@ class _VerifyEmailView extends HookWidget {
       context.read<VerifyEmailCubit>().resendCode(email: email);
     }
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Text(
-          'Verificar Correo',
-          style: AppTypography.heading3(context),
-        ),
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
-          onPressed: () => context.go('/'),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: colors.border),
-        ),
-      ),
-      body: BlocConsumer<VerifyEmailCubit, VerifyEmailState>(
+    return AuthPageLayout(
+      child: BlocConsumer<VerifyEmailCubit, VerifyEmailState>(
         listener: (context, state) {
           if (state is VerifyEmailSucceeded) {
-            ShadToaster.of(context).show(
-              const ShadToast(
-                title: Text('Éxito'),
-                description: Text(
-                    'Correo verificado exitosamente. Ya puedes iniciar sesión.'),
-              ),
+            context.showSuccessToast(
+              title: 'Éxito',
+              message:
+                  'Correo verificado exitosamente. Ya puedes iniciar sesión.',
             );
             context.go('/');
           } else if (state is VerifyEmailFailed) {
-            ShadToaster.of(context).show(
-              ShadToast.destructive(
-                title: const Text('Error'),
-                description: Text(state.message),
-              ),
+            context.showErrorToast(
+              title: 'Error',
+              message: state.message,
             );
           } else if (state is CodeResentSucceeded) {
-            ShadToaster.of(context).show(
-              const ShadToast(
-                title: Text('Código enviado'),
-                description: Text(
-                    'Se ha reenviado el código de verificación a tu correo.'),
-              ),
+            context.showSuccessToast(
+              title: 'Código enviado',
+              message: 'Se ha reenviado el código de verificación a tu correo.',
             );
           } else if (state is CodeResentFailed) {
-            ShadToaster.of(context).show(
-              ShadToast.destructive(
-                title: const Text('Error al reenviar'),
-                description: Text(state.message),
-              ),
+            context.showErrorToast(
+              title: 'Error al reenviar',
+              message: state.message,
             );
           }
         },
@@ -107,84 +82,57 @@ class _VerifyEmailView extends HookWidget {
           final isResending = state is CodeResentLoading;
           final isAnyLoading = isVerifying || isResending;
 
-          return SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                    maxWidth: AppDimensions.maxWidthCompact),
-                child: ListView(
-                  padding: AppDimensions.paddingPage,
-                  children: [
-                    AppDimensions.gap16,
-                    Container(
-                      width: AppDimensions.iconHero,
-                      height: AppDimensions.iconHero,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: AppDimensions.borderRadiusXl,
-                      ),
-                      child: Icon(
-                        LucideIcons.mailCheck,
-                        size: AppDimensions.iconXl,
-                        color: colors.primary,
-                      ),
-                    ),
-                    AppDimensions.gap24,
-                    Text(
-                      'Verificar correo electrónico',
-                      style: AppTypography.heading1(context),
-                      textAlign: TextAlign.center,
-                    ),
-                    AppDimensions.gap8,
-                    Text(
-                      'Hemos enviado un código de 6 dígitos a $email.',
-                      style: AppTypography.bodyMedium(context).copyWith(
-                        color: colors.textMuted,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    AppDimensions.gap32,
-                    VerificationCodeInput(
-                      controller: codeController,
-                      length: 6,
-                      onCompleted: (val) => submit(),
-                    ),
-                    AppDimensions.gap24,
-                    isVerifying
-                        ? const AppLoading()
-                        : ShadButton(
-                            onPressed: isAnyLoading ? null : submit,
-                            width: double.infinity,
-                            child: const Text('Verificar Cuenta'),
-                          ),
-                    AppDimensions.gap16,
-                    Center(
-                      child: ShadButton.ghost(
-                        onPressed: isAnyLoading ? null : resendCode,
-                        child: isResending
-                            ? const AppLoading(size: 20)
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(LucideIcons.refreshCw,
-                                      size: AppDimensions.iconSm,
-                                      color: colors.primary),
-                                  AppDimensions.hGap4,
-                                  Text(
-                                    'Reenviar código',
-                                    style:
-                                        AppTypography.bodyMedium(context)
-                                            .copyWith(color: colors.primary),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ],
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(
+                child: AppIconBadge(icon: LucideIcons.mailCheck),
+              ),
+              AppDimensions.gap24,
+              Text(
+                'Verificar correo electrónico',
+                style: ShadTheme.of(context).textTheme.h1,
+                textAlign: TextAlign.center,
+              ),
+              AppDimensions.gap8,
+              Text(
+                'Hemos enviado un código de 6 dígitos a $email.',
+                style: ShadTheme.of(context).textTheme.muted,
+                textAlign: TextAlign.center,
+              ),
+              AppDimensions.gap32,
+              VerificationCodeInput(
+                controller: codeController,
+                length: 6,
+                onCompleted: (val) => submit(),
+              ),
+              AppDimensions.gap24,
+              AppPrimaryButton(
+                onPressed: isAnyLoading ? null : submit,
+                isLoading: isVerifying,
+                label: 'Verificar Cuenta',
+              ),
+              AppDimensions.gap16,
+              Center(
+                child: ShadButton.ghost(
+                  onPressed: isAnyLoading ? null : resendCode,
+                  child: isResending
+                      ? const AppLoading(size: 20)
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.refreshCw,
+                                size: AppDimensions.iconSm),
+                            AppDimensions.hGap4,
+                            const Text('Reenviar código'),
+                          ],
+                        ),
                 ),
               ),
-            ),
+              AppDimensions.gap24,
+              const BackToLoginButton(),
+            ],
           );
         },
       ),

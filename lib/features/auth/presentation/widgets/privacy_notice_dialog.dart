@@ -6,7 +6,6 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 
-/// Informational dialog displaying the privacy notice template.
 class PrivacyNoticeDialog extends StatelessWidget {
   const PrivacyNoticeDialog({super.key});
 
@@ -23,8 +22,7 @@ class PrivacyNoticeDialog extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return Dialog(
-      shape: RoundedRectangleBorder(
-          borderRadius: AppDimensions.borderRadiusXl),
+      shape: RoundedRectangleBorder(borderRadius: AppDimensions.borderRadiusXl),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -32,7 +30,6 @@ class PrivacyNoticeDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Header ──
             Container(
               width: double.infinity,
               padding: AppDimensions.paddingCard,
@@ -52,22 +49,18 @@ class PrivacyNoticeDialog extends StatelessWidget {
                   ),
                   IconButton(
                     icon: Icon(LucideIcons.x,
-                        color: colors.textMuted,
-                        size: AppDimensions.iconMd),
+                        color: colors.textMuted, size: AppDimensions.iconMd),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
-
-            // ── Body ──
             Flexible(
               child: SingleChildScrollView(
                 padding: AppDimensions.paddingCard,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Warning banner
                     Container(
                       padding: AppDimensions.paddingCardCompact,
                       decoration: BoxDecoration(
@@ -83,8 +76,7 @@ class PrivacyNoticeDialog extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'ESTO ES UN TEMPLATE DE PRUEBA',
-                              style:
-                                  AppTypography.labelLarge(context).copyWith(
+                              style: AppTypography.labelLarge(context).copyWith(
                                 color: colors.onWarning,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -124,8 +116,6 @@ class PrivacyNoticeDialog extends StatelessWidget {
                 ),
               ),
             ),
-
-            // ── Footer ──
             Container(
               width: double.infinity,
               padding: AppDimensions.paddingCard,

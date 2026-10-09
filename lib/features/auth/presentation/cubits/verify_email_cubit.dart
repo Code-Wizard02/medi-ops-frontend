@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/result/app_result.dart';
 import '../../application/use_cases/confirm_email.dart';
 import '../../application/use_cases/resend_code.dart';
+import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
+import '../../domain/value_objects/value_object.dart';
 import '../../domain/value_objects/verification_code.dart';
+import '../utils/auth_failure_mapper.dart';
 import 'verify_email_state.dart';
 
 class VerifyEmailCubit extends Cubit<VerifyEmailState> {
@@ -27,11 +29,10 @@ class VerifyEmailCubit extends Cubit<VerifyEmailState> {
     final emailVO = Email(email);
     final codeVO = VerificationCode(code);
 
-    final emailError = emailVO.validate();
-    final codeError = codeVO.validate();
+    final validationError = <ValueObject>[emailVO, codeVO].validateFirst();
 
-    if (emailError != null || codeError != null) {
-      emit(VerifyEmailFailed(codeError ?? emailError ?? 'Datos inválidos'));
+    if (validationError != null) {
+      emit(VerifyEmailFailed(validationError));
       return;
     }
 
@@ -39,22 +40,24 @@ class VerifyEmailCubit extends Cubit<VerifyEmailState> {
       ConfirmEmailParams(email: emailVO, code: codeVO),
     );
 
-    switch (result) {
-      case Success<void>():
-        emit(const VerifyEmailSucceeded());
-      case FailureResult<void>(failure: final failure):
-        emit(VerifyEmailFailed(failure.message));
-    }
+    result.fold(
+      (_) => emit(const VerifyEmailSucceeded()),
+      (failure) => emit(VerifyEmailFailed(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 
   Future<void> resendCode({required String email}) async {
     emit(const CodeResentLoading());
 
     final emailVO = Email(email);
-    final emailError = emailVO.validate();
+    final validationError = <ValueObject>[emailVO].validateFirst();
 
-    if (emailError != null) {
-      emit(CodeResentFailed(emailError));
+    if (validationError != null) {
+      emit(CodeResentFailed(validationError));
       return;
     }
 
@@ -62,11 +65,13 @@ class VerifyEmailCubit extends Cubit<VerifyEmailState> {
       ResendCodeParams(email: emailVO),
     );
 
-    switch (result) {
-      case Success<void>():
-        emit(const CodeResentSucceeded());
-      case FailureResult<void>(failure: final failure):
-        emit(CodeResentFailed(failure.message));
-    }
+    result.fold(
+      (_) => emit(const CodeResentSucceeded()),
+      (failure) => emit(CodeResentFailed(
+        failure is AuthFailure
+            ? failure.toUserFriendlyMessage()
+            : failure.message,
+      )),
+    );
   }
 }

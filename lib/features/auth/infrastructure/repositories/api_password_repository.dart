@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/repositories/password_repository.dart';
@@ -28,22 +29,15 @@ class ApiPasswordRepository implements PasswordRepository {
     } on DioException catch (e) {
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
-        final data = e.response!.data;
-        print('DioException in forgotPassword: $statusCode - $data');
-        if (statusCode == 429) {
-          return const FailureResult(TooManyRequestsFailure());
-        } else if (statusCode == 400) {
-          if (data is Map<String, dynamic>) {
-            final detail = data['detail'] ?? data['title'];
-            if (detail is String) return FailureResult(ServerFailure());
-          }
-        }
-      } else {
-        print('DioException in forgotPassword (no response): ${e.message}');
+        return switch (statusCode) {
+          429 => const FailureResult(TooManyRequestsFailure()),
+          400 when e.userFriendlyMessage != null =>
+            const FailureResult(ServerFailure()),
+          _ => const FailureResult(ServerFailure()),
+        };
       }
       return const FailureResult(ServerFailure());
-    } catch (e) {
-      print('Unknown exception in forgotPassword: $e');
+    } catch (_) {
       return const FailureResult(ServerFailure());
     }
   }
@@ -67,35 +61,13 @@ class ApiPasswordRepository implements PasswordRepository {
     } on DioException catch (e) {
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
-        final data = e.response!.data;
 
-        if (statusCode == 404) {
-          return const FailureResult(UserNotFoundFailure());
-        } else if (statusCode == 400 && data is Map<String, dynamic>) {
-          String errorMessage = '';
-
-          final invalidParams = data['invalid_params'];
-          if (invalidParams is List && invalidParams.isNotEmpty) {
-            final reasons = invalidParams
-                .whereType<Map<String, dynamic>>()
-                .map((param) => param['reason'])
-                .whereType<String>();
-            if (reasons.isNotEmpty) {
-              errorMessage = reasons.join('\n');
-            }
-          }
-
-          if (errorMessage.isEmpty) {
-            final detail = data['detail'] ?? data['title'];
-            if (detail is String && detail.isNotEmpty) {
-              errorMessage = detail;
-            }
-          }
-
-          if (errorMessage.isNotEmpty) {
-            return FailureResult(PasswordPolicyFailure(errorMessage));
-          }
-        }
+        return switch (statusCode) {
+          404 => const FailureResult(UserNotFoundFailure()),
+          400 when e.userFriendlyMessage != null =>
+            FailureResult(PasswordPolicyFailure(e.userFriendlyMessage!)),
+          _ => const FailureResult(ServerFailure()),
+        };
       }
       return const FailureResult(ServerFailure());
     } catch (_) {
@@ -120,35 +92,14 @@ class ApiPasswordRepository implements PasswordRepository {
     } on DioException catch (e) {
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
-        final data = e.response!.data;
 
-        if (statusCode == 401) {
-          return const FailureResult(InvalidCredentialsFailure());
-        } else if (statusCode == 400 && data is Map<String, dynamic>) {
-          String errorMessage = '';
-
-          final invalidParams = data['invalid_params'];
-          if (invalidParams is List && invalidParams.isNotEmpty) {
-            final reasons = invalidParams
-                .whereType<Map<String, dynamic>>()
-                .map((param) => param['reason'])
-                .whereType<String>();
-            if (reasons.isNotEmpty) {
-              errorMessage = reasons.join('\n');
-            }
-          }
-
-          if (errorMessage.isEmpty) {
-            final detail = data['detail'] ?? data['title'];
-            if (detail is String && detail.isNotEmpty) {
-              errorMessage = detail;
-            }
-          }
-
-          if (errorMessage.isNotEmpty) {
-            return FailureResult(PasswordPolicyFailure(errorMessage));
-          }
-        }
+        return switch (statusCode) {
+          401 => FailureResult(InvalidCredentialsFailure(
+              e.userFriendlyMessage ?? 'invalid_credentials')),
+          400 when e.userFriendlyMessage != null =>
+            FailureResult(PasswordPolicyFailure(e.userFriendlyMessage!)),
+          _ => const FailureResult(ServerFailure()),
+        };
       }
       return const FailureResult(ServerFailure());
     } catch (_) {

@@ -1,14 +1,11 @@
-import 'package:flutter/material.dart';
-
 import 'dart:ui';
+
+import 'package:flutter/material.dart';
 
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 
-/// Hero gradient panel for auth desktop layouts.
-///
-/// Displays a branded gradient background with glassmorphic logo.
 class AuthHeroPanel extends StatelessWidget {
   const AuthHeroPanel({super.key});
 
