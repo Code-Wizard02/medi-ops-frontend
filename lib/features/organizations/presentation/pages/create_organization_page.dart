@@ -111,7 +111,10 @@ class _CreateOrganizationView extends HookWidget {
                   ),
                 );
               } else if (state is OrganizationCreated) {
-                context.read<OnboardingCubit>().completeRouteAction();
+                context.read<OnboardingCubit>().advanceStep(
+                      expectedStep: 'ROUTE_SELECTED',
+                      nextStep: 'COMPLETED',
+                    );
               } else if (state is ActiveOrganizationLoaded) {
                 // Once the organization is successfully activated, finalize auth redirect
                 context.read<AuthCubit>().initialize();
@@ -159,13 +162,18 @@ class _CreateOrganizationView extends HookWidget {
                       title: 'Datos Generales',
                       subtitle:
                           'Ingresa la información básica de tu organización.',
+                      actionButton: ShadButton(
+                        width: double.infinity,
+                        onPressed: nextStep,
+                        child: const Text('Siguiente'),
+                      ),
                       children: [
                         ShadInputFormField(
                           controller: nameController,
                           label: const Text('Nombre *'),
                           placeholder: const Text('Ej. Clínica San José'),
                           validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
+                            if (value.trim().isEmpty) {
                               return 'El nombre es requerido';
                             }
                             return null;
@@ -188,17 +196,17 @@ class _CreateOrganizationView extends HookWidget {
                           placeholder: const Text('Tipo de Organización'),
                         ),
                       ],
-                      actionButton: ShadButton(
-                        width: double.infinity,
-                        onPressed: nextStep,
-                        child: const Text('Siguiente'),
-                      ),
                     ),
                     // STEP 1: Rol y Contacto
                     FormPageLayout(
                       icon: LucideIcons.userCog,
                       title: 'Tu Rol y Contacto',
                       subtitle: 'Define cómo administrarás la organización.',
+                      actionButton: ShadButton(
+                        width: double.infinity,
+                        onPressed: nextStep,
+                        child: const Text('Siguiente'),
+                      ),
                       children: [
                         ShadSelect<String>(
                           initialValue: roleValue.value,
@@ -226,11 +234,6 @@ class _CreateOrganizationView extends HookWidget {
                           placeholder: const Text('Ej. +52 55 1234 5678'),
                         ),
                       ],
-                      actionButton: ShadButton(
-                        width: double.infinity,
-                        onPressed: nextStep,
-                        child: const Text('Siguiente'),
-                      ),
                     ),
                     // STEP 2: Perfil Profesional
                     FormPageLayout(
@@ -239,6 +242,21 @@ class _CreateOrganizationView extends HookWidget {
                       subtitle: roleValue.value == 'DOCTOR'
                           ? 'Información requerida para tu perfil médico.'
                           : 'Información adicional de la clínica.',
+                      actionButton:
+                          BlocBuilder<OrganizationsCubit, OrganizationsState>(
+                        builder: (context, state) {
+                          final isLoading = state is OrganizationsLoading ||
+                              context.watch<OnboardingCubit>().state
+                                  is OnboardingLoading;
+                          return isLoading
+                              ? const AppLoading()
+                              : ShadButton(
+                                  width: double.infinity,
+                                  onPressed: submitForm,
+                                  child: const Text('Finalizar y Crear'),
+                                );
+                        },
+                      ),
                       children: [
                         if (roleValue.value == 'DOCTOR') ...[
                           ShadInputFormField(
@@ -262,21 +280,6 @@ class _CreateOrganizationView extends HookWidget {
                           maxLines: 3,
                         ),
                       ],
-                      actionButton:
-                          BlocBuilder<OrganizationsCubit, OrganizationsState>(
-                        builder: (context, state) {
-                          final isLoading = state is OrganizationsLoading ||
-                              context.watch<OnboardingCubit>().state
-                                  is OnboardingLoading;
-                          return isLoading
-                              ? const AppLoading()
-                              : ShadButton(
-                                  width: double.infinity,
-                                  onPressed: submitForm,
-                                  child: const Text('Finalizar y Crear'),
-                                );
-                        },
-                      ),
                     ),
                   ],
                 ),

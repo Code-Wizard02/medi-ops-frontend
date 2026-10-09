@@ -40,7 +40,6 @@ class _IndependentDoctorView extends HookWidget {
     final pageController = usePageController();
     final currentPage = useState(0);
 
-    // Form fields
     final licenseController = useTextEditingController();
     final specialtyController = useTextEditingController();
     final orgNameController = useTextEditingController();
@@ -75,7 +74,7 @@ class _IndependentDoctorView extends HookWidget {
               organizationName: orgNameController.text.trim().isEmpty
                   ? null
                   : orgNameController.text.trim(),
-              timeZone: 'America/Mexico_City', // Default
+              timeZone: 'America/Mexico_City',
               phoneNumber: phoneController.text.trim(),
               bio: bioController.text.trim(),
             );
@@ -98,7 +97,10 @@ class _IndependentDoctorView extends HookWidget {
                   ),
                 );
               } else if (state is IndependentDoctorCreated) {
-                context.read<OnboardingCubit>().completeRouteAction();
+                context.read<OnboardingCubit>().advanceStep(
+                      expectedStep: 'ROUTE_SELECTED',
+                      nextStep: 'COMPLETED',
+                    );
               }
             },
           ),
@@ -136,6 +138,11 @@ class _IndependentDoctorView extends HookWidget {
                       subtitle:
                           'Ingresa tus datos médicos para habilitar tus recetas y expediente.',
                       maxWidth: AppDimensions.maxWidthMedium,
+                      actionButton: ShadButton(
+                        onPressed: nextStep,
+                        width: double.infinity,
+                        child: const Text('Siguiente'),
+                      ),
                       children: [
                         ShadInputFormField(
                           id: 'license',
@@ -157,11 +164,6 @@ class _IndependentDoctorView extends HookWidget {
                               const Text('Ej. Pediatría, Medicina General...'),
                         ),
                       ],
-                      actionButton: ShadButton(
-                        onPressed: nextStep,
-                        width: double.infinity,
-                        child: const Text('Siguiente'),
-                      ),
                     ),
                     // STEP 1: Practice Info
                     FormPageLayout(
@@ -169,6 +171,21 @@ class _IndependentDoctorView extends HookWidget {
                       title: 'Datos de tu Consultorio',
                       subtitle: 'Información de tu práctica médica privada.',
                       maxWidth: AppDimensions.maxWidthMedium,
+                      actionButton: BlocBuilder<DoctorsCubit, DoctorsState>(
+                        builder: (context, state) {
+                          final isLoading = state is DoctorsLoading ||
+                              context.watch<OnboardingCubit>().state
+                                  is OnboardingLoading;
+                          return isLoading
+                              ? const AppLoading()
+                              : ShadButton(
+                                  onPressed: submitForm,
+                                  width: double.infinity,
+                                  child: const Text(
+                                      'Crear Práctica Independiente'),
+                                );
+                        },
+                      ),
                       children: [
                         ShadInputFormField(
                           id: 'orgName',
@@ -195,21 +212,6 @@ class _IndependentDoctorView extends HookWidget {
                           maxLines: 3,
                         ),
                       ],
-                      actionButton: BlocBuilder<DoctorsCubit, DoctorsState>(
-                        builder: (context, state) {
-                          final isLoading = state is DoctorsLoading ||
-                              context.watch<OnboardingCubit>().state
-                                  is OnboardingLoading;
-                          return isLoading
-                              ? const AppLoading()
-                              : ShadButton(
-                                  onPressed: submitForm,
-                                  width: double.infinity,
-                                  child: const Text(
-                                      'Crear Práctica Independiente'),
-                                );
-                        },
-                      ),
                     ),
                   ],
                 ),

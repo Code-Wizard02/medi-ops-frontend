@@ -17,7 +17,9 @@ import '../cubits/invitations_cubit.dart';
 import '../cubits/invitations_state.dart';
 
 class AcceptInvitationPage extends StatelessWidget {
-  const AcceptInvitationPage({super.key});
+  const AcceptInvitationPage({super.key, this.initialToken});
+
+  final String? initialToken;
 
   @override
   Widget build(BuildContext context) {
@@ -29,18 +31,20 @@ class AcceptInvitationPage extends StatelessWidget {
         ),
         BlocProvider(create: (_) => serviceLocator<OnboardingCubit>()),
       ],
-      child: const _AcceptInvitationView(),
+      child: _AcceptInvitationView(initialToken: initialToken),
     );
   }
 }
 
 class _AcceptInvitationView extends HookWidget {
-  const _AcceptInvitationView();
+  const _AcceptInvitationView({this.initialToken});
+
+  final String? initialToken;
 
   @override
   Widget build(BuildContext context) {
     final formKey = useMemoized(() => GlobalKey<FormState>());
-    final tokenController = useTextEditingController();
+    final tokenController = useTextEditingController(text: initialToken);
     final colors = AppColors.of(context);
 
     return AppScaffold(
@@ -65,7 +69,10 @@ class _AcceptInvitationView extends HookWidget {
                     description: Text('Te has unido exitosamente al staff.'),
                   ),
                 );
-                context.read<OnboardingCubit>().completeRouteAction();
+                context.read<OnboardingCubit>().advanceStep(
+                      expectedStep: 'ROUTE_SELECTED',
+                      nextStep: 'COMPLETED',
+                    );
               }
             },
           ),
@@ -210,15 +217,29 @@ class _AcceptInvitationView extends HookWidget {
                                 ),
                               ),
                               AppDimensions.gap16,
-                              ShadButton(
-                                width: double.infinity,
-                                onPressed: () {
-                                  // Asumiendo que inviteId es el token o ID necesario para aceptar
-                                  context
-                                      .read<InvitationsCubit>()
-                                      .acceptInvitation(inv.inviteId);
-                                },
-                                child: const Text('Aceptar Invitación'),
+                              Container(
+                                padding:
+                                    const EdgeInsets.all(AppDimensions.space12),
+                                decoration: BoxDecoration(
+                                  color: colors.primaryContainer,
+                                  borderRadius: AppDimensions.borderRadiusMd,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(LucideIcons.mail,
+                                        size: 16, color: colors.primary),
+                                    AppDimensions.hGap8,
+                                    Expanded(
+                                      child: Text(
+                                        'Revisa tu correo electrónico para obtener el código secreto de acceso y escríbelo debajo.',
+                                        style: AppTypography.bodySmall(context)
+                                            .copyWith(
+                                          color: colors.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

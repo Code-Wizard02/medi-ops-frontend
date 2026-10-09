@@ -17,6 +17,9 @@ class DoctorsCubit extends Cubit<DoctorsState> {
   final CreateIndependentDoctor _createIndependentDoctorUseCase;
   final RequestMembership _requestMembershipUseCase;
 
+  String? _independentDoctorIdempotencyKey;
+  String? _requestMembershipIdempotencyKey;
+
   Future<void> createIndependentDoctor({
     required String licenseNumber,
     String? specialty,
@@ -28,7 +31,7 @@ class DoctorsCubit extends Cubit<DoctorsState> {
   }) async {
     emit(const DoctorsLoading());
 
-    final idempotencyKey = IdempotencyKey.generate();
+    _independentDoctorIdempotencyKey ??= IdempotencyKey.generate();
 
     final result = await _createIndependentDoctorUseCase(
       CreateIndependentDoctorParams(
@@ -39,12 +42,13 @@ class DoctorsCubit extends Cubit<DoctorsState> {
         timeZone: timeZone,
         phoneNumber: phoneNumber,
         bio: bio,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: _independentDoctorIdempotencyKey!,
       ),
     );
 
     switch (result) {
       case Success(value: final doctor):
+        _independentDoctorIdempotencyKey = null;
         emit(IndependentDoctorCreated(doctor));
       case FailureResult(failure: final failure):
         emit(DoctorsFailureState(failure.message));
@@ -62,7 +66,7 @@ class DoctorsCubit extends Cubit<DoctorsState> {
   }) async {
     emit(const DoctorsLoading());
 
-    final idempotencyKey = IdempotencyKey.generate();
+    _requestMembershipIdempotencyKey ??= IdempotencyKey.generate();
 
     final result = await _requestMembershipUseCase(
       RequestMembershipParams(
@@ -73,12 +77,13 @@ class DoctorsCubit extends Cubit<DoctorsState> {
         reason: reason,
         phoneNumber: phoneNumber,
         bio: bio,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: _requestMembershipIdempotencyKey!,
       ),
     );
 
     switch (result) {
       case Success():
+        _requestMembershipIdempotencyKey = null;
         emit(const MembershipRequested());
       case FailureResult(failure: final failure):
         emit(DoctorsFailureState(failure.message));

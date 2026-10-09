@@ -62,6 +62,33 @@ class ApiInvitationRepository implements InvitationRepository {
     }
   }
 
+  @override
+  Future<AppResult<String>> createInvitation({
+    required String organizationId,
+    required String email,
+    required String governanceRole,
+    required String operationalRole,
+    int? expiresInDays,
+  }) async {
+    try {
+      final response = await _authenticatedClient.post(
+        '/organizations/$organizationId/invitations',
+        data: {
+          'email': email,
+          'governanceRole': governanceRole,
+          'operationalRole': operationalRole,
+          if (expiresInDays != null) 'expiresInDays': expiresInDays,
+        },
+      );
+      final inviteId = response.data['inviteId'] as String;
+      return Success(inviteId);
+    } on DioException catch (e) {
+      return FailureResult(_handleDioException(e));
+    } catch (e) {
+      return FailureResult(ServerInvitationFailure('Error desconocido: $e'));
+    }
+  }
+
   Invitation _mapDataToInvitation(Map<String, dynamic> data) {
     return Invitation(
       inviteId: data['inviteId'],

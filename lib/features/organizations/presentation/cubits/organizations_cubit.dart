@@ -25,6 +25,8 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
   final GetActiveOrganizationId _getActiveOrganizationIdUseCase;
   final SetActiveOrganization _setActiveOrganizationUseCase;
   final GetOrganization _getOrganizationUseCase;
+  
+  String? _idempotencyKey;
 
   Future<void> createOrganization({
     required String name,
@@ -39,7 +41,7 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
   }) async {
     emit(const OrganizationsLoading());
 
-    final idempotencyKey = IdempotencyKey.generate();
+    _idempotencyKey ??= IdempotencyKey.generate();
 
     final result = await _createOrganizationUseCase(
       CreateOrganizationParams(
@@ -52,12 +54,13 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
         subspecialties: subspecialties,
         phoneNumber: phoneNumber,
         bio: bio,
-        idempotencyKey: idempotencyKey,
+        idempotencyKey: _idempotencyKey!,
       ),
     );
 
     switch (result) {
       case Success(value: final organization):
+        _idempotencyKey = null;
         emit(OrganizationCreated(organization));
       case FailureResult(failure: final failure):
         emit(OrganizationsFailureState(failure.message));

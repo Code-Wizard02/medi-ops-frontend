@@ -104,7 +104,10 @@ class _RequestMembershipView extends HookWidget {
                         'Tu solicitud ha sido enviada al administrador de la clínica.'),
                   ),
                 );
-                context.read<OnboardingCubit>().completeRouteAction();
+                context.read<OnboardingCubit>().advanceStep(
+                      expectedStep: 'ROUTE_SELECTED',
+                      nextStep: 'COMPLETED',
+                    );
               }
             },
           ),
@@ -142,6 +145,11 @@ class _RequestMembershipView extends HookWidget {
                       subtitle:
                           'Ingresa el código o ID de la clínica a la que deseas unirte.',
                       maxWidth: AppDimensions.maxWidthMedium,
+                      actionButton: ShadButton(
+                        onPressed: nextStep,
+                        width: double.infinity,
+                        child: const Text('Siguiente'),
+                      ),
                       children: [
                         ShadInputFormField(
                           id: 'orgId',
@@ -165,11 +173,6 @@ class _RequestMembershipView extends HookWidget {
                           maxLines: 2,
                         ),
                       ],
-                      actionButton: ShadButton(
-                        onPressed: nextStep,
-                        width: double.infinity,
-                        child: const Text('Siguiente'),
-                      ),
                     ),
                     // STEP 1: Datos Profesionales
                     FormPageLayout(
@@ -178,6 +181,20 @@ class _RequestMembershipView extends HookWidget {
                       subtitle:
                           'Información médica que se enviará en tu solicitud (Opcional si ya la has proporcionado antes).',
                       maxWidth: AppDimensions.maxWidthMedium,
+                      actionButton: BlocBuilder<DoctorsCubit, DoctorsState>(
+                        builder: (context, state) {
+                          final isLoading = state is DoctorsLoading ||
+                              context.watch<OnboardingCubit>().state
+                                  is OnboardingLoading;
+                          return isLoading
+                              ? const AppLoading()
+                              : ShadButton(
+                                  onPressed: submitForm,
+                                  width: double.infinity,
+                                  child: const Text('Enviar Solicitud'),
+                                );
+                        },
+                      ),
                       children: [
                         ShadInputFormField(
                           id: 'license',
@@ -211,20 +228,6 @@ class _RequestMembershipView extends HookWidget {
                           maxLines: 2,
                         ),
                       ],
-                      actionButton: BlocBuilder<DoctorsCubit, DoctorsState>(
-                        builder: (context, state) {
-                          final isLoading = state is DoctorsLoading ||
-                              context.watch<OnboardingCubit>().state
-                                  is OnboardingLoading;
-                          return isLoading
-                              ? const AppLoading()
-                              : ShadButton(
-                                  onPressed: submitForm,
-                                  width: double.infinity,
-                                  child: const Text('Enviar Solicitud'),
-                                );
-                        },
-                      ),
                     ),
                   ],
                 ),

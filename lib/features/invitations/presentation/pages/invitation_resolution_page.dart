@@ -147,7 +147,11 @@ class _InvitationResolutionView extends StatelessWidget {
                           ),
                           AppDimensions.gap16,
                           ShadButton(
-                            onPressed: () => context.go('/'),
+                            onPressed: () {
+                              final encodedReturnTo =
+                                  Uri.encodeComponent('/invitaciones/$token');
+                              context.go('/?returnTo=$encodedReturnTo');
+                            },
                             width: double.infinity,
                             child: const Text('Ir al Inicio de Sesión'),
                           ),
