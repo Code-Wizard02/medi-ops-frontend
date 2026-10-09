@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../../core/errors/backend_error_code.dart';
+import '../../core/errors/dio_exception_extension.dart';
 import '../../core/result/app_result.dart';
 import '../../features/auth/application/use_cases/refresh_session.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
@@ -49,26 +51,31 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final statusCode = err.response?.statusCode;
+    final problem = err.problemDetails;
 
     if (statusCode == 403) {
-      final data = err.response?.data;
-      final code = data is Map ? data['code'] as String? : null;
-
-      switch (code) {
-        case 'AVISO_PRIVACIDAD_PENDIENTE':
+      switch (problem.code) {
+        case BackendErrorCode.privacyPending:
           _privacyPendingController.add(null);
           return handler.next(err);
-        case 'ALTA_INCOMPLETA':
+        case BackendErrorCode.onboardingPending:
           _onboardingPendingController.add(null);
           return handler.next(err);
-        default:
+        case BackendErrorCode.accountSuspended:
+        case BackendErrorCode.accountDeactivated:
+        case BackendErrorCode.accountSuspendedLegacy:
           await _storage.clearSession();
           _logoutController.add(null);
+          return handler.next(err);
+        default:
           return handler.next(err);
       }
     }
 
     if (statusCode == 401) {
+      if (problem.code != 'UNKNOWN') {
+        return handler.next(err);
+      }
       final session = await _storage.loadSession();
       final refreshToken = session?.refreshToken;
 

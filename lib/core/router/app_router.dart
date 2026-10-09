@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/di/service_locator.dart';
@@ -12,9 +13,19 @@ import '../../features/doctors/presentation/pages/request_membership_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
 import '../../features/invitations/presentation/pages/invitation_resolution_page.dart';
+import '../../features/memberships/presentation/cubits/members_cubit.dart';
+import '../../features/memberships/presentation/cubits/membership_requests_cubit.dart';
+import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
+import '../../features/profile/presentation/pages/account_settings_page.dart';
+import '../../features/profile/presentation/pages/appearance_settings_page.dart';
+import '../../features/profile/presentation/pages/privacy_history_page.dart';
+import '../../features/profile/presentation/pages/professional_info_page.dart';
+import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../shared/presentation/layouts/main_layout.dart';
+import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
@@ -27,39 +38,76 @@ final appRouter = GoRouter(
     final isLoggedIn = authState is Authenticated;
     final isPrivacyPending = authState is PrivacyConsentRequired;
     final isOnboardingPending = authState is OnboardingRequired;
+    final returnTo = state.uri.queryParameters['returnTo'];
+    final isInvitationRoute = state.uri.path.startsWith('/invitaciones/');
+    final isGoingToInvitation = isInvitationRoute ||
+        (returnTo != null && returnTo.startsWith('/invitaciones/'));
     final isPublicRoute = [
           '/',
+          '/splash',
           '/forgot-password',
           '/reset-password',
           '/verify-email',
-        ].contains(state.matchedLocation) ||
-        state.matchedLocation.startsWith('/invitaciones/');
+        ].contains(state.uri.path) ||
+        isInvitationRoute;
 
-    if (isPrivacyPending && state.matchedLocation != '/privacy-consent') {
-      return '/privacy-consent';
+    String appendReturnTo(String path) {
+      if (returnTo == null) return path;
+      return '$path?returnTo=${Uri.encodeComponent(returnTo)}';
     }
 
-    if (isOnboardingPending &&
-        !state.matchedLocation.startsWith('/onboarding')) {
-      return '/onboarding/route-selection';
+    final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
+
+    if (isCheckingAuth) {
+      return state.uri.path == '/splash' ? null : '/splash';
+    }
+
+    if (state.uri.path == '/splash') {
+      return isLoggedIn ? appendReturnTo('/home') : '/';
+    }
+
+    if (isPrivacyPending && state.uri.path != '/privacy-consent') {
+      return appendReturnTo('/privacy-consent');
+    }
+
+    if (isOnboardingPending) {
+      if (isGoingToInvitation) {
+        final token = isInvitationRoute
+            ? state.uri.pathSegments.last
+            : Uri.parse(returnTo!).pathSegments.last;
+        return '/onboarding/accept-invitation?token=$token';
+      }
+
+      if (!state.uri.path.startsWith('/onboarding')) {
+        return appendReturnTo('/onboarding/route-selection');
+      }
     }
 
     if (!isLoggedIn &&
         !isPublicRoute &&
         !isPrivacyPending &&
-        !isOnboardingPending) return '/';
-    
+        !isOnboardingPending) {
+      return '/';
+    }
+
     if (isLoggedIn) {
-      if (state.matchedLocation == '/' ||
-          state.matchedLocation == '/privacy-consent' ||
-          state.matchedLocation.startsWith('/onboarding')) {
+      if (returnTo != null) {
+        return returnTo;
+      }
+      if (state.uri.path == '/' ||
+          state.uri.path == '/privacy-consent' ||
+          state.uri.path.startsWith('/onboarding')) {
         return '/home';
       }
     }
-    
+
     return null;
   },
   routes: [
+    GoRoute(
+      path: '/splash',
+      builder: (context, state) => const SplashPage(),
+    ),
     GoRoute(
       path: '/privacy-consent',
       builder: (context, state) => const PrivacyConsentPage(),
@@ -90,9 +138,49 @@ final appRouter = GoRouter(
         return VerifyEmailPage(email: email);
       },
     ),
-    GoRoute(
-      path: '/home',
-      builder: (context, state) => const HomePage(),
+    ShellRoute(
+      builder: (context, state, child) {
+        return MainLayout(child: child);
+      },
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => const HomePage(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfilePage(),
+          routes: [
+            GoRoute(
+              path: 'account-settings',
+              builder: (context, state) => const AccountSettingsPage(),
+            ),
+            GoRoute(
+              path: 'professional-info',
+              builder: (context, state) => const ProfessionalInfoPage(),
+            ),
+            GoRoute(
+              path: 'privacy-history',
+              builder: (context, state) => const PrivacyHistoryPage(),
+            ),
+            GoRoute(
+              path: 'appearance-settings',
+              builder: (context, state) => const AppearanceSettingsPage(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/memberships',
+          builder: (context, state) => MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => serviceLocator<MembersCubit>()),
+              BlocProvider(
+                  create: (_) => serviceLocator<MembershipRequestsCubit>()),
+            ],
+            child: const MembershipsPage(),
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/onboarding/independent-doctor',
@@ -108,7 +196,10 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/onboarding/accept-invitation',
-      builder: (context, state) => const AcceptInvitationPage(),
+      builder: (context, state) {
+        final token = state.uri.queryParameters['token'];
+        return AcceptInvitationPage(initialToken: token);
+      },
     ),
     GoRoute(
       path: '/invitaciones/:token',
