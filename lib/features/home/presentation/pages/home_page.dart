@@ -4,13 +4,11 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../../app/di/service_locator.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/app_loading.dart';
-import '../../../../shared/widgets/status_badge.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
@@ -21,21 +19,13 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) =>
-              serviceLocator<OrganizationsCubit>()..fetchActiveOrganizationId(),
-        ),
-      ],
-      child: BlocListener<AuthCubit, AuthState>(
-        listener: (context, state) {
-          if (state is Unauthenticated) {
-            context.go('/');
-          }
-        },
-        child: const _HomeView(),
-      ),
+    return BlocListener<AuthCubit, AuthState>(
+      listener: (context, state) {
+        if (state is Unauthenticated) {
+          context.go('/');
+        }
+      },
+      child: const _HomeView(),
     );
   }
 }
@@ -45,253 +35,73 @@ class _HomeView extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    return SafeArea(
+      child: BlocConsumer<OrganizationsCubit, OrganizationsState>(
+        listener: (context, state) {},
+        builder: (context, state) {
+          if (state is OrganizationsLoading) {
+            return const AppLoading.page(message: 'Cargando dashboard...');
+          }
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.space6),
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: AppDimensions.borderRadiusMd,
-              ),
-              child: Icon(
-                Icons.monitor_heart,
-                color: colors.primary,
-                size: AppDimensions.iconMd,
-              ),
-            ),
-            AppDimensions.hGap8,
-            Text(
-              'MediOps',
-              style: AppTypography.heading3(context).copyWith(
-                color: colors.primary,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: colors.border),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(LucideIcons.bell,
-                size: AppDimensions.iconMd, color: colors.textMuted),
-            tooltip: 'Notificaciones',
-            onPressed: () {
-              ShadToaster.of(context).show(
-                const ShadToast(title: Text('Próximamente')),
-              );
-            },
-          ),
-          AppDimensions.hGap4,
-          IconButton(
-            icon: Icon(LucideIcons.logOut,
-                size: AppDimensions.iconMd, color: colors.textMuted),
-            tooltip: 'Cerrar sesión',
-            onPressed: () {
-              context.read<AuthCubit>().signOut();
-            },
-          ),
-          AppDimensions.hGap8,
-        ],
-      ),
-      drawer: _buildDrawer(context),
-      body: SafeArea(
-        child: BlocConsumer<OrganizationsCubit, OrganizationsState>(
-          listener: (context, state) {
-            if (state is ActiveOrganizationLoaded) {
-              if (state.organizationId != null) {
-                context
-                    .read<OrganizationsCubit>()
-                    .fetchOrganizationDetails(state.organizationId!);
-              }
-            }
-          },
-          builder: (context, state) {
-            if (state is OrganizationsLoading) {
+          if (state is OrganizationsFailureState) {
+            return _buildErrorState(context, state.message);
+          }
+
+          if (state is ActiveOrganizationLoaded &&
+              state.organizationId == null) {
+            final authState = context.read<AuthCubit>().state;
+            if (authState is Authenticated &&
+                authState.profile.memberships.isNotEmpty) {
+              final orgId = authState.profile.memberships.first.organizationId;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) {
+                  context
+                      .read<OrganizationsCubit>()
+                      .setActiveOrganization(orgId);
+                }
+              });
               return const AppLoading.page(
-                  message: 'Cargando dashboard...');
+                  message: 'Asignando organización...');
             }
+            return _buildEmptyState(context);
+          }
 
-            if (state is OrganizationsFailureState) {
-              return _buildErrorState(context, state.message);
-            }
+          if (state is ActiveOrganizationLoaded &&
+              state.organizationId != null) {
+            return _buildDashboard(context, state);
+          }
 
-            if (state is ActiveOrganizationLoaded &&
-                state.organizationId == null) {
-              return _buildEmptyState(context);
-            }
-
-            if (state is OrganizationLoaded) {
-              return _buildDashboard(context, state);
-            }
-
-            return const AppLoading.page(
-                message: 'Cargando dashboard...');
-          },
-        ),
+          return const AppLoading.page(message: 'Cargando dashboard...');
+        },
       ),
     );
   }
 
-  Widget _buildDrawer(BuildContext context) {
+  Widget _buildDashboard(BuildContext context, ActiveOrganizationLoaded state) {
     final colors = AppColors.of(context);
 
-    return Drawer(
-      backgroundColor: colors.surface,
-      child: Column(
-        children: [
-          // ── Drawer Header ──
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + AppDimensions.space24,
-              left: AppDimensions.space24,
-              right: AppDimensions.space24,
-              bottom: AppDimensions.space24,
-            ),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border(bottom: BorderSide(color: colors.border)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppDimensions.space10),
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: AppDimensions.borderRadiusLg,
-                  ),
-                  child: Icon(Icons.monitor_heart,
-                      color: colors.primary, size: AppDimensions.iconXl),
-                ),
-                AppDimensions.gap12,
-                Text('MediOps', style: AppTypography.heading2(context)),
-                AppDimensions.gap4,
-                Text('Panel de Gestión',
-                    style: AppTypography.bodySmall(context)),
-              ],
-            ),
-          ),
+    final authState = context.read<AuthCubit>().state;
+    if (authState is! Authenticated) return const SizedBox.shrink();
 
-          // ── Menu Items ──
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(
-                  vertical: AppDimensions.space8),
-              children: [
-                _DrawerItem(
-                  icon: LucideIcons.layoutDashboard,
-                  label: 'Dashboard',
-                  isSelected: true,
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerItem(
-                  icon: LucideIcons.users,
-                  label: 'Pacientes',
-                  onTap: () {
-                    Navigator.pop(context);
-                    ShadToaster.of(context).show(
-                        const ShadToast(title: Text('Próximamente')));
-                  },
-                ),
-                _DrawerItem(
-                  icon: LucideIcons.calendarDays,
-                  label: 'Agenda',
-                  onTap: () {
-                    Navigator.pop(context);
-                    ShadToaster.of(context).show(
-                        const ShadToast(title: Text('Próximamente')));
-                  },
-                ),
-                _DrawerItem(
-                  icon: LucideIcons.fileText,
-                  label: 'Expedientes',
-                  onTap: () {
-                    Navigator.pop(context);
-                    ShadToaster.of(context).show(
-                        const ShadToast(title: Text('Próximamente')));
-                  },
-                ),
-                Divider(
-                    color: colors.border,
-                    height: AppDimensions.space32,
-                    indent: AppDimensions.space16,
-                    endIndent: AppDimensions.space16),
-                _DrawerItem(
-                  icon: LucideIcons.settings,
-                  label: 'Configuración',
-                  onTap: () {
-                    Navigator.pop(context);
-                    ShadToaster.of(context).show(
-                        const ShadToast(title: Text('Próximamente')));
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    final org = authState.profile.memberships
+        .where((m) => m.organizationId == state.organizationId)
+        .firstOrNull;
 
-  Widget _buildDashboard(BuildContext context, OrganizationLoaded state) {
-    final colors = AppColors.of(context);
-    final org = state.organization;
+    if (org == null) return const SizedBox.shrink();
+
+    bool hasCapability(String cap) {
+      final membership = authState.profile.memberships
+          .where((m) => m.organizationId == org.organizationId)
+          .firstOrNull;
+      if (membership == null) return false;
+      return membership.hasCapability(cap);
+    }
 
     return SingleChildScrollView(
       padding: AppDimensions.paddingPage,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Active Context Card ──
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Contexto Activo',
-                      style: AppTypography.overline(context),
-                    ),
-                    const Spacer(),
-                    const StatusBadge(
-                      label: 'Activo',
-                      type: StatusType.success,
-                    ),
-                  ],
-                ),
-                AppDimensions.gap12,
-                Text(org.name, style: AppTypography.heading1(context)),
-                if (org.taxId != null) ...[
-                  AppDimensions.gap4,
-                  Row(
-                    children: [
-                      Icon(LucideIcons.building2,
-                          size: AppDimensions.iconSm,
-                          color: colors.textMuted),
-                      AppDimensions.hGap4,
-                      Text('RFC/TaxID: ${org.taxId}',
-                          style: AppTypography.bodySmall(context)),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          AppDimensions.gap24,
-
           // ── Welcome Section ──
           Text('Bienvenido al panel principal.',
               style: AppTypography.heading2(context)),
@@ -314,24 +124,27 @@ class _HomeView extends HookWidget {
             spacing: AppDimensions.space12,
             runSpacing: AppDimensions.space12,
             children: [
-              _QuickAction(
-                icon: LucideIcons.calendarPlus,
-                label: 'Nueva Cita',
-                onTap: () => ShadToaster.of(context).show(
-                    const ShadToast(title: Text('Próximamente'))),
-              ),
-              _QuickAction(
-                icon: LucideIcons.userPlus,
-                label: 'Nuevo Paciente',
-                onTap: () => ShadToaster.of(context).show(
-                    const ShadToast(title: Text('Próximamente'))),
-              ),
-              _QuickAction(
-                icon: LucideIcons.fileText,
-                label: 'Expediente',
-                onTap: () => ShadToaster.of(context).show(
-                    const ShadToast(title: Text('Próximamente'))),
-              ),
+              if (hasCapability('MANAGE_APPOINTMENTS'))
+                _QuickAction(
+                  icon: LucideIcons.calendarPlus,
+                  label: 'Nueva Cita',
+                  onTap: () => ShadToaster.of(context)
+                      .show(const ShadToast(title: Text('Próximamente'))),
+                ),
+              if (hasCapability('MANAGE_PATIENTS'))
+                _QuickAction(
+                  icon: LucideIcons.userPlus,
+                  label: 'Nuevo Paciente',
+                  onTap: () => ShadToaster.of(context)
+                      .show(const ShadToast(title: Text('Próximamente'))),
+                ),
+              if (hasCapability('VIEW_MEDICAL_RECORDS'))
+                _QuickAction(
+                  icon: LucideIcons.fileText,
+                  label: 'Expediente',
+                  onTap: () => ShadToaster.of(context)
+                      .show(const ShadToast(title: Text('Próximamente'))),
+                ),
             ],
           ),
         ],
@@ -426,70 +239,6 @@ class _HomeView extends HookWidget {
 }
 
 // ─────────────────── Private Widgets ──────────────────────
-
-class _DrawerItem extends StatelessWidget {
-  const _DrawerItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isSelected = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.space8,
-        vertical: AppDimensions.space2,
-      ),
-      child: Material(
-        color: isSelected
-            ? colors.primaryContainer
-            : Colors.transparent,
-        borderRadius: AppDimensions.borderRadiusMd,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppDimensions.borderRadiusMd,
-          hoverColor: colors.surfaceSubtle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.space16,
-              vertical: AppDimensions.space12,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: AppDimensions.iconMd,
-                  color: isSelected ? colors.primary : colors.textMuted,
-                ),
-                AppDimensions.hGap12,
-                Text(
-                  label,
-                  style: AppTypography.bodyMedium(context).copyWith(
-                    color: isSelected
-                        ? colors.primary
-                        : colors.textBody,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.icon,
@@ -520,8 +269,8 @@ class _QuickAction extends StatelessWidget {
               color: colors.primaryContainer,
               borderRadius: AppDimensions.borderRadiusMd,
             ),
-            child: Icon(icon,
-                size: AppDimensions.iconMd, color: colors.primary),
+            child:
+                Icon(icon, size: AppDimensions.iconMd, color: colors.primary),
           ),
           AppDimensions.hGap12,
           Text(label, style: AppTypography.labelLarge(context)),
