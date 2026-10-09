@@ -31,18 +31,12 @@ abstract final class AppDimensions {
   static const double radiusFull = 999;
 
   /// Pre-built [BorderRadius] objects for convenience.
-  static final BorderRadius borderRadiusSm =
-      BorderRadius.circular(radiusSm);
-  static final BorderRadius borderRadiusMd =
-      BorderRadius.circular(radiusMd);
-  static final BorderRadius borderRadiusLg =
-      BorderRadius.circular(radiusLg);
-  static final BorderRadius borderRadiusXl =
-      BorderRadius.circular(radiusXl);
-  static final BorderRadius borderRadius2xl =
-      BorderRadius.circular(radius2xl);
-  static final BorderRadius borderRadius3xl =
-      BorderRadius.circular(radius3xl);
+  static final BorderRadius borderRadiusSm = BorderRadius.circular(radiusSm);
+  static final BorderRadius borderRadiusMd = BorderRadius.circular(radiusMd);
+  static final BorderRadius borderRadiusLg = BorderRadius.circular(radiusLg);
+  static final BorderRadius borderRadiusXl = BorderRadius.circular(radiusXl);
+  static final BorderRadius borderRadius2xl = BorderRadius.circular(radius2xl);
+  static final BorderRadius borderRadius3xl = BorderRadius.circular(radius3xl);
 
   // ─────────────────────── Max Content Width ──────────────────
   static const double maxWidthCompact = 420;
@@ -62,6 +56,17 @@ abstract final class AppDimensions {
   static const double iconLg = 24;
   static const double iconXl = 32;
   static const double iconHero = 56;
+
+  // ─────────────────────── Responsive Helpers ─────────────────
+  /// Devuelve el tamaño adecuado dependiendo de si es móvil o escritorio.
+  static double responsiveSize(
+    BuildContext context, {
+    required double mobile,
+    required double desktop,
+  }) {
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    return isMobile ? mobile : desktop;
+  }
 
   // ─────────────────────── Elevation ──────────────────────────
   static const double elevationNone = 0;

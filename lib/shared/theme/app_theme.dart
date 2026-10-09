@@ -12,45 +12,45 @@ import 'app_dimensions.dart';
 abstract final class AppTheme {
   // ─────────────────────── Material Light ────────────────────
 
-  static ThemeData get light => ThemeData(
+  static ThemeData getLight(AppColors colors) => ThemeData(
         useMaterial3: true,
-        extensions: const [AppColors.light],
+        extensions: [colors],
         colorScheme: ColorScheme.light(
-          primary: AppColors.light.primary,
-          onPrimary: AppColors.light.onPrimary,
-          primaryContainer: AppColors.light.primaryContainer,
-          onPrimaryContainer: AppColors.light.onPrimaryContainer,
-          surface: AppColors.light.background,
-          onSurface: AppColors.light.textHeading,
-          surfaceContainerHighest: AppColors.light.surfaceSubtle,
-          outline: AppColors.light.border,
-          error: AppColors.light.error,
-          errorContainer: AppColors.light.errorContainer,
+          primary: colors.primary,
+          onPrimary: colors.onPrimary,
+          primaryContainer: colors.primaryContainer,
+          onPrimaryContainer: colors.onPrimaryContainer,
+          surface: colors.background,
+          onSurface: colors.textHeading,
+          surfaceContainerHighest: colors.surfaceSubtle,
+          outline: colors.border,
+          error: colors.error,
+          errorContainer: colors.errorContainer,
         ),
-        scaffoldBackgroundColor: AppColors.light.background,
+        scaffoldBackgroundColor: colors.background,
         cardTheme: CardThemeData(
           elevation: AppDimensions.elevationNone,
-          color: AppColors.light.surface,
+          color: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: AppDimensions.borderRadiusLg,
-            side: BorderSide(color: AppColors.light.border),
+            side: BorderSide(color: colors.border),
           ),
           margin: EdgeInsets.zero,
         ),
         appBarTheme: AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
-          backgroundColor: AppColors.light.surface,
-          foregroundColor: AppColors.light.textHeading,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.textHeading,
           surfaceTintColor: Colors.transparent,
           titleTextStyle: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: AppColors.light.textHeading,
+            color: colors.textHeading,
           ),
         ),
         dividerTheme: DividerThemeData(
-          color: AppColors.light.divider,
+          color: colors.divider,
           thickness: 1,
           space: 0,
         ),
@@ -63,30 +63,28 @@ abstract final class AppTheme {
           ),
           border: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.light.border),
+            borderSide: BorderSide(color: colors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.light.border),
+            borderSide: BorderSide(color: colors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide:
-                BorderSide(color: AppColors.light.primary, width: 2),
+            borderSide: BorderSide(color: colors.primary, width: 2),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.light.error),
+            borderSide: BorderSide(color: colors.error),
           ),
           hintStyle: TextStyle(
-            color: AppColors.light.textHint,
+            color: colors.textHint,
             fontSize: 14,
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            minimumSize:
-                const Size.fromHeight(AppDimensions.buttonHeightLg),
+            minimumSize: const Size.fromHeight(AppDimensions.buttonHeightLg),
             shape: RoundedRectangleBorder(
               borderRadius: AppDimensions.borderRadiusMd,
             ),
@@ -98,7 +96,7 @@ abstract final class AppTheme {
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.light.primary,
+            foregroundColor: colors.primary,
             textStyle: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w500,
@@ -109,45 +107,45 @@ abstract final class AppTheme {
 
   // ─────────────────────── Material Dark ────────────────────
 
-  static ThemeData get dark => ThemeData(
+  static ThemeData getDark(AppColors colors) => ThemeData(
         useMaterial3: true,
-        extensions: const [AppColors.dark],
+        extensions: [colors],
         colorScheme: ColorScheme.dark(
-          primary: AppColors.dark.primary,
-          onPrimary: AppColors.dark.onPrimary,
-          primaryContainer: AppColors.dark.primaryContainer,
-          onPrimaryContainer: AppColors.dark.onPrimaryContainer,
-          surface: AppColors.dark.background,
-          onSurface: AppColors.dark.textHeading,
-          surfaceContainerHighest: AppColors.dark.surfaceSubtle,
-          outline: AppColors.dark.border,
-          error: AppColors.dark.error,
-          errorContainer: AppColors.dark.errorContainer,
+          primary: colors.primary,
+          onPrimary: colors.onPrimary,
+          primaryContainer: colors.primaryContainer,
+          onPrimaryContainer: colors.onPrimaryContainer,
+          surface: colors.background,
+          onSurface: colors.textHeading,
+          surfaceContainerHighest: colors.surfaceSubtle,
+          outline: colors.border,
+          error: colors.error,
+          errorContainer: colors.errorContainer,
         ),
-        scaffoldBackgroundColor: AppColors.dark.background,
+        scaffoldBackgroundColor: colors.background,
         cardTheme: CardThemeData(
           elevation: AppDimensions.elevationNone,
-          color: AppColors.dark.surface,
+          color: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: AppDimensions.borderRadiusLg,
-            side: BorderSide(color: AppColors.dark.border),
+            side: BorderSide(color: colors.border),
           ),
           margin: EdgeInsets.zero,
         ),
         appBarTheme: AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
-          backgroundColor: AppColors.dark.surface,
-          foregroundColor: AppColors.dark.textHeading,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.textHeading,
           surfaceTintColor: Colors.transparent,
           titleTextStyle: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: AppColors.dark.textHeading,
+            color: colors.textHeading,
           ),
         ),
         dividerTheme: DividerThemeData(
-          color: AppColors.dark.divider,
+          color: colors.divider,
           thickness: 1,
           space: 0,
         ),
@@ -160,30 +158,28 @@ abstract final class AppTheme {
           ),
           border: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.dark.border),
+            borderSide: BorderSide(color: colors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.dark.border),
+            borderSide: BorderSide(color: colors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide:
-                BorderSide(color: AppColors.dark.primary, width: 2),
+            borderSide: BorderSide(color: colors.primary, width: 2),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: AppColors.dark.error),
+            borderSide: BorderSide(color: colors.error),
           ),
           hintStyle: TextStyle(
-            color: AppColors.dark.textHint,
+            color: colors.textHint,
             fontSize: 14,
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            minimumSize:
-                const Size.fromHeight(AppDimensions.buttonHeightLg),
+            minimumSize: const Size.fromHeight(AppDimensions.buttonHeightLg),
             shape: RoundedRectangleBorder(
               borderRadius: AppDimensions.borderRadiusMd,
             ),
@@ -195,7 +191,7 @@ abstract final class AppTheme {
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.dark.primary,
+            foregroundColor: colors.primary,
             textStyle: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w500,
@@ -206,34 +202,34 @@ abstract final class AppTheme {
 
   // ─────────────────── Shadcn Light ─────────────────────────
 
-  static ShadThemeData get shadLight => ShadThemeData(
+  static ShadThemeData getShadLight(AppColors colors) => ShadThemeData(
         brightness: Brightness.light,
         colorScheme: const ShadZincColorScheme.light().copyWith(
-          primary: AppColors.light.primary,
-          background: AppColors.light.background,
-          foreground: AppColors.light.textHeading,
-          border: AppColors.light.border,
-          ring: AppColors.light.primary,
-          destructive: AppColors.light.error,
-          mutedForeground: AppColors.light.textMuted,
-          muted: AppColors.light.surfaceSubtle,
+          primary: colors.primary,
+          background: colors.background,
+          foreground: colors.textHeading,
+          border: colors.border,
+          ring: colors.primary,
+          destructive: colors.error,
+          mutedForeground: colors.textMuted,
+          muted: colors.surfaceSubtle,
         ),
         textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
       );
 
   // ─────────────────── Shadcn Dark ──────────────────────────
 
-  static ShadThemeData get shadDark => ShadThemeData(
+  static ShadThemeData getShadDark(AppColors colors) => ShadThemeData(
         brightness: Brightness.dark,
         colorScheme: const ShadZincColorScheme.dark().copyWith(
-          primary: AppColors.dark.primary,
-          background: AppColors.dark.background,
-          foreground: AppColors.dark.textHeading,
-          border: AppColors.dark.border,
-          ring: AppColors.dark.primary,
-          destructive: AppColors.dark.error,
-          mutedForeground: AppColors.dark.textMuted,
-          muted: AppColors.dark.surfaceSubtle,
+          primary: colors.primary,
+          background: colors.background,
+          foreground: colors.textHeading,
+          border: colors.border,
+          ring: colors.primary,
+          destructive: colors.error,
+          mutedForeground: colors.textMuted,
+          muted: colors.surfaceSubtle,
         ),
         textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
       );

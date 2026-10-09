@@ -55,7 +55,8 @@ class AppScaffold extends StatelessWidget {
               leading: showBackButton
                   ? IconButton(
                       icon: const Icon(LucideIcons.arrowLeft),
-                      onPressed: onBackPressed ?? () => Navigator.maybePop(context),
+                      onPressed:
+                          onBackPressed ?? () => Navigator.maybePop(context),
                     )
                   : null,
               bottom: PreferredSize(
