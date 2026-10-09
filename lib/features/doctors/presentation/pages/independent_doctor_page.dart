@@ -46,9 +46,7 @@ class _IndependentDoctorView extends HookWidget {
       if (formKey.currentState!.validate()) {
         context.read<DoctorsCubit>().createIndependentDoctor(
               licenseNumber: licenseController.text.trim(),
-              specialty: specialtyController.text.trim().isEmpty
-                  ? null
-                  : specialtyController.text.trim(),
+              specialty: specialtyController.text.trim(),
               organizationName: null,
               timeZone: 'America/Mexico_City',
               phoneNumber: phoneController.text.trim().isEmpty
@@ -128,18 +126,17 @@ class _IndependentDoctorView extends HookWidget {
                 label: const Text('Cédula Profesional *'),
                 controller: licenseController,
                 placeholder: const Text('Ej. 1234567'),
-                validator: (v) {
-                  if (v.isEmpty) return 'La cédula es requerida';
-                  return null;
-                },
+                validator: _validateLicense,
               ),
               AppDimensions.gap16,
               ShadInputFormField(
                 id: 'specialty',
-                label: const Text('Especialidad Principal (Opcional)'),
+                label: const Text('Especialidad Principal *'),
                 controller: specialtyController,
                 placeholder:
                     const Text('Ej. Pediatría, Medicina General...'),
+                validator: (v) =>
+                    v.trim().length < 2 ? 'La especialidad es requerida' : null,
               ),
               AppDimensions.gap16,
               ShadInputFormField(
@@ -164,4 +161,14 @@ class _IndependentDoctorView extends HookWidget {
       ),
     );
   }
+}
+
+// El backend exige entre 6 y 12 caracteres alfanuméricos (HU-003).
+String? _validateLicense(String v) {
+  final clean = v.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+  if (clean.isEmpty) return 'La cédula es requerida';
+  if (clean.length < 6 || clean.length > 12) {
+    return 'La cédula debe tener entre 6 y 12 caracteres alfanuméricos';
+  }
+  return null;
 }

@@ -73,17 +73,20 @@ class ApiMembershipsRemoteDataSource implements MembershipsRemoteDataSource {
     );
     final data = response.data!;
 
-    final items = (data['items'] as List<dynamic>?)?.map((m) {
+    final items = (data['members'] as List<dynamic>?)?.map((m) {
           final map = m as Map<String, dynamic>;
           return Membership(
             userId: map['userId'] as String? ?? '',
             organizationId: map['organizationId'] as String? ?? '',
             email: map['email'] as String? ?? '',
-            fullName: map['fullName'] as String? ?? '',
+            fullName: map['fullName'] as String? ??
+                map['email'] as String? ??
+                map['userId'] as String? ??
+                '',
             governanceRole: map['governanceRole'] as String? ?? '',
             operationalRole: map['operationalRole'] as String? ?? '',
             status: map['status'] as String? ?? '',
-            joinedAt: DateTime.tryParse(map['joinedAt'] as String? ?? '') ??
+            joinedAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
                 DateTime.now(),
           );
         }).toList() ??
@@ -114,17 +117,22 @@ class ApiMembershipsRemoteDataSource implements MembershipsRemoteDataSource {
     );
     final data = response.data!;
 
-    final items = (data['items'] as List<dynamic>?)?.map((m) {
+    final items = (data['requests'] as List<dynamic>?)?.map((m) {
           final map = m as Map<String, dynamic>;
+          final licenseNumber = map['doctorLicenseNumber'] as String?;
+          final reason = map['reason'] as String?;
           return MembershipRequest(
             userId: map['userId'] as String? ?? '',
             organizationId: map['organizationId'] as String? ?? '',
             email: map['email'] as String? ?? '',
-            fullName: map['fullName'] as String? ?? '',
-            licenseNumber: map['licenseNumber'] as String?,
-            specialty: map['specialty'] as String?,
-            reason: map['reason'] as String?,
-            status: map['status'] as String? ?? '',
+            fullName: map['fullName'] as String? ??
+                (licenseNumber != null
+                    ? 'Cédula $licenseNumber'
+                    : map['userId'] as String? ?? ''),
+            licenseNumber: licenseNumber,
+            specialty: map['doctorSpecialty'] as String?,
+            reason: reason == null || reason.isEmpty ? null : reason,
+            status: map['status'] as String? ?? 'PENDING',
             requestedAt:
                 DateTime.tryParse(map['requestedAt'] as String? ?? '') ??
                     DateTime.now(),

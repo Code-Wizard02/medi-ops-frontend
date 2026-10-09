@@ -25,7 +25,8 @@ class OrganizationContext extends Equatable {
     if (governanceRole == 'OWNER' || governanceRole == 'ADMIN') {
       return true;
     }
-    return effectiveCapabilities.contains(capability);
+    return effectiveCapabilities.contains(capability) ||
+        effectiveCapabilities.contains(_backendCapabilities[capability]);
   }
 
   @override
@@ -39,3 +40,8 @@ class OrganizationContext extends Equatable {
         effectiveCapabilities,
       ];
 }
+
+// Nombres con los que el backend publica las capacidades en /users/me.
+const _backendCapabilities = {
+  'MANAGE_TEAM': 'members.manage',
+};

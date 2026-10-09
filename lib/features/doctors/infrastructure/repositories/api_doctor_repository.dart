@@ -93,6 +93,8 @@ class ApiDoctorRepository implements DoctorRepository {
     }
   }
 
+  // El alta independiente responde con la organización creada y el perfil médico
+  // anidado en doctorProfile; otras respuestas lo envuelven en doctor o data.
   Doctor _mapDataToDoctor(dynamic rawData) {
     final Map<String, dynamic> data;
     if (rawData is Map<String, dynamic>) {
@@ -106,6 +108,9 @@ class ApiDoctorRepository implements DoctorRepository {
     } else {
       data = {};
     }
+    final profile = data['doctorProfile'] is Map<String, dynamic>
+        ? data['doctorProfile'] as Map<String, dynamic>
+        : data;
 
     DateTime? parseDate(dynamic val) {
       if (val is String && val.isNotEmpty) {
@@ -115,12 +120,13 @@ class ApiDoctorRepository implements DoctorRepository {
     }
 
     return Doctor(
-      id: (data['id'] ?? data['doctorId'] ?? '') as String,
-      userId: (data['userId'] ?? '') as String,
-      license: (data['licenseNumber'] ?? data['license'] ?? '') as String,
-      specialty: data['specialty'] as String?,
-      createdAt: parseDate(data['createdAt']),
-      updatedAt: parseDate(data['updatedAt']),
+      id: (data['organizationId'] ?? data['id'] ?? data['doctorId'] ?? '')
+          as String,
+      userId: (profile['userId'] ?? '') as String,
+      license: (profile['licenseNumber'] ?? profile['license'] ?? '') as String,
+      specialty: profile['specialty'] as String?,
+      createdAt: parseDate(profile['createdAt']),
+      updatedAt: parseDate(profile['updatedAt']),
     );
   }
 
