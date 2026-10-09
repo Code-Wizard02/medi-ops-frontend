@@ -59,11 +59,21 @@ final appRouter = GoRouter(
     final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
 
     if (isCheckingAuth) {
-      return state.uri.path == '/splash' ? null : '/splash';
+      if (state.uri.path == '/splash') return null;
+      // Conserva el destino (p. ej. el enlace de una invitación) mientras se
+      // resuelve la sesión.
+      final target =
+          returnTo ?? (state.uri.path == '/' ? null : state.uri.toString());
+      return target == null
+          ? '/splash'
+          : '/splash?returnTo=${Uri.encodeComponent(target)}';
     }
 
     if (state.uri.path == '/splash') {
-      return isLoggedIn ? appendReturnTo('/home') : '/';
+      if (isLoggedIn) return appendReturnTo('/home');
+      if (!isPrivacyPending && !isOnboardingPending) {
+        return appendReturnTo('/');
+      }
     }
 
     if (isPrivacyPending && state.uri.path != '/privacy-consent') {

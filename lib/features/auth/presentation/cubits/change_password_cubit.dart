@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../application/use_cases/change_password.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/password.dart';
-import '../../domain/value_objects/value_object.dart';
 import '../utils/auth_failure_mapper.dart';
 import 'change_password_state.dart';
 
@@ -25,7 +24,7 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
     final newPasswordVo = Password(newPassword);
 
     final validationError =
-        <ValueObject>[oldPasswordVo, newPasswordVo].validateFirst();
+        oldPasswordVo.validateNotEmpty() ?? newPasswordVo.validate();
     if (validationError != null) {
       emit(ChangePasswordFailure(validationError));
       return;

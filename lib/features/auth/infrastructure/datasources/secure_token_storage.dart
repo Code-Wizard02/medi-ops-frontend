@@ -21,20 +21,35 @@ class SecureTokenStorage {
   static const _keyUserFullName = 'user_full_name';
 
   Future<void> saveSession(AuthSession session) async {
-    await Future.wait([
-      _storage.write(key: _keyAccessToken, value: session.accessToken),
-      _storage.write(key: _keyIdToken, value: session.idToken),
-      _storage.write(key: _keyRefreshToken, value: session.refreshToken),
-      _storage.write(key: _keyTokenType, value: session.tokenType),
-      _storage.write(key: _keyExpiresAt, value: session.expiresAt.toIso8601String()),
-      _storage.write(key: _keyUserId, value: session.user.id),
-      _storage.write(key: _keyUserEmail, value: session.user.email),
-      _storage.write(key: _keyUserStatus, value: session.user.status),
-      _storage.write(key: _keyUserFullName, value: session.user.displayName ?? ''),
-    ]);
+    // Escrituras en serie: en web la primera escritura crea la llave de cifrado,
+    // y escribir en paralelo genera varias llaves y deja valores ilegibles.
+    final values = {
+      _keyAccessToken: session.accessToken,
+      _keyIdToken: session.idToken,
+      _keyRefreshToken: session.refreshToken,
+      _keyTokenType: session.tokenType,
+      _keyExpiresAt: session.expiresAt.toIso8601String(),
+      _keyUserId: session.user.id,
+      _keyUserEmail: session.user.email,
+      _keyUserStatus: session.user.status,
+      _keyUserFullName: session.user.displayName ?? '',
+    };
+    for (final entry in values.entries) {
+      await _storage.write(key: entry.key, value: entry.value);
+    }
   }
 
   Future<AuthSession?> loadSession() async {
+    try {
+      return await _readSession();
+    } catch (_) {
+      // Valores que ya no se pueden descifrar: se descarta la sesión.
+      await clearSession();
+      return null;
+    }
+  }
+
+  Future<AuthSession?> _readSession() async {
     final accessToken = await _storage.read(key: _keyAccessToken);
     final idToken = await _storage.read(key: _keyIdToken);
     final refreshToken = await _storage.read(key: _keyRefreshToken);

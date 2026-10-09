@@ -12,7 +12,6 @@ import '../../domain/entities/auth_session.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/password.dart';
-import '../../domain/value_objects/value_object.dart';
 import '../utils/auth_failure_mapper.dart';
 import 'auth_state.dart';
 
@@ -83,7 +82,8 @@ class AuthCubit extends Cubit<AuthState> {
     final emailVo = Email(email);
     final passwordVo = Password(password);
 
-    final validationError = <ValueObject>[emailVo, passwordVo].validateFirst();
+    final validationError =
+        emailVo.validate() ?? passwordVo.validateNotEmpty();
     if (validationError != null) {
       emit(AuthFailureState(validationError));
       return;
@@ -109,6 +109,14 @@ class AuthCubit extends Cubit<AuthState> {
         }
       },
     );
+  }
+
+  /// Relee /users/me sin pasar por la pantalla de carga, p. ej. tras unirse a
+  /// otra organización.
+  Future<void> refreshProfile() async {
+    final current = state;
+    if (current is! Authenticated) return;
+    await _fetchProfileAndEmitState(current.session);
   }
 
   Future<void> signOut({bool allDevices = false}) async {

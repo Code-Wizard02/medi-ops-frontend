@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../core/router/app_router.dart';
 import '../features/auth/presentation/cubits/auth_cubit.dart';
+import '../features/auth/presentation/cubits/auth_state.dart';
 import '../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/theme/app_colors.dart';
@@ -28,37 +29,44 @@ class MediopsApp extends StatelessWidget {
           create: (_) => serviceLocator<SettingsCubit>(),
         ),
         BlocProvider(
-          create: (_) =>
-              serviceLocator<OrganizationsCubit>()..fetchActiveOrganizationId(),
+          create: (_) => serviceLocator<OrganizationsCubit>(),
         ),
       ],
-      child: BlocBuilder<SettingsCubit, SettingsState>(
-        builder: (context, state) {
-          final lightColors = AppColors.getLight(state.colorPalette);
-          final darkColors = AppColors.getDark(state.colorPalette);
+      // La organización activa es de cada usuario: se vuelve a leer al iniciar
+      // sesión, también al recargar la página o al cambiar de cuenta.
+      child: BlocListener<AuthCubit, AuthState>(
+        listenWhen: (previous, current) =>
+            previous is! Authenticated && current is Authenticated,
+        listener: (context, state) =>
+            context.read<OrganizationsCubit>().fetchActiveOrganizationId(),
+        child: BlocBuilder<SettingsCubit, SettingsState>(
+          builder: (context, state) {
+            final lightColors = AppColors.getLight(state.colorPalette);
+            final darkColors = AppColors.getDark(state.colorPalette);
 
-          return ShadApp.router(
-            title: 'Mediops',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.getShadLight(lightColors),
-            darkTheme: AppTheme.getShadDark(darkColors),
-            themeMode: state.themeMode,
-            materialThemeBuilder: (context, theme) {
-              return state.themeMode == ThemeMode.dark
-                  ? AppTheme.getDark(darkColors)
-                  : AppTheme.getLight(lightColors);
-            },
-            locale: state.locale,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('en'), Locale('es')],
-            routerConfig: appRouter,
-          );
-        },
+            return ShadApp.router(
+              title: 'Mediops',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.getShadLight(lightColors),
+              darkTheme: AppTheme.getShadDark(darkColors),
+              themeMode: state.themeMode,
+              materialThemeBuilder: (context, theme) {
+                return state.themeMode == ThemeMode.dark
+                    ? AppTheme.getDark(darkColors)
+                    : AppTheme.getLight(lightColors);
+              },
+              locale: state.locale,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('en'), Locale('es')],
+              routerConfig: appRouter,
+            );
+          },
+        ),
       ),
     );
   }
