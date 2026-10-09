@@ -25,17 +25,17 @@ import '../../features/auth/presentation/cubits/reset_password_cubit.dart';
 import '../../features/doctors/di/register_dependencies.dart';
 import '../../features/home/di/register_dependencies.dart';
 import '../../features/invitations/di/register_dependencies.dart';
+import '../../features/memberships/di/register_dependencies.dart';
 import '../../features/onboarding/di/register_dependencies.dart';
 import '../../features/organizations/di/register_dependencies.dart';
 import '../../features/privacy/di/register_dependencies.dart';
+import '../../features/profile/application/use_cases/get_my_profile.dart';
+import '../../features/profile/di/register_dependencies.dart';
 import '../cubits/settings_cubit.dart';
 
 final GetIt serviceLocator = GetIt.instance;
 
 Future<void> configureDependencies() async {
-  // Configuración base (como DIO) está dentro de auth/register_dependencies.dart
-  // para la parte de Auth. Eventualmente podemos mover la conf de red aquí.
-
   configureAuthDependencies(serviceLocator);
   configureDoctorsDependencies(serviceLocator);
   configureHomeDependencies(serviceLocator);
@@ -43,8 +43,9 @@ Future<void> configureDependencies() async {
   configureOnboardingDependencies(serviceLocator);
   configurePrivacyDependencies(serviceLocator);
   configureOrganizationsDependencies(serviceLocator);
+  configureProfileDependencies(serviceLocator);
+  configureMembershipsDependencies(serviceLocator);
 
-  // Cubits de la aplicación (los que necesitan estar vivos a nivel global);
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
   serviceLocator.registerLazySingleton<SettingsCubit>(
@@ -123,7 +124,6 @@ Future<void> configureDependencies() async {
     ),
   );
 
-  // Inyectar el interceptor en la instancia autenticada
   serviceLocator<Dio>(instanceName: 'authenticated').interceptors.add(
         serviceLocator<AuthInterceptor>(),
       );
@@ -133,6 +133,7 @@ Future<void> configureDependencies() async {
       getCurrentSessionUseCase: serviceLocator<GetCurrentSession>(),
       signInUseCase: serviceLocator<SignIn>(),
       signOutUseCase: serviceLocator<SignOut>(),
+      getMyProfileUseCase: serviceLocator<GetMyProfile>(),
       logoutStream: serviceLocator<StreamController<void>>(
               instanceName: 'logout_controller')
           .stream,

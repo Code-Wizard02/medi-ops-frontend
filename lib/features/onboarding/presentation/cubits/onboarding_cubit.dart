@@ -85,38 +85,4 @@ class OnboardingCubit extends Cubit<OnboardingState> {
         emit(OnboardingFailureState(failure.message));
     }
   }
-
-  Future<void> completeRouteAction() async {
-    final firstAdvanceResult = await _advanceOnboardingStepUseCase(
-      const AdvanceStepParams(
-        expectedStep: 'ROUTE_SELECTED',
-        nextStep: 'PROFILE_COMPLETED',
-      ),
-    );
-
-    switch (firstAdvanceResult) {
-      case Success():
-        final finalAdvanceResult = await _advanceOnboardingStepUseCase(
-          const AdvanceStepParams(
-            expectedStep: 'PROFILE_COMPLETED',
-            nextStep: 'COMPLETED',
-          ),
-        );
-
-        switch (finalAdvanceResult) {
-          case Success(value: final status):
-            log('Onboarding completeRouteAction Success: currentStep=${status.currentStep}',
-                name: 'OnboardingCubit');
-            emit(OnboardingLoaded(status));
-          case FailureResult(failure: final failure):
-            log('Onboarding completeRouteAction Failure: ${failure.message}',
-                name: 'OnboardingCubit', error: failure.message);
-            emit(OnboardingFailureState(failure.message));
-        }
-      case FailureResult(failure: final failure):
-        log('Onboarding completeRouteAction First Advance Failure: ${failure.message}',
-            name: 'OnboardingCubit', error: failure.message);
-        emit(OnboardingFailureState(failure.message));
-    }
-  }
 }

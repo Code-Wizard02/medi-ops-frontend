@@ -6,19 +6,25 @@ import 'settings_state.dart';
 
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit(this._prefs)
-    : super(
-        const SettingsState(themeMode: ThemeMode.system, locale: Locale('es')),
-      ) {
+      : super(
+          const SettingsState(
+            themeMode: ThemeMode.system,
+            locale: Locale('es'),
+            colorPalette: ColorPalette.blue,
+          ),
+        ) {
     _loadSettings();
   }
 
   final SharedPreferences _prefs;
   static const _themeKey = 'theme_mode';
   static const _localeKey = 'locale';
+  static const _paletteKey = 'color_palette';
 
   void _loadSettings() {
     final themeString = _prefs.getString(_themeKey);
     final localeString = _prefs.getString(_localeKey);
+    final paletteString = _prefs.getString(_paletteKey);
 
     ThemeMode themeMode = ThemeMode.system;
     if (themeString != null) {
@@ -33,22 +39,46 @@ class SettingsCubit extends Cubit<SettingsState> {
       locale = Locale(localeString);
     }
 
-    emit(SettingsState(themeMode: themeMode, locale: locale));
+    ColorPalette palette = ColorPalette.blue;
+    if (paletteString != null) {
+      palette = ColorPalette.values.firstWhere(
+        (e) => e.toString() == paletteString,
+        orElse: () => ColorPalette.blue,
+      );
+    }
+
+    emit(SettingsState(
+      themeMode: themeMode,
+      locale: locale,
+      colorPalette: palette,
+    ));
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    await _prefs.setString(_themeKey, mode.toString());
+    emit(state.copyWith(themeMode: mode));
   }
 
   Future<void> toggleTheme() async {
-    final newTheme = state.themeMode == ThemeMode.dark
-        ? ThemeMode.light
-        : ThemeMode.dark;
-    await _prefs.setString(_themeKey, newTheme.toString());
-    emit(state.copyWith(themeMode: newTheme));
+    final newTheme =
+        state.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    await setThemeMode(newTheme);
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    await _prefs.setString(_localeKey, locale.languageCode);
+    emit(state.copyWith(locale: locale));
+  }
+
+  Future<void> setColorPalette(ColorPalette palette) async {
+    await _prefs.setString(_paletteKey, palette.toString());
+    emit(state.copyWith(colorPalette: palette));
   }
 
   Future<void> toggleLocale() async {
     final newLocale = state.locale.languageCode == 'es'
         ? const Locale('en')
         : const Locale('es');
-    await _prefs.setString(_localeKey, newLocale.languageCode);
-    emit(state.copyWith(locale: newLocale));
+    await setLocale(newLocale);
   }
 }

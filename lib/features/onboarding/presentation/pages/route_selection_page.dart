@@ -8,8 +8,8 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/app_card.dart';
-import '../../domain/entities/onboarding_status.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
+import '../../domain/entities/onboarding_status.dart';
 import '../cubits/onboarding_cubit.dart';
 import '../cubits/onboarding_state.dart';
 
@@ -56,6 +56,11 @@ class _RouteSelectionView extends StatelessWidget {
                   context.go('/onboarding/request-membership');
                 } else if (route == 'INVITED_STAFF') {
                   context.go('/onboarding/accept-invitation');
+                } else if (route == 'PATIENT' || route == 'GUARDIAN') {
+                  context.read<OnboardingCubit>().advanceStep(
+                        expectedStep: 'ROUTE_SELECTED',
+                        nextStep: 'COMPLETED',
+                      );
                 } else {
                   context.read<AuthCubit>().initialize();
                 }
@@ -194,6 +199,18 @@ class _RouteSelectionView extends StatelessWidget {
                                           .selectRoute('PATIENT'),
                                     ),
                                   ),
+                                  buildCard(
+                                    _RouteCard(
+                                      title: 'Tutor / Representante',
+                                      description:
+                                          'Soy padre o tutor y quiero gestionar la atención médica de un menor o dependiente.',
+                                      icon: LucideIcons.users,
+                                      isLoading: isLoading,
+                                      onTap: () => context
+                                          .read<OnboardingCubit>()
+                                          .selectRoute('GUARDIAN'),
+                                    ),
+                                  ),
                                 ],
                               );
                             },
@@ -244,8 +261,8 @@ class _RouteCard extends StatelessWidget {
               color: colors.primaryContainer,
               borderRadius: AppDimensions.borderRadiusMd,
             ),
-            child: Icon(icon,
-                size: AppDimensions.iconLg, color: colors.primary),
+            child:
+                Icon(icon, size: AppDimensions.iconLg, color: colors.primary),
           ),
           AppDimensions.gap12,
           Text(

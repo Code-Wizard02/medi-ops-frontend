@@ -4,9 +4,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../core/router/app_router.dart';
-import '../l10n/app_localizations.dart';
-import '../shared/theme/app_theme.dart';
 import '../features/auth/presentation/cubits/auth_cubit.dart';
+import '../features/organizations/presentation/cubits/organizations_cubit.dart';
+import '../l10n/app_localizations.dart';
+import '../shared/theme/app_colors.dart';
+import '../shared/theme/app_theme.dart';
 import 'cubits/settings_cubit.dart';
 import 'cubits/settings_state.dart';
 import 'di/service_locator.dart';
@@ -20,23 +22,31 @@ class MediopsApp extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) => serviceLocator<AuthCubit>()..initialize(),
+          lazy: false,
         ),
         BlocProvider(
           create: (_) => serviceLocator<SettingsCubit>(),
         ),
+        BlocProvider(
+          create: (_) =>
+              serviceLocator<OrganizationsCubit>()..fetchActiveOrganizationId(),
+        ),
       ],
       child: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, state) {
+          final lightColors = AppColors.getLight(state.colorPalette);
+          final darkColors = AppColors.getDark(state.colorPalette);
+
           return ShadApp.router(
             title: 'Mediops',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.shadLight,
-            darkTheme: AppTheme.shadDark,
+            theme: AppTheme.getShadLight(lightColors),
+            darkTheme: AppTheme.getShadDark(darkColors),
             themeMode: state.themeMode,
             materialThemeBuilder: (context, theme) {
               return state.themeMode == ThemeMode.dark
-                  ? AppTheme.dark
-                  : AppTheme.light;
+                  ? AppTheme.getDark(darkColors)
+                  : AppTheme.getLight(lightColors);
             },
             locale: state.locale,
             localizationsDelegates: const [
