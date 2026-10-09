@@ -20,6 +20,15 @@ class MembersView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
+    return Column(
+      children: [
+        _MembersFilterBar(organizationId: organizationId),
+        Expanded(child: _buildList(context, colors)),
+      ],
+    );
+  }
+
+  Widget _buildList(BuildContext context, AppColors colors) {
     return BlocBuilder<MembersCubit, MembersState>(
       builder: (context, state) {
         if (state is MembersInitial || state is MembersLoading) {
@@ -48,6 +57,16 @@ class MembersView extends StatelessWidget {
 
         if (state is MembersLoaded) {
           final items = state.paginatedList.items;
+          final cubit = context.read<MembersCubit>();
+          final filtered = cubit.statusFilter != null ||
+              cubit.operationalRoleFilter != null;
+          if (items.isEmpty && filtered) {
+            return Center(
+              child: Text('Ningún miembro coincide con los filtros.',
+                  style: AppTypography.bodyMedium(context)
+                      .copyWith(color: colors.textMuted)),
+            );
+          }
           if (items.isEmpty) {
             return SingleChildScrollView(
               padding: AppDimensions.paddingPage,
@@ -176,6 +195,19 @@ class MembersView extends StatelessWidget {
   }
 
   void _showManageMemberDialog(BuildContext context, dynamic member) {
+    final cubit = context.read<MembersCubit>();
+    final toaster = ShadToaster.of(context);
+
+    Future<void> run(Future<String?> action, String successMessage) async {
+      final error = await action;
+      toaster.show(error == null
+          ? ShadToast(title: Text(successMessage))
+          : ShadToast.destructive(
+              title: const Text('No se pudo aplicar el cambio'),
+              description: Text(error),
+            ));
+    }
+
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -236,11 +268,14 @@ class MembersView extends StatelessWidget {
                         ShadButton.destructive(
                           onPressed: () {
                             Navigator.pop(dialogContext);
-                            context.read<MembersCubit>().updateMemberStatus(
-                                  organizationId: organizationId,
-                                  userId: member.userId,
-                                  status: 'SUSPENDED',
-                                );
+                            run(
+                              cubit.updateMemberStatus(
+                                organizationId: organizationId,
+                                userId: member.userId,
+                                status: 'SUSPENDED',
+                              ),
+                              'Membresía suspendida.',
+                            );
                           },
                           child: const Text('Suspender'),
                         )
@@ -248,11 +283,14 @@ class MembersView extends StatelessWidget {
                         ShadButton.outline(
                           onPressed: () {
                             Navigator.pop(dialogContext);
-                            context.read<MembersCubit>().updateMemberStatus(
-                                  organizationId: organizationId,
-                                  userId: member.userId,
-                                  status: 'ACTIVE',
-                                );
+                            run(
+                              cubit.updateMemberStatus(
+                                organizationId: organizationId,
+                                userId: member.userId,
+                                status: 'ACTIVE',
+                              ),
+                              'Membresía reactivada.',
+                            );
                           },
                           child: const Text('Reactivar'),
                         )
@@ -268,12 +306,26 @@ class MembersView extends StatelessWidget {
                           ShadButton(
                             onPressed: () {
                               Navigator.pop(dialogContext);
-                              context.read<MembersCubit>().updateMemberRoles(
-                                    organizationId: organizationId,
-                                    userId: member.userId,
-                                    governanceRole: selectedGovernance,
-                                    operationalRole: selectedOperational,
-                                  );
+                              final governanceChanged =
+                                  selectedGovernance != member.governanceRole;
+                              final operationalChanged =
+                                  selectedOperational != member.operationalRole;
+                              if (!governanceChanged && !operationalChanged) {
+                                return;
+                              }
+                              run(
+                                cubit.updateMemberRoles(
+                                  organizationId: organizationId,
+                                  userId: member.userId,
+                                  governanceRole: governanceChanged
+                                      ? selectedGovernance
+                                      : null,
+                                  operationalRole: operationalChanged
+                                      ? selectedOperational
+                                      : null,
+                                ),
+                                'Roles actualizados.',
+                              );
                             },
                             child: const Text('Guardar'),
                           ),
@@ -287,6 +339,73 @@ class MembersView extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+// Filtros de HU-007: estado de la membresía y rol operativo.
+class _MembersFilterBar extends StatelessWidget {
+  const _MembersFilterBar({required this.organizationId});
+
+  final String organizationId;
+
+  static const _statuses = {
+    'ACTIVE': 'Activos',
+    'SUSPENDED': 'Suspendidos',
+    'PENDING': 'Pendientes',
+  };
+  static const _roles = {
+    'DOCTOR': 'Médicos',
+    'NURSE': 'Enfermería',
+    'RECEPTIONIST': 'Recepción',
+    'NONE': 'Sólo gestión',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<MembersCubit>();
+
+    Widget select(
+      String allLabel,
+      Map<String, String> options,
+      String? value,
+      void Function(String?) onChanged,
+    ) {
+      return ShadSelect<String>(
+        initialValue: value ?? '',
+        minWidth: 170,
+        options: [
+          ShadOption(value: '', child: Text(allLabel)),
+          for (final e in options.entries)
+            ShadOption(value: e.key, child: Text(e.value)),
+        ],
+        selectedOptionBuilder: (context, v) =>
+            Text(v.isEmpty ? allLabel : options[v] ?? v),
+        onChanged: (v) => onChanged(v == null || v.isEmpty ? null : v),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppDimensions.space16, AppDimensions.space16, AppDimensions.space16, 0),
+      child: Wrap(
+        spacing: AppDimensions.space12,
+        runSpacing: AppDimensions.space8,
+        children: [
+          select('Todos los estados', _statuses, cubit.statusFilter,
+              (v) => cubit.applyFilters(
+                    organizationId: organizationId,
+                    status: v,
+                    operationalRole: cubit.operationalRoleFilter,
+                  )),
+          select('Todos los roles', _roles, cubit.operationalRoleFilter,
+              (v) => cubit.applyFilters(
+                    organizationId: organizationId,
+                    status: cubit.statusFilter,
+                    operationalRole: v,
+                  )),
+        ],
+      ),
     );
   }
 }

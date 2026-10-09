@@ -80,8 +80,8 @@ class ApiInvitationRepository implements InvitationRepository {
           if (expiresInDays != null) 'expiresInDays': expiresInDays,
         },
       );
-      final inviteId = response.data['inviteId'] as String;
-      return Success(inviteId);
+      final token = response.data['invitationToken'] as String;
+      return Success(token);
     } on DioException catch (e) {
       return FailureResult(_handleDioException(e));
     } catch (e) {

@@ -22,7 +22,10 @@ class ActiveOrganizationSelector extends StatelessWidget {
 
     if (authState is! Authenticated) return const SizedBox.shrink();
 
-    final memberships = authState.profile.memberships;
+    // Sólo se puede activar una organización con membresía vigente (HU-006b).
+    final memberships = authState.profile.memberships
+        .where((m) => m.status == 'ACTIVE')
+        .toList();
 
     if (memberships.isEmpty) {
       return const SizedBox.shrink();

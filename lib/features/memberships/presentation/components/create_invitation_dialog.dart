@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -12,8 +13,9 @@ class CreateInvitationDialog extends StatefulWidget {
 
   final String organizationId;
 
-  static Future<bool?> show(BuildContext context, String organizationId) {
-    return AppModalUtils.showResponsiveModal<bool>(
+  /// Devuelve el enlace público de la invitación creada, o null si se canceló.
+  static Future<String?> show(BuildContext context, String organizationId) {
+    return AppModalUtils.showResponsiveModal<String>(
       context: context,
       title: 'Invitar Miembro',
       description: 'Genera una invitación para un nuevo colaborador.',
@@ -59,13 +61,8 @@ class _CreateInvitationDialogState extends State<CreateInvitationDialog> {
     return BlocConsumer<CreateInvitationCubit, CreateInvitationState>(
       listener: (context, state) {
         if (state is CreateInvitationSuccess) {
-          ShadToaster.of(context).show(
-            const ShadToast(
-              title: Text('Invitación enviada exitosamente.'),
-              description: Text('El usuario recibirá un correo con el enlace.'),
-            ),
-          );
-          Navigator.of(context).pop(true);
+          final link = '${Uri.base.origin}/#/invitaciones/${state.token}';
+          Navigator.of(context).pop(link);
         } else if (state is CreateInvitationFailure) {
           ShadToaster.of(context).show(
             ShadToast.destructive(
@@ -181,4 +178,34 @@ class _CreateInvitationDialogState extends State<CreateInvitationDialog> {
       },
     );
   }
+}
+
+// El correo puede tardar o no llegar (SES en sandbox): el enlace se muestra para
+// copiarlo y compartirlo por otro medio.
+void showInvitationLink(BuildContext context, String link) {
+  showShadDialog<void>(
+    context: context,
+    builder: (dialogContext) => ShadDialog(
+      title: const Text('Invitación enviada'),
+      description: const Text(
+          'El invitado recibirá un correo con este enlace. También puedes copiarlo y compartirlo.'),
+      actions: [
+        ShadButton.outline(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cerrar'),
+        ),
+        ShadButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: link));
+            if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+          },
+          child: const Text('Copiar enlace'),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space8),
+        child: SelectableText(link),
+      ),
+    ),
+  );
 }

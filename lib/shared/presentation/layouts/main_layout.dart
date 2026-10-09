@@ -392,8 +392,11 @@ class MainLayout extends StatelessWidget {
       activeId = orgState.organization.id;
     }
 
-    final memberships =
-        authState.profile.memberships.cast<OrganizationContext?>();
+    // Sólo se puede activar una organización con membresía vigente (HU-006b).
+    final memberships = authState.profile.memberships
+        .where((m) => m.status == 'ACTIVE')
+        .cast<OrganizationContext?>()
+        .toList();
 
     AppModalUtils.showResponsiveModal(
       context: context,

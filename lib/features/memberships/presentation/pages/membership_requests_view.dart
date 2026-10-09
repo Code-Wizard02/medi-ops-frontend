@@ -162,11 +162,13 @@ class MembershipRequestsView extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: 'Rechazar',
                       icon: const Icon(LucideIcons.x, color: Colors.red),
                       onPressed: () =>
                           _resolveRequest(context, request.userId, 'REJECTED'),
                     ),
                     IconButton(
+                      tooltip: 'Aprobar',
                       icon: const Icon(LucideIcons.check, color: Colors.green),
                       onPressed: () =>
                           _resolveRequest(context, request.userId, 'APPROVED'),

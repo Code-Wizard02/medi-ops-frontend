@@ -9,6 +9,7 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
+import '../../domain/entities/organization_context.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -42,7 +43,7 @@ class _ProfileView extends StatelessWidget {
             children: [
               // Welcome Header
               Text(
-                'Hola, ${profile.fullName ?? 'Doctor'}',
+                'Hola, ${profile.fullName ?? profile.email}',
                 style: AppTypography.heading2(context),
               ),
               Text(
@@ -51,6 +52,22 @@ class _ProfileView extends StatelessWidget {
                     .copyWith(color: colors.textMuted),
               ),
               AppDimensions.gap32,
+
+              // Mis organizaciones (HU-007a)
+              if (profile.memberships.isNotEmpty) ...[
+                Text('Mis organizaciones',
+                    style: AppTypography.labelLarge(context)
+                        .copyWith(color: colors.textMuted)),
+                AppDimensions.gap12,
+                for (final m in profile.memberships) ...[
+                  _OrganizationTile(
+                    membership: m,
+                    isActive: m.organizationId == profile.activeOrganizationId,
+                  ),
+                  AppDimensions.gap8,
+                ],
+                AppDimensions.gap24,
+              ],
 
               // Menu Items
               if (doctor != null) ...[
@@ -214,6 +231,78 @@ class _MenuContainer extends StatelessWidget {
             Icon(LucideIcons.chevronRight, color: colors.textMuted, size: 20),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OrganizationTile extends StatelessWidget {
+  const _OrganizationTile({required this.membership, required this.isActive});
+
+  final OrganizationContext membership;
+  final bool isActive;
+
+  static const _types = {
+    'SOLO_PRACTICE': 'Consultorio',
+    'CLINIC': 'Clínica',
+    'MEDICAL_CENTER': 'Centro médico',
+  };
+  static const _governance = {
+    'OWNER': 'Propietario',
+    'ADMIN': 'Administrador',
+    'MEMBER': 'Miembro',
+  };
+  static const _operational = {
+    'DOCTOR': 'Médico',
+    'NURSE': 'Enfermería',
+    'RECEPTIONIST': 'Recepción',
+    'NONE': 'Sólo gestión',
+  };
+  static const _status = {
+    'ACTIVE': 'Activa',
+    'SUSPENDED': 'Suspendida',
+    'PENDING': 'Pendiente',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final m = membership;
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.space16),
+      decoration: BoxDecoration(
+        border: Border.all(color: isActive ? colors.primary : colors.border),
+        borderRadius: AppDimensions.borderRadiusLg,
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.building,
+              color: isActive ? colors.primary : colors.textMuted),
+          AppDimensions.hGap12,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(m.name.isNotEmpty ? m.name : m.organizationId,
+                    style: AppTypography.labelLarge(context)),
+                AppDimensions.gap4,
+                Text(
+                  '${_types[m.type] ?? m.type} · '
+                  '${_governance[m.governanceRole] ?? m.governanceRole} · '
+                  '${_operational[m.operationalRole] ?? m.operationalRole}',
+                  style: AppTypography.bodySmall(context)
+                      .copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            isActive ? 'En uso' : (_status[m.status] ?? m.status),
+            style: AppTypography.bodySmall(context).copyWith(
+              color: m.status == 'ACTIVE' ? colors.primary : colors.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }

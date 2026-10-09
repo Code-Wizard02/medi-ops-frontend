@@ -50,9 +50,14 @@ class _HomeView extends HookWidget {
           if (state is ActiveOrganizationLoaded &&
               state.organizationId == null) {
             final authState = context.read<AuthCubit>().state;
-            if (authState is Authenticated &&
-                authState.profile.memberships.isNotEmpty) {
-              final orgId = authState.profile.memberships.first.organizationId;
+            // Sólo una membresía vigente puede ser el contexto activo (HU-006b).
+            final active = authState is Authenticated
+                ? authState.profile.memberships
+                    .where((m) => m.status == 'ACTIVE')
+                    .firstOrNull
+                : null;
+            if (active != null) {
+              final orgId = active.organizationId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (context.mounted) {
                   context
@@ -93,6 +98,14 @@ class _HomeView extends HookWidget {
         .where((m) => m.organizationId == state.organizationId)
         .firstOrNull;
 
+    if (org != null && org.status != 'ACTIVE') {
+      return _buildEmptyState(
+        context,
+        title: 'Membresía no vigente',
+        message:
+            'Tu membresía en ${org.name} está ${_statusLabel(org.status)}.\nElige otra organización o contacta a su administrador.',
+      );
+    }
     bool hasCapability(String cap) {
       if (org == null) {
         return cap == 'MANAGE_APPOINTMENTS' ||
@@ -130,10 +143,13 @@ class _HomeView extends HookWidget {
           AppDimensions.gap32,
 
           // ── Quick Actions Grid ──
-          Text('Acciones rápidas',
-              style: AppTypography.labelLarge(context).copyWith(
-                color: colors.textMuted,
-              )),
+          if (hasCapability('MANAGE_APPOINTMENTS') ||
+              hasCapability('MANAGE_PATIENTS') ||
+              hasCapability('VIEW_MEDICAL_RECORDS'))
+            Text('Acciones rápidas',
+                style: AppTypography.labelLarge(context).copyWith(
+                  color: colors.textMuted,
+                )),
           AppDimensions.gap16,
           Wrap(
             spacing: AppDimensions.space12,
@@ -217,8 +233,18 @@ class _HomeView extends HookWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildEmptyState(
+    BuildContext context, {
+    String? title,
+    String? message,
+  }) {
     final colors = AppColors.of(context);
+    final authState = context.read<AuthCubit>().state;
+    final pending = authState is Authenticated
+        ? authState.profile.memberships
+            .where((m) => m.status == 'PENDING')
+            .toList()
+        : const [];
 
     return Center(
       child: Padding(
@@ -236,11 +262,18 @@ class _HomeView extends HookWidget {
                   color: colors.info, size: AppDimensions.iconXl),
             ),
             AppDimensions.gap16,
-            Text('Sin organización activa',
+            Text(
+                title ??
+                    (pending.isNotEmpty
+                        ? 'Solicitud en revisión'
+                        : 'Sin organización activa'),
                 style: AppTypography.heading3(context)),
             AppDimensions.gap8,
             Text(
-              'No tienes una organización activa.\nPor favor, crea o únete a una clínica.',
+              message ??
+                  (pending.isNotEmpty
+                      ? 'Tu solicitud para unirte a ${pending.map((m) => m.name.isNotEmpty ? m.name : m.organizationId).join(', ')} está pendiente.\nTe avisaremos cuando un administrador la apruebe.'
+                      : 'Tu cuenta está lista.\nCuando te unas a una clínica o crees tu consultorio, aparecerá aquí.'),
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium(context).copyWith(
                 color: colors.textMuted,
@@ -252,6 +285,14 @@ class _HomeView extends HookWidget {
     );
   }
 }
+
+String _statusLabel(String status) => switch (status) {
+      'SUSPENDED' => 'suspendida',
+      'PENDING' => 'pendiente de aprobación',
+      'REJECTED' => 'rechazada',
+      'ENDED' => 'finalizada',
+      _ => status.toLowerCase(),
+    };
 
 // ─────────────────── Private Widgets ──────────────────────
 class _QuickAction extends StatelessWidget {
