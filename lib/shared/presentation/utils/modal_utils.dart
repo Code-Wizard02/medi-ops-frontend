@@ -14,8 +14,13 @@ abstract class AppModalUtils {
     required String title,
     String? description,
     IconData? icon,
-    required Widget child,
+    Widget? child,
+    Widget Function(BuildContext modalContext)? builder,
   }) {
+    assert(
+      child != null || builder != null,
+      'Either child or builder must be provided to showResponsiveModal',
+    );
     final isMobile = MediaQuery.of(context).size.width < 768;
     final colors = AppColors.of(context);
 
@@ -28,11 +33,12 @@ abstract class AppModalUtils {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        builder: (context) {
+        builder: (modalContext) {
+          final content = builder != null ? builder(modalContext) : child!;
           return SafeArea(
             child: Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
+                bottom: MediaQuery.of(modalContext).viewInsets.bottom,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -48,7 +54,7 @@ abstract class AppModalUtils {
                         ],
                         Expanded(
                           child: Text(title,
-                              style: AppTypography.heading3(context)),
+                              style: AppTypography.heading3(modalContext)),
                         ),
                       ],
                     ),
@@ -61,11 +67,11 @@ abstract class AppModalUtils {
                         bottom: AppDimensions.space16,
                       ),
                       child: Text(description,
-                          style: AppTypography.bodySmall(context)),
+                          style: AppTypography.bodySmall(modalContext)),
                     ),
                   ],
                   Divider(height: 1, color: colors.border),
-                  Flexible(child: child),
+                  Flexible(child: content),
                 ],
               ),
             ),
@@ -77,11 +83,13 @@ abstract class AppModalUtils {
     // Desktop
     return showDialog<T>(
       context: context,
+      useRootNavigator: true,
       builder: (dialogContext) {
+        final content = builder != null ? builder(dialogContext) : child!;
         return ShadDialog(
           title: Text(title),
           description: description != null ? Text(description) : null,
-          child: child,
+          child: content,
         );
       },
     );

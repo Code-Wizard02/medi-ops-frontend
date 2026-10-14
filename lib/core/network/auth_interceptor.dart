@@ -73,9 +73,6 @@ class AuthInterceptor extends Interceptor {
     }
 
     if (statusCode == 401) {
-      if (problem.code != 'UNKNOWN') {
-        return handler.next(err);
-      }
       final session = await _storage.loadSession();
       final refreshToken = session?.refreshToken;
 

@@ -102,13 +102,15 @@ class _ProfileView extends StatelessWidget {
   }
 
   void _showLogoutDialog(BuildContext context) {
+    final authCubit = context.read<AuthCubit>();
+
     AppModalUtils.showResponsiveModal<void>(
       context: context,
       title: 'Cerrar sesión',
       description:
           '¿Deseas cerrar sesión en este dispositivo o en todos los dispositivos?',
       icon: LucideIcons.logOut,
-      child: Padding(
+      builder: (modalContext) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -117,25 +119,26 @@ class _ProfileView extends StatelessWidget {
             AppDimensions.gap16,
             ShadButton(
               onPressed: () {
-                Navigator.pop(context);
-                context.read<AuthCubit>().signOut(allDevices: false);
+                Navigator.of(modalContext).pop();
+                authCubit.signOut(allDevices: false);
               },
               child: const Text('Solo en este dispositivo'),
             ),
             AppDimensions.gap8,
             ShadButton.outline(
               onPressed: () {
-                Navigator.pop(context);
-                context.read<AuthCubit>().signOut(allDevices: true);
+                Navigator.of(modalContext).pop();
+                authCubit.signOut(allDevices: true);
               },
               child: const Text('En todos los dispositivos'),
             ),
             AppDimensions.gap16,
             ShadButton.ghost(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.of(modalContext).pop(),
               child: const Text('Cancelar'),
             ),
-            if (MediaQuery.of(context).size.width < 768) AppDimensions.gap16,
+            if (MediaQuery.of(modalContext).size.width < 768)
+              AppDimensions.gap16,
           ],
         ),
       ),

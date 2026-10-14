@@ -338,7 +338,14 @@ class MainLayout extends StatelessWidget {
     final membership = authState.profile.memberships
         .where((m) => m.organizationId == activeId)
         .firstOrNull;
-    if (membership == null) return false;
+    if (membership == null) {
+      if (authState.profile.doctorProfile != null) {
+        return cap == 'MANAGE_APPOINTMENTS' ||
+            cap == 'MANAGE_PATIENTS' ||
+            cap == 'VIEW_MEDICAL_RECORDS';
+      }
+      return false;
+    }
     return membership.hasCapability(cap);
   }
 
@@ -354,14 +361,22 @@ class MainLayout extends StatelessWidget {
       activeId = orgState.organization.id;
     }
 
-    if (activeId == null) return 'MediOps';
+    if (activeId == null) {
+      if (authState.profile.doctorProfile != null) {
+        return 'Práctica Independiente';
+      }
+      return 'MediOps';
+    }
 
     final memberships =
         authState.profile.memberships.cast<OrganizationContext?>();
     final active = memberships.firstWhere((m) => m?.organizationId == activeId,
         orElse: () => null);
 
-    return active?.name ?? 'MediOps';
+    return active?.name ??
+        (authState.profile.doctorProfile != null
+            ? 'Práctica Independiente'
+            : 'MediOps');
   }
 
   void _showOrganizationSelector(BuildContext context) {
@@ -384,7 +399,7 @@ class MainLayout extends StatelessWidget {
       context: context,
       title: 'Mis Consultorios',
       icon: LucideIcons.building,
-      child: Column(
+      builder: (modalContext) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -427,7 +442,7 @@ class MainLayout extends StatelessWidget {
                           context
                               .read<OrganizationsCubit>()
                               .setActiveOrganization(m.organizationId);
-                          Navigator.pop(context);
+                          Navigator.of(modalContext).pop();
                         },
                 );
               },
@@ -436,7 +451,7 @@ class MainLayout extends StatelessWidget {
           Divider(height: 1, color: colors.border),
           InkWell(
             onTap: () {
-              Navigator.pop(context);
+              Navigator.of(modalContext).pop();
               context.push('/onboarding/route-selection');
             },
             child: Padding(

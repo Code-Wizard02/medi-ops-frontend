@@ -63,6 +63,12 @@ class _HomeView extends HookWidget {
               return const AppLoading.page(
                   message: 'Asignando organización...');
             }
+
+            if (authState is Authenticated &&
+                authState.profile.doctorProfile != null) {
+              return _buildDashboard(context, state);
+            }
+
             return _buildEmptyState(context);
           }
 
@@ -87,9 +93,12 @@ class _HomeView extends HookWidget {
         .where((m) => m.organizationId == state.organizationId)
         .firstOrNull;
 
-    if (org == null) return const SizedBox.shrink();
-
     bool hasCapability(String cap) {
+      if (org == null) {
+        return cap == 'MANAGE_APPOINTMENTS' ||
+            cap == 'MANAGE_PATIENTS' ||
+            cap == 'VIEW_MEDICAL_RECORDS';
+      }
       final membership = authState.profile.memberships
           .where((m) => m.organizationId == org.organizationId)
           .firstOrNull;
@@ -103,11 +112,17 @@ class _HomeView extends HookWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Welcome Section ──
-          Text('Bienvenido al panel principal.',
-              style: AppTypography.heading2(context)),
+          Text(
+            org != null
+                ? 'Bienvenido al panel principal de ${org.name}.'
+                : 'Bienvenido, Dr. ${authState.profile.fullName ?? 'Médico Independiente'}.',
+            style: AppTypography.heading2(context),
+          ),
           AppDimensions.gap8,
           Text(
-            'Aquí podrás gestionar tus citas, pacientes y equipo médico.',
+            org != null
+                ? 'Aquí podrás gestionar tus citas, pacientes y equipo médico.'
+                : 'Gestiona tu agenda de citas, expedientes médicos y pacientes de tu práctica privada.',
             style: AppTypography.bodyMedium(context).copyWith(
               color: colors.textMuted,
             ),

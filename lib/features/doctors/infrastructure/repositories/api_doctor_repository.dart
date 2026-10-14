@@ -28,7 +28,7 @@ class ApiDoctorRepository implements DoctorRepository {
   }) async {
     try {
       final response = await _authenticatedClient.post(
-        '/doctors/independent',
+        'doctors/independent',
         data: {
           'licenseNumber': licenseNumber,
           'timeZone': timeZone,
@@ -67,7 +67,7 @@ class ApiDoctorRepository implements DoctorRepository {
   }) async {
     try {
       await _authenticatedClient.post(
-        '/doctors/request-membership',
+        'doctors/request-membership',
         data: {
           'organizationId': organizationId,
           if (licenseNumber != null && licenseNumber.isNotEmpty)
@@ -93,14 +93,34 @@ class ApiDoctorRepository implements DoctorRepository {
     }
   }
 
-  Doctor _mapDataToDoctor(Map<String, dynamic> data) {
+  Doctor _mapDataToDoctor(dynamic rawData) {
+    final Map<String, dynamic> data;
+    if (rawData is Map<String, dynamic>) {
+      if (rawData['doctor'] is Map<String, dynamic>) {
+        data = rawData['doctor'] as Map<String, dynamic>;
+      } else if (rawData['data'] is Map<String, dynamic>) {
+        data = rawData['data'] as Map<String, dynamic>;
+      } else {
+        data = rawData;
+      }
+    } else {
+      data = {};
+    }
+
+    DateTime? parseDate(dynamic val) {
+      if (val is String && val.isNotEmpty) {
+        return DateTime.tryParse(val);
+      }
+      return null;
+    }
+
     return Doctor(
-      id: data['id'],
-      userId: data['userId'],
-      license: data['license'],
-      specialty: data['specialty'],
-      createdAt: DateTime.parse(data['createdAt']),
-      updatedAt: DateTime.parse(data['updatedAt']),
+      id: (data['id'] ?? data['doctorId'] ?? '') as String,
+      userId: (data['userId'] ?? '') as String,
+      license: (data['licenseNumber'] ?? data['license'] ?? '') as String,
+      specialty: data['specialty'] as String?,
+      createdAt: parseDate(data['createdAt']),
+      updatedAt: parseDate(data['updatedAt']),
     );
   }
 

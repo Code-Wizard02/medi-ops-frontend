@@ -5,17 +5,17 @@ class Doctor extends Equatable {
     required this.id,
     required this.userId,
     required this.license,
-    required this.specialty,
-    required this.createdAt,
-    required this.updatedAt,
+    this.specialty,
+    this.createdAt,
+    this.updatedAt,
   });
 
   final String id;
   final String userId;
   final String license;
-  final String specialty;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  final String? specialty;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   @override
   List<Object?> get props => [
