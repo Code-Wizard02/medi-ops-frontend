@@ -11,21 +11,28 @@ class MembersCubit extends Cubit<MembersState> {
 
   // Filtros vigentes (HU-007): se conservan al refrescar tras un cambio.
   String? statusFilter;
+  String? governanceRoleFilter;
   String? operationalRoleFilter;
+
+  bool get hasFilters =>
+      statusFilter != null ||
+      governanceRoleFilter != null ||
+      operationalRoleFilter != null;
 
   Future<void> applyFilters({
     required String organizationId,
     String? status,
+    String? governanceRole,
     String? operationalRole,
   }) {
     statusFilter = status;
+    governanceRoleFilter = governanceRole;
     operationalRoleFilter = operationalRole;
     return fetchMembers(organizationId: organizationId);
   }
 
   Future<void> fetchMembers({
     required String organizationId,
-    String? governanceRole,
     int limit = 20,
     String? nextToken,
   }) async {
@@ -34,7 +41,7 @@ class MembersCubit extends Cubit<MembersState> {
     final result = await _repository.getMembers(
       organizationId: organizationId,
       status: statusFilter,
-      governanceRole: governanceRole,
+      governanceRole: governanceRoleFilter,
       operationalRole: operationalRoleFilter,
       limit: limit,
       nextToken: nextToken,
@@ -50,7 +57,6 @@ class MembersCubit extends Cubit<MembersState> {
 
   Future<void> loadMore({
     required String organizationId,
-    String? governanceRole,
     int limit = 20,
   }) async {
     final currentState = state;
@@ -62,7 +68,7 @@ class MembersCubit extends Cubit<MembersState> {
     final result = await _repository.getMembers(
       organizationId: organizationId,
       status: statusFilter,
-      governanceRole: governanceRole,
+      governanceRole: governanceRoleFilter,
       operationalRole: operationalRoleFilter,
       limit: limit,
       nextToken: currentState.paginatedList.nextToken,

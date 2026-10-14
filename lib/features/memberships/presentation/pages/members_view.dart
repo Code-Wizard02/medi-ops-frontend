@@ -58,9 +58,7 @@ class MembersView extends StatelessWidget {
         if (state is MembersLoaded) {
           final items = state.paginatedList.items;
           final cubit = context.read<MembersCubit>();
-          final filtered = cubit.statusFilter != null ||
-              cubit.operationalRoleFilter != null;
-          if (items.isEmpty && filtered) {
+          if (items.isEmpty && cubit.hasFilters) {
             return Center(
               child: Text('Ningún miembro coincide con los filtros.',
                   style: AppTypography.bodyMedium(context)
@@ -343,7 +341,7 @@ class MembersView extends StatelessWidget {
   }
 }
 
-// Filtros de HU-007: estado de la membresía y rol operativo.
+// Filtros de HU-007: estado de la membresía, rol de gobierno y rol operativo.
 class _MembersFilterBar extends StatelessWidget {
   const _MembersFilterBar({required this.organizationId});
 
@@ -353,6 +351,11 @@ class _MembersFilterBar extends StatelessWidget {
     'ACTIVE': 'Activos',
     'SUSPENDED': 'Suspendidos',
     'PENDING': 'Pendientes',
+  };
+  static const _governance = {
+    'OWNER': 'Propietarios',
+    'ADMIN': 'Administradores',
+    'MEMBER': 'Miembros',
   };
   static const _roles = {
     'DOCTOR': 'Médicos',
@@ -386,22 +389,40 @@ class _MembersFilterBar extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppDimensions.space16, AppDimensions.space16, AppDimensions.space16, 0),
+      padding: const EdgeInsets.fromLTRB(AppDimensions.space16,
+          AppDimensions.space16, AppDimensions.space16, 0),
       child: Wrap(
         spacing: AppDimensions.space12,
         runSpacing: AppDimensions.space8,
         children: [
-          select('Todos los estados', _statuses, cubit.statusFilter,
+          select(
+              'Todos los estados',
+              _statuses,
+              cubit.statusFilter,
               (v) => cubit.applyFilters(
                     organizationId: organizationId,
                     status: v,
+                    governanceRole: cubit.governanceRoleFilter,
                     operationalRole: cubit.operationalRoleFilter,
                   )),
-          select('Todos los roles', _roles, cubit.operationalRoleFilter,
+          select(
+              'Toda la gobernanza',
+              _governance,
+              cubit.governanceRoleFilter,
               (v) => cubit.applyFilters(
                     organizationId: organizationId,
                     status: cubit.statusFilter,
+                    governanceRole: v,
+                    operationalRole: cubit.operationalRoleFilter,
+                  )),
+          select(
+              'Todos los roles',
+              _roles,
+              cubit.operationalRoleFilter,
+              (v) => cubit.applyFilters(
+                    organizationId: organizationId,
+                    status: cubit.statusFilter,
+                    governanceRole: cubit.governanceRoleFilter,
                     operationalRole: v,
                   )),
         ],
