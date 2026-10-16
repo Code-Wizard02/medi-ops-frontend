@@ -87,6 +87,8 @@ class ApiProfileRemoteDataSource implements ProfileRemoteDataSource {
               timeZone: map['timeZone'] as String? ?? 'UTC',
               governanceRole: map['governanceRole'] as String? ?? '',
               operationalRole: map['operationalRole'] as String? ?? '',
+              memberSince:
+                  DateTime.tryParse(map['createdAt'] as String? ?? ''),
               effectiveCapabilities:
                   (map['effectiveCapabilities'] as List<dynamic>?)
                           ?.map((c) => c as String)

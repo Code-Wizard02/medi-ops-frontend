@@ -13,6 +13,7 @@ import '../../features/doctors/presentation/pages/request_membership_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
 import '../../features/invitations/presentation/pages/invitation_resolution_page.dart';
+import '../../features/invitations/presentation/pages/my_invitations_page.dart';
 import '../../features/memberships/presentation/cubits/members_cubit.dart';
 import '../../features/memberships/presentation/cubits/membership_requests_cubit.dart';
 import '../../features/memberships/presentation/pages/memberships_page.dart';
@@ -176,6 +177,10 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'appearance-settings',
               builder: (context, state) => const AppearanceSettingsPage(),
+            ),
+            GoRoute(
+              path: 'invitations',
+              builder: (context, state) => const MyInvitationsPage(),
             ),
           ],
         ),

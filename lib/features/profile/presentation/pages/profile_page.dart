@@ -80,6 +80,13 @@ class _ProfileView extends StatelessWidget {
                 AppDimensions.gap16,
               ],
               _MenuContainer(
+                title: 'Mis invitaciones',
+                subtitle: 'Invitaciones recibidas para unirte a un equipo',
+                icon: LucideIcons.mailOpen,
+                onTap: () => context.push('/profile/invitations'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Acuerdos de Privacidad',
                 subtitle: 'Historial de consentimientos y términos',
                 icon: LucideIcons.shieldCheck,
@@ -236,6 +243,9 @@ class _MenuContainer extends StatelessWidget {
   }
 }
 
+String _date(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
 class _OrganizationTile extends StatelessWidget {
   const _OrganizationTile({required this.membership, required this.isActive});
 
@@ -293,6 +303,14 @@ class _OrganizationTile extends StatelessWidget {
                   style: AppTypography.bodySmall(context)
                       .copyWith(color: colors.textMuted),
                 ),
+                if (m.memberSince != null) ...[
+                  AppDimensions.gap4,
+                  Text(
+                    'Miembro desde ${_date(m.memberSince!.toLocal())}',
+                    style: AppTypography.bodySmall(context)
+                        .copyWith(color: colors.textMuted),
+                  ),
+                ],
               ],
             ),
           ),

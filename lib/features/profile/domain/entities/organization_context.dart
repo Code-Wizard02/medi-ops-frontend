@@ -10,6 +10,7 @@ class OrganizationContext extends Equatable {
     required this.governanceRole,
     required this.operationalRole,
     required this.effectiveCapabilities,
+    this.memberSince,
   });
 
   final String organizationId;
@@ -20,6 +21,7 @@ class OrganizationContext extends Equatable {
   final String governanceRole;
   final String operationalRole;
   final List<String> effectiveCapabilities;
+  final DateTime? memberSince;
 
   bool hasCapability(String capability) {
     if (governanceRole == 'OWNER' || governanceRole == 'ADMIN') {
@@ -38,6 +40,7 @@ class OrganizationContext extends Equatable {
         governanceRole,
         operationalRole,
         effectiveCapabilities,
+        memberSince,
       ];
 }
 
