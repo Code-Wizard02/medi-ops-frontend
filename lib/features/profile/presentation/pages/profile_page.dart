@@ -80,6 +80,20 @@ class _ProfileView extends StatelessWidget {
                 AppDimensions.gap16,
               ],
               _MenuContainer(
+                title: 'Mi expediente',
+                subtitle: 'Mis datos como paciente y quién me representa',
+                icon: LucideIcons.heartPulse,
+                onTap: () => context.push('/profile/patient'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
+                title: 'Mis representados',
+                subtitle: 'Pacientes que represento y lo que puedo hacer por ellos',
+                icon: LucideIcons.users,
+                onTap: () => context.push('/profile/represented'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis invitaciones',
                 subtitle: 'Invitaciones recibidas para unirte a un equipo',
                 icon: LucideIcons.mailOpen,

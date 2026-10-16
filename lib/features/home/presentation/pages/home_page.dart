@@ -165,9 +165,8 @@ class _HomeView extends HookWidget {
               if (hasCapability('MANAGE_PATIENTS'))
                 _QuickAction(
                   icon: LucideIcons.userPlus,
-                  label: 'Nuevo Paciente',
-                  onTap: () => ShadToaster.of(context)
-                      .show(const ShadToast(title: Text('Próximamente'))),
+                  label: 'Pacientes',
+                  onTap: () => context.go('/patients'),
                 ),
               if (hasCapability('VIEW_MEDICAL_RECORDS'))
                 _QuickAction(

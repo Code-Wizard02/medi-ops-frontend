@@ -19,6 +19,10 @@ import '../../features/memberships/presentation/cubits/membership_requests_cubit
 import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
+import '../../features/patients/presentation/pages/my_patient_page.dart';
+import '../../features/patients/presentation/pages/patient_detail_page.dart';
+import '../../features/patients/presentation/pages/patients_page.dart';
+import '../../features/patients/presentation/pages/represented_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
 import '../../features/profile/presentation/pages/account_settings_page.dart';
 import '../../features/profile/presentation/pages/appearance_settings_page.dart';
@@ -181,6 +185,25 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'invitations',
               builder: (context, state) => const MyInvitationsPage(),
+            ),
+            GoRoute(
+              path: 'patient',
+              builder: (context, state) => const MyPatientPage(),
+            ),
+            GoRoute(
+              path: 'represented',
+              builder: (context, state) => const RepresentedPage(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/patients',
+          builder: (context, state) => const PatientsPage(),
+          routes: [
+            GoRoute(
+              path: ':patientId',
+              builder: (context, state) =>
+                  PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
         ),

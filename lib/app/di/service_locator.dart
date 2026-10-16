@@ -28,6 +28,7 @@ import '../../features/invitations/di/register_dependencies.dart';
 import '../../features/memberships/di/register_dependencies.dart';
 import '../../features/onboarding/di/register_dependencies.dart';
 import '../../features/organizations/di/register_dependencies.dart';
+import '../../features/patients/di/register_dependencies.dart';
 import '../../features/privacy/di/register_dependencies.dart';
 import '../../features/profile/application/use_cases/get_my_profile.dart';
 import '../../features/profile/di/register_dependencies.dart';
@@ -45,6 +46,7 @@ Future<void> configureDependencies() async {
   configureOrganizationsDependencies(serviceLocator);
   configureProfileDependencies(serviceLocator);
   configureMembershipsDependencies(serviceLocator);
+  configurePatientsDependencies(serviceLocator);
 
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);

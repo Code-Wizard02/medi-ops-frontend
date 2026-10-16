@@ -47,4 +47,5 @@ class OrganizationContext extends Equatable {
 // Nombres con los que el backend publica las capacidades en /users/me.
 const _backendCapabilities = {
   'MANAGE_TEAM': 'members.manage',
+  'MANAGE_PATIENTS': 'patients.read',
 };
