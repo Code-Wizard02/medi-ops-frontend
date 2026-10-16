@@ -138,8 +138,7 @@ class _IndependentDoctorView extends HookWidget {
                 id: 'specialty',
                 label: const Text('Especialidad Principal (Opcional)'),
                 controller: specialtyController,
-                placeholder:
-                    const Text('Ej. Pediatría, Medicina General...'),
+                placeholder: const Text('Ej. Pediatría, Medicina General...'),
               ),
               AppDimensions.gap16,
               ShadInputFormField(
