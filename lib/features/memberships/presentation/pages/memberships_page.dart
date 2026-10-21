@@ -10,10 +10,7 @@ import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../components/create_invitation_dialog.dart';
 import '../cubits/members_cubit.dart';
-import '../cubits/membership_requests_cubit.dart';
-import '../cubits/membership_requests_state.dart';
 import 'members_view.dart';
-import 'membership_requests_view.dart';
 
 class MembershipsPage extends StatefulWidget {
   const MembershipsPage({super.key});
@@ -35,9 +32,6 @@ class _MembershipsPageState extends State<MembershipsPage> {
 
   void _load(String organizationId) {
     context.read<MembersCubit>().fetchMembers(organizationId: organizationId);
-    context
-        .read<MembershipRequestsCubit>()
-        .fetchRequests(organizationId: organizationId);
   }
 
   @override
@@ -92,97 +86,62 @@ class _MembershipsPageState extends State<MembershipsPage> {
       );
     }
 
-    return BlocListener<MembershipRequestsCubit, MembershipRequestsState>(
-      listener: (context, state) {
-        if (state is MembershipRequestActionSuccess) {
-          // Aprobar da de alta al miembro: la lista de miembros cambia.
-          context.read<MembersCubit>().fetchMembers(organizationId: activeId);
-          ShadToaster.of(context)
-              .show(const ShadToast(title: Text('Solicitud resuelta.')));
-        } else if (state is MembershipRequestsFailureState) {
-          ShadToaster.of(context).show(ShadToast.destructive(
-            title: const Text('No se pudo resolver la solicitud'),
-            description: Text(state.message),
-          ));
-        }
-      },
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppDimensions.space16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Equipo y Solicitudes',
-                          style: AppTypography.heading2(context).copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+    // El personal entra sólo por invitación: no hay bandeja de solicitudes.
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppDimensions.space16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Equipo',
+                        style: AppTypography.heading2(context).copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                        AppDimensions.gap4,
-                        Text(
-                          'Gestiona los miembros de la organización y sus permisos.',
-                          style: AppTypography.bodySmall(context),
-                        ),
+                      ),
+                      AppDimensions.gap4,
+                      Text(
+                        'Gestiona los miembros de la organización y sus permisos.',
+                        style: AppTypography.bodySmall(context),
+                      ),
+                    ],
+                  ),
+                ),
+                AppDimensions.hGap16,
+                ShadButton(
+                  onPressed: () async {
+                    final link =
+                        await CreateInvitationDialog.show(context, activeId);
+                    if (link != null && context.mounted) {
+                      showInvitationLink(context, link);
+                      context
+                          .read<MembersCubit>()
+                          .fetchMembers(organizationId: activeId);
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.userPlus, size: 16),
+                      if (MediaQuery.of(context).size.width >= 600) ...[
+                        AppDimensions.hGap8,
+                        const Text('Invitar Miembro'),
                       ],
-                    ),
+                    ],
                   ),
-                  AppDimensions.hGap16,
-                  ShadButton(
-                    onPressed: () async {
-                      final link =
-                          await CreateInvitationDialog.show(context, activeId);
-                      if (link != null && context.mounted) {
-                        showInvitationLink(context, link);
-                        context
-                            .read<MembersCubit>()
-                            .fetchMembers(organizationId: activeId);
-                        context
-                            .read<MembershipRequestsCubit>()
-                            .fetchRequests(organizationId: activeId);
-                      }
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.userPlus, size: 16),
-                        if (MediaQuery.of(context).size.width >= 600) ...[
-                          AppDimensions.hGap8,
-                          const Text('Invitar Miembro'),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Expanded(
-              child: ShadTabs(
-                value: 'members',
-                tabs: [
-                  ShadTab(
-                    value: 'members',
-                    expandContent: true,
-                    content: MembersView(organizationId: activeId),
-                    child: const Text('Miembros'),
-                  ),
-                  ShadTab(
-                    value: 'requests',
-                    expandContent: true,
-                    content: MembershipRequestsView(organizationId: activeId),
-                    child: const Text('Solicitudes'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          Expanded(child: MembersView(organizationId: activeId)),
+        ],
       ),
     );
   }

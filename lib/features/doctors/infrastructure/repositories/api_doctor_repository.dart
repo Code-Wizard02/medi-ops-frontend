@@ -54,45 +54,6 @@ class ApiDoctorRepository implements DoctorRepository {
     }
   }
 
-  @override
-  Future<AppResult<void>> requestMembership({
-    required String organizationId,
-    String? licenseNumber,
-    String? specialty,
-    List<String>? subspecialties,
-    String? reason,
-    String? phoneNumber,
-    String? bio,
-    required String idempotencyKey,
-  }) async {
-    try {
-      await _authenticatedClient.post(
-        'doctors/request-membership',
-        data: {
-          'organizationId': organizationId,
-          if (licenseNumber != null && licenseNumber.isNotEmpty)
-            'licenseNumber': licenseNumber,
-          if (specialty != null && specialty.isNotEmpty) 'specialty': specialty,
-          if (subspecialties != null && subspecialties.isNotEmpty)
-            'subspecialties': subspecialties,
-          if (reason != null && reason.isNotEmpty) 'reason': reason,
-          if (phoneNumber != null && phoneNumber.isNotEmpty)
-            'phoneNumber': phoneNumber,
-          if (bio != null && bio.isNotEmpty) 'bio': bio,
-        },
-        options: Options(
-          headers: {'Idempotency-Key': idempotencyKey},
-        ),
-      );
-
-      return const Success(null);
-    } on DioException catch (e) {
-      return FailureResult(_handleDioException(e));
-    } catch (e) {
-      return FailureResult(ServerDoctorFailure('Error desconocido: $e'));
-    }
-  }
-
   // El alta independiente responde con la organización creada y el perfil médico
   // anidado en doctorProfile; otras respuestas lo envuelven en doctor o data.
   Doctor _mapDataToDoctor(dynamic rawData) {

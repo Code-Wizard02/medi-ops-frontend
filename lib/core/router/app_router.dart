@@ -9,13 +9,11 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/verify_email_page.dart';
 import '../../features/doctors/presentation/pages/independent_doctor_page.dart';
-import '../../features/doctors/presentation/pages/request_membership_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
 import '../../features/invitations/presentation/pages/invitation_resolution_page.dart';
 import '../../features/invitations/presentation/pages/my_invitations_page.dart';
 import '../../features/memberships/presentation/cubits/members_cubit.dart';
-import '../../features/memberships/presentation/cubits/membership_requests_cubit.dart';
 import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
@@ -209,12 +207,8 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/memberships',
-          builder: (context, state) => MultiBlocProvider(
-            providers: [
-              BlocProvider(create: (_) => serviceLocator<MembersCubit>()),
-              BlocProvider(
-                  create: (_) => serviceLocator<MembershipRequestsCubit>()),
-            ],
+          builder: (context, state) => BlocProvider(
+            create: (_) => serviceLocator<MembersCubit>(),
             child: const MembershipsPage(),
           ),
         ),
@@ -223,10 +217,6 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/onboarding/independent-doctor',
       builder: (context, state) => const IndependentDoctorPage(),
-    ),
-    GoRoute(
-      path: '/onboarding/request-membership',
-      builder: (context, state) => const RequestMembershipPage(),
     ),
     GoRoute(
       path: '/onboarding/create-organization',

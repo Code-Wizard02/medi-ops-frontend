@@ -4,7 +4,6 @@ import '../../../../core/domain/entities/paginated_list.dart';
 import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
 import '../../domain/entities/membership.dart';
-import '../../domain/entities/membership_request.dart';
 import '../../domain/errors/memberships_failure.dart';
 import '../../domain/repositories/memberships_repository.dart';
 import '../datasources/memberships_remote_datasource.dart';
@@ -37,58 +36,6 @@ class ApiMembershipsRepository implements MembershipsRepository {
       return FailureResult(
         MembershipsFailure(
             e.userFriendlyMessage ?? 'Error al obtener miembros.'),
-      );
-    } catch (e) {
-      return const FailureResult(MembershipsFailure('Error inesperado.'));
-    }
-  }
-
-  @override
-  Future<AppResult<PaginatedList<MembershipRequest>>> getMembershipRequests({
-    required String organizationId,
-    String? status,
-    int limit = 20,
-    String? nextToken,
-  }) async {
-    try {
-      final result = await _remoteDataSource.getMembershipRequests(
-        organizationId: organizationId,
-        status: status,
-        limit: limit,
-        nextToken: nextToken,
-      );
-      return Success(result);
-    } on DioException catch (e) {
-      return FailureResult(
-        MembershipsFailure(
-            e.userFriendlyMessage ?? 'Error al obtener solicitudes.'),
-      );
-    } catch (e) {
-      return const FailureResult(MembershipsFailure('Error inesperado.'));
-    }
-  }
-
-  @override
-  Future<AppResult<void>> resolveMembershipRequest({
-    required String organizationId,
-    required String userId,
-    required String decision,
-    required String reason,
-    required String idempotencyKey,
-  }) async {
-    try {
-      await _remoteDataSource.resolveMembershipRequest(
-        organizationId: organizationId,
-        userId: userId,
-        decision: decision,
-        reason: reason,
-        idempotencyKey: idempotencyKey,
-      );
-      return const Success(null);
-    } on DioException catch (e) {
-      return FailureResult(
-        MembershipsFailure(
-            e.userFriendlyMessage ?? 'Error al resolver la solicitud.'),
       );
     } catch (e) {
       return const FailureResult(MembershipsFailure('Error inesperado.'));
