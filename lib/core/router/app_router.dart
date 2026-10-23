@@ -8,6 +8,9 @@ import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/verify_email_page.dart';
+import '../../features/clinical/presentation/pages/access_inbox_page.dart';
+import '../../features/clinical/presentation/pages/my_patients_page.dart';
+import '../../features/clinical/presentation/pages/represented_clinical_page.dart';
 import '../../features/doctors/presentation/pages/independent_doctor_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
@@ -17,6 +20,7 @@ import '../../features/memberships/presentation/cubits/members_cubit.dart';
 import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
+import '../../features/patients/domain/patient_models.dart' show Guardian;
 import '../../features/patients/presentation/pages/my_patient_page.dart';
 import '../../features/patients/presentation/pages/patient_detail_page.dart';
 import '../../features/patients/presentation/pages/patients_page.dart';
@@ -191,6 +195,15 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'represented',
               builder: (context, state) => const RepresentedPage(),
+              routes: [
+                GoRoute(
+                  path: ':patientId',
+                  builder: (context, state) => RepresentedClinicalPage(
+                    patientId: state.pathParameters['patientId']!,
+                    guardian: state.extra is Guardian ? state.extra as Guardian : null,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -204,6 +217,14 @@ final appRouter = GoRouter(
                   PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/clinical/my-patients',
+          builder: (context, state) => const MyPatientsPage(),
+        ),
+        GoRoute(
+          path: '/clinical/access-requests',
+          builder: (context, state) => const AccessInboxPage(),
         ),
         GoRoute(
           path: '/memberships',

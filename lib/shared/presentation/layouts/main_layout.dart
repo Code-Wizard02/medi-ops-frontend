@@ -174,6 +174,13 @@ class MainLayout extends StatelessWidget {
                   isSelected: location.startsWith('/patients'),
                   onTap: () => context.go('/patients'),
                 ),
+              if (_isDoctor(context))
+                _BottomBarItem(
+                  icon: LucideIcons.stethoscope,
+                  label: 'Mis pacientes',
+                  isSelected: location.startsWith('/clinical/my-patients'),
+                  onTap: () => context.go('/clinical/my-patients'),
+                ),
               if (_hasCapability(context, 'MANAGE_APPOINTMENTS'))
                 _BottomBarItem(
                   icon: LucideIcons.calendarDays,
@@ -301,6 +308,30 @@ class MainLayout extends StatelessWidget {
               context.go('/patients');
             },
           ),
+        if (_isDoctor(context))
+          _DrawerItem(
+            icon: LucideIcons.stethoscope,
+            label: 'Mis pacientes',
+            isSelected: location.startsWith('/clinical/my-patients'),
+            onTap: () {
+              if (Scaffold.maybeOf(context)?.hasDrawer ?? false) {
+                Navigator.pop(context);
+              }
+              context.go('/clinical/my-patients');
+            },
+          ),
+        if (_canAuthorizeAccess(context))
+          _DrawerItem(
+            icon: LucideIcons.shieldCheck,
+            label: 'Solicitudes de acceso',
+            isSelected: location.startsWith('/clinical/access-requests'),
+            onTap: () {
+              if (Scaffold.maybeOf(context)?.hasDrawer ?? false) {
+                Navigator.pop(context);
+              }
+              context.go('/clinical/access-requests');
+            },
+          ),
         if (_hasCapability(context, 'MANAGE_APPOINTMENTS'))
           _DrawerItem(
             icon: LucideIcons.calendarDays,
@@ -318,6 +349,29 @@ class MainLayout extends StatelessWidget {
       ],
     );
   }
+
+  /// Membresía activa en la organización del contexto, sin el atajo de OWNER/ADMIN de
+  /// [OrganizationContext.hasCapability]: lo clínico no se abre por gobernar (D-03).
+  OrganizationContext? _activeMembership(BuildContext context) {
+    final authState = context.watch<AuthCubit>().state;
+    if (authState is! Authenticated) return null;
+    final orgState = context.watch<OrganizationsCubit>().state;
+    String? activeId;
+    if (orgState is OrganizationLoaded) {
+      activeId = orgState.organization.id;
+    } else if (orgState is ActiveOrganizationLoaded) {
+      activeId = orgState.organizationId;
+    }
+    return authState.profile.memberships
+        .where((m) => m.organizationId == activeId && m.status == 'ACTIVE')
+        .firstOrNull;
+  }
+
+  bool _isDoctor(BuildContext context) =>
+      _activeMembership(context)?.operationalRole == 'DOCTOR';
+
+  bool _canAuthorizeAccess(BuildContext context) =>
+      _activeMembership(context)?.effectiveCapabilities.contains('access.authorize') ?? false;
 
   bool _hasCapability(BuildContext context, String cap) {
     final authState = context.watch<AuthCubit>().state;
