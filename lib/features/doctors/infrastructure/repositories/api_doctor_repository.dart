@@ -35,7 +35,7 @@ class ApiDoctorRepository implements DoctorRepository {
           if (specialty != null && specialty.isNotEmpty) 'specialty': specialty,
           if (subspecialties != null && subspecialties.isNotEmpty)
             'subspecialties': subspecialties,
-          if (organizationName != null) 'organizationName': organizationName,
+          'organizationName': ?organizationName,
           if (phoneNumber != null && phoneNumber.isNotEmpty)
             'phoneNumber': phoneNumber,
           if (bio != null && bio.isNotEmpty) 'bio': bio,

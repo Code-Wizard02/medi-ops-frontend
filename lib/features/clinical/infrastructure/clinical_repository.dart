@@ -53,7 +53,7 @@ class ClinicalRepository {
       _call(() async {
         final r = await _dio.get('${_patient(org, patientId)}/notes', queryParameters: {
           'limit': limit,
-          if (nextToken != null) 'nextToken': nextToken,
+          'nextToken': ?nextToken,
         });
         return PaginatedList(
           items: (r.data['notes'] as List<dynamic>)
@@ -198,7 +198,7 @@ class ClinicalRepository {
             await _dio.post('${_patient(org, patientId)}/access/$doctorUserId/decision', data: {
           'decision': grant ? 'GRANT' : 'REJECT',
           'reason': reason,
-          if (days != null) 'days': days,
+          'days': ?days,
         });
         return DoctorAccess.fromJson(r.data['access'] as Map<String, dynamic>);
       });
@@ -273,7 +273,7 @@ class ClinicalRepository {
             await _dio.post('${_subject(patientId)}/access/$org/$doctorUserId/decision', data: {
           'decision': grant ? 'GRANT' : 'REJECT',
           if (reason != null && reason.isNotEmpty) 'reason': reason,
-          if (days != null) 'days': days,
+          'days': ?days,
         });
         return DoctorAccess.fromJson(r.data['access'] as Map<String, dynamic>);
       });

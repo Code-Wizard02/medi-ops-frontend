@@ -77,7 +77,7 @@ class ApiInvitationRepository implements InvitationRepository {
           'email': email,
           'governanceRole': governanceRole,
           'operationalRole': operationalRole,
-          if (expiresInDays != null) 'expiresInDays': expiresInDays,
+          'expiresInDays': ?expiresInDays,
         },
       );
       final token = response.data['invitationToken'] as String;

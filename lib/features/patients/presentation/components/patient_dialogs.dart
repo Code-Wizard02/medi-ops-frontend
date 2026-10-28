@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../core/network/idempotency_key.dart';
@@ -12,6 +11,7 @@ import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
+import '../../../../ui/design_system/design_system.dart';
 
 /// Organización activa del contexto (D-07): la API la vuelve a validar en cada petición.
 String? activeOrganizationId(BuildContext context) {
@@ -755,7 +755,7 @@ class DialogRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );

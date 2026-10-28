@@ -165,7 +165,7 @@ class _Section extends StatelessWidget {
                 AppDimensions.hGap8,
               ],
               Expanded(child: Text(title, style: AppTypography.labelLarge(context))),
-              if (action != null) action!,
+              ?action,
             ],
           ),
           AppDimensions.gap12,
@@ -189,7 +189,7 @@ Widget _field(BuildContext context, String label, String? value, {Widget? traili
               style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
         ),
         Expanded(child: Text(value == null || value.isEmpty ? '—' : value)),
-        if (trailing != null) trailing,
+        ?trailing,
       ],
     ),
   );

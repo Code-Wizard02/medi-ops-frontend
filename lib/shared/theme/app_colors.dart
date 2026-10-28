@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 
 import '../../app/cubits/settings_state.dart';
 import '../../ui/clinic_theme.dart';
+import '../../ui/design_system/design_system.dart';
 
 /// Semantic color tokens for the entire MediOps application.
 ///
@@ -95,9 +95,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color heroGradientStart;
   final Color heroGradientEnd;
 
-  // ───────────────── Desde el tema clínico (flutter_ui_theme) ─────────────────
+  // ───────────────── Desde el tema clínico (lib/ui/design_system) ─────────────────
 
-  /// Traduce los tokens de `flutter_ui_theme` a los de la app, para que toda pantalla
+  /// Traduce los tokens del sistema de diseño a los de la app, para que toda pantalla
   /// que lee [AppColors] tome la marca clínica sin reescribirse. Los contenedores se
   /// mezclan sobre `surface` para que sigan siendo opacos.
   factory AppColors.fromUi(UiColors c, {required bool dark}) {
@@ -229,11 +229,9 @@ class AppColors extends ThemeExtension<AppColors> {
       primary: Color.lerp(primary, other.primary, t)!,
       primaryHover: Color.lerp(primaryHover, other.primaryHover, t)!,
       primaryPressed: Color.lerp(primaryPressed, other.primaryPressed, t)!,
-      primaryContainer:
-          Color.lerp(primaryContainer, other.primaryContainer, t)!,
+      primaryContainer: Color.lerp(primaryContainer, other.primaryContainer, t)!,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
-      onPrimaryContainer:
-          Color.lerp(onPrimaryContainer, other.onPrimaryContainer, t)!,
+      onPrimaryContainer: Color.lerp(onPrimaryContainer, other.onPrimaryContainer, t)!,
       background: Color.lerp(background, other.background, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
       surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
@@ -247,12 +245,10 @@ class AppColors extends ThemeExtension<AppColors> {
       textHint: Color.lerp(textHint, other.textHint, t)!,
       textOnPrimary: Color.lerp(textOnPrimary, other.textOnPrimary, t)!,
       success: Color.lerp(success, other.success, t)!,
-      successContainer:
-          Color.lerp(successContainer, other.successContainer, t)!,
+      successContainer: Color.lerp(successContainer, other.successContainer, t)!,
       onSuccess: Color.lerp(onSuccess, other.onSuccess, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
-      warningContainer:
-          Color.lerp(warningContainer, other.warningContainer, t)!,
+      warningContainer: Color.lerp(warningContainer, other.warningContainer, t)!,
       onWarning: Color.lerp(onWarning, other.onWarning, t)!,
       error: Color.lerp(error, other.error, t)!,
       errorContainer: Color.lerp(errorContainer, other.errorContainer, t)!,
@@ -260,8 +256,7 @@ class AppColors extends ThemeExtension<AppColors> {
       info: Color.lerp(info, other.info, t)!,
       infoContainer: Color.lerp(infoContainer, other.infoContainer, t)!,
       onInfo: Color.lerp(onInfo, other.onInfo, t)!,
-      heroGradientStart:
-          Color.lerp(heroGradientStart, other.heroGradientStart, t)!,
+      heroGradientStart: Color.lerp(heroGradientStart, other.heroGradientStart, t)!,
       heroGradientEnd: Color.lerp(heroGradientEnd, other.heroGradientEnd, t)!,
     );
   }

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 
 import '../app/cubits/settings_state.dart';
+import 'design_system/design_system.dart';
 
-/// Marca clínica de MediOps sobre `flutter_ui_theme` (repo hermano
-/// ../flutter-ui-theme, ver su AGENTS.md).
+/// Marca clínica de MediOps sobre el sistema de diseño de `lib/ui/design_system`.
 ///
-/// La base es la paleta clínica turquesa del tema. Las demás paletas de
-/// Apariencia sólo cambian el color de marca (primary y accent); superficies,
-/// texto, forma, movimiento y tipografía se quedan. Todos los colores de texto
-/// pasan 4.5:1 sobre `surface`, `surfaceAlt` y `background` (verificado con script).
+/// La base es la paleta clínica turquesa. Las demás paletas de Apariencia sólo cambian
+/// el color de marca (primary y accent); superficies, texto, forma, movimiento y
+/// tipografía se quedan. Todos los colores de texto pasan 4.5:1 sobre `surface`,
+/// `surfaceAlt` y `background` (verificado con script).
 const clinicColorsLight = UiColors(
   pageBackground: Color(0xFFFBFDFD),
   background: Color(0xFFF1F6F6),
@@ -92,7 +91,7 @@ UiTheme clinicTheme(ColorPalette palette, Brightness brightness) {
   final colors = brand == null
       ? base
       : dark
-          ? _withBrand(base, brand.$2, brand.$3, true)
-          : _withBrand(base, brand.$1, Colors.white, false);
+      ? _withBrand(base, brand.$2, brand.$3, true)
+      : _withBrand(base, brand.$1, Colors.white, false);
   return (dark ? UiTheme.dark : UiTheme.light).copyWith(colors: colors);
 }

@@ -170,7 +170,7 @@ class _AcceptInvitationView extends HookWidget {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: invitations.length,
-                      separatorBuilder: (_, __) => AppDimensions.gap12,
+                      separatorBuilder: (_, _) => AppDimensions.gap12,
                       itemBuilder: (context, index) {
                         final inv = invitations[index];
                         return Container(

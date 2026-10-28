@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'app_colors.dart';
+import '../../ui/design_system/design_system.dart';
 
-/// Tema de MediOps: todo sale de un [UiTheme] de `flutter_ui_theme` (lib/ui/clinic_theme.dart).
+/// Tema de MediOps: todo sale de un [UiTheme] del sistema de diseño (lib/ui/clinic_theme.dart).
 ///
 /// - Material: [buildUiTheme], que ya reestiliza los widgets de Material e instala las
 ///   transiciones del tema, más [AppColors] como extensión para las pantallas existentes.
-/// - shadcn: los mismos colores, radios y la fuente Nunito del paquete, para que los
+/// - shadcn: los mismos colores, radios y la fuente Nunito del sistema de diseño, para que los
 ///   `Shad*` que todavía usan las pantallas se vean como el resto.
 abstract final class AppTheme {
   static ThemeData material(UiTheme ui) {

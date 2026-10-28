@@ -218,7 +218,7 @@ class _MyPatientPageState extends State<MyPatientPage> {
                     style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
               ),
               Expanded(child: Text(value == null || value.isEmpty ? '—' : value)),
-              if (trailing != null) trailing,
+              ?trailing,
             ],
           ),
         );

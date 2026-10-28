@@ -45,10 +45,10 @@ class ApiMembershipsRemoteDataSource implements MembershipsRemoteDataSource {
   }) async {
     final query = <String, dynamic>{
       'limit': limit,
-      if (status != null) 'status': status,
-      if (governanceRole != null) 'governanceRole': governanceRole,
-      if (operationalRole != null) 'operationalRole': operationalRole,
-      if (nextToken != null) 'nextToken': nextToken,
+      'status': ?status,
+      'governanceRole': ?governanceRole,
+      'operationalRole': ?operationalRole,
+      'nextToken': ?nextToken,
     };
 
     final response = await _dio.get<Map<String, dynamic>>(
@@ -93,8 +93,8 @@ class ApiMembershipsRemoteDataSource implements MembershipsRemoteDataSource {
     await _dio.put<dynamic>(
       '/organizations/$organizationId/members/$userId/roles',
       data: {
-        if (governanceRole != null) 'governanceRole': governanceRole,
-        if (operationalRole != null) 'operationalRole': operationalRole,
+        'governanceRole': ?governanceRole,
+        'operationalRole': ?operationalRole,
         if (reason != null && reason.isNotEmpty) 'reason': reason,
       },
     );

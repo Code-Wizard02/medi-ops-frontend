@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../features/auth/presentation/cubits/auth_cubit.dart';
@@ -8,8 +7,9 @@ import '../../../features/auth/presentation/cubits/auth_state.dart';
 import '../../../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../features/organizations/presentation/cubits/organizations_state.dart';
 import '../../../features/profile/domain/entities/organization_context.dart';
+import '../../../ui/design_system/design_system.dart';
 
-/// Marco de la app con `UiShell` de flutter_ui_theme: barra flotante de vidrio en
+/// Marco de la app con `UiShell` del sistema de diseño: barra flotante de vidrio en
 /// teléfonos y riel lateral en pantallas anchas (≥ 840 px), con las mismas entradas.
 ///
 /// Cada entrada depende del rol en la organización activa. Lo clínico usa la
@@ -75,16 +75,32 @@ class MainLayout extends StatelessWidget {
     final independent = membership == null && _hasDoctorProfile(context);
     return [
       const _Destination(
-          '/home', 'Inicio', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded),
+        '/home',
+        'Inicio',
+        Icons.space_dashboard_outlined,
+        Icons.space_dashboard_rounded,
+      ),
       if (caps.contains('patients.read') || governs || independent)
         const _Destination(
-            '/patients', 'Pacientes', Icons.people_outline_rounded, Icons.people_rounded),
+          '/patients',
+          'Pacientes',
+          Icons.people_outline_rounded,
+          Icons.people_rounded,
+        ),
       if (isDoctor)
-        const _Destination('/clinical/my-patients', 'Mis pacientes',
-            Icons.medical_services_outlined, Icons.medical_services_rounded),
+        const _Destination(
+          '/clinical/my-patients',
+          'Mis pacientes',
+          Icons.medical_services_outlined,
+          Icons.medical_services_rounded,
+        ),
       if (caps.contains('access.authorize'))
-        const _Destination('/clinical/access-requests', 'Accesos', Icons.verified_user_outlined,
-            Icons.verified_user_rounded),
+        const _Destination(
+          '/clinical/access-requests',
+          'Accesos',
+          Icons.verified_user_outlined,
+          Icons.verified_user_rounded,
+        ),
       if (caps.contains('members.manage') || governs)
         const _Destination('/memberships', 'Equipo', Icons.groups_outlined, Icons.groups_rounded),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
@@ -120,10 +136,10 @@ bool _hasDoctorProfile(BuildContext context) {
 }
 
 String? _activeOrganizationId(OrganizationsState state) => switch (state) {
-      ActiveOrganizationLoaded(organizationId: final id) => id,
-      OrganizationLoaded(organization: final org) => org.id,
-      _ => null,
-    };
+  ActiveOrganizationLoaded(organizationId: final id) => id,
+  OrganizationLoaded(organization: final org) => org.id,
+  _ => null,
+};
 
 class _RailLogo extends StatelessWidget {
   const _RailLogo();
@@ -166,7 +182,8 @@ class _OrganizationBar extends StatelessWidget {
         ? auth.profile.memberships.where((m) => m.status == 'ACTIVE').toList()
         : const <OrganizationContext>[];
     final active = memberships.where((m) => m.organizationId == activeId).firstOrNull;
-    final name = active?.name ??
+    final name =
+        active?.name ??
         (auth is Authenticated && auth.profile.doctorProfile != null
             ? 'Práctica independiente'
             : 'MediOps');
