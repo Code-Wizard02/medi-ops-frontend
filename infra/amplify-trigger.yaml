@@ -109,6 +109,10 @@ Resources:
       Targets:
         - Id: StartBuild
           Arn: !GetAtt StartBuildFunction.Arn
+      # Los tags del stack no llegan a las reglas de EventBridge: van explicitos.
+      Tags:
+        - { Key: proyecto, Value: mediops }
+        - { Key: entorno, Value: !Ref Entorno }
 
   RuleInvokePermission:
     Type: AWS::Lambda::Permission
