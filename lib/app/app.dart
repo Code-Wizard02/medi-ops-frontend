@@ -8,8 +8,8 @@ import '../features/auth/presentation/cubits/auth_cubit.dart';
 import '../features/auth/presentation/cubits/auth_state.dart';
 import '../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../l10n/app_localizations.dart';
-import '../shared/theme/app_colors.dart';
 import '../shared/theme/app_theme.dart';
+import '../ui/clinic_theme.dart';
 import 'cubits/settings_cubit.dart';
 import 'cubits/settings_state.dart';
 import 'di/service_locator.dart';
@@ -41,20 +41,18 @@ class MediopsApp extends StatelessWidget {
             context.read<OrganizationsCubit>().fetchActiveOrganizationId(),
         child: BlocBuilder<SettingsCubit, SettingsState>(
           builder: (context, state) {
-            final lightColors = AppColors.getLight(state.colorPalette);
-            final darkColors = AppColors.getDark(state.colorPalette);
+            final light = clinicTheme(state.colorPalette, Brightness.light);
+            final dark = clinicTheme(state.colorPalette, Brightness.dark);
 
             return ShadApp.router(
               title: 'Mediops',
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.getShadLight(lightColors),
-              darkTheme: AppTheme.getShadDark(darkColors),
+              theme: AppTheme.shad(light),
+              darkTheme: AppTheme.shad(dark),
               themeMode: state.themeMode,
-              materialThemeBuilder: (context, theme) {
-                return state.themeMode == ThemeMode.dark
-                    ? AppTheme.getDark(darkColors)
-                    : AppTheme.getLight(lightColors);
-              },
+              // El brillo efectivo lo decide shadcn (también en modo sistema).
+              materialThemeBuilder: (context, theme) => AppTheme.material(
+                  theme.brightness == Brightness.dark ? dark : light),
               locale: state.locale,
               localizationsDelegates: const [
                 AppLocalizations.delegate,

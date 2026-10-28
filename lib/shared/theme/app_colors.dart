@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 
 import '../../app/cubits/settings_state.dart';
+import '../../ui/clinic_theme.dart';
 
 /// Semantic color tokens for the entire MediOps application.
 ///
-/// Usage: `AppColors.of(context).primary` or statically `AppColors.light.primary`.
+/// Usage: `AppColors.of(context).primary`. Derivados del tema clínico ([AppColors.fromUi]).
 /// All UI code MUST use these tokens instead of hardcoded Color values.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -93,339 +95,60 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color heroGradientStart;
   final Color heroGradientEnd;
 
-  // ─────────────────────── Light Themes ───────────────────────
+  // ───────────────── Desde el tema clínico (flutter_ui_theme) ─────────────────
 
-  static const _lightBlue = AppColors(
-    // Brand
-    primary: Color(0xFF3B6CF0),
-    primaryHover: Color(0xFF2D5BE0),
-    primaryPressed: Color(0xFF1E4ACE),
-    primaryContainer: Color(0xFFEBF0FF),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFF1A2B5E),
-
-    // Surfaces
-    background: Color(0xFFF7F8FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF1F3F5),
-    border: Color(0xFFE5E7EB),
-    borderSubtle: Color(0xFFF0F0F0),
-    divider: Color(0xFFE5E7EB),
-
-    // Text
-    textHeading: Color(0xFF111827),
-    textBody: Color(0xFF374151),
-    textMuted: Color(0xFF6B7280),
-    textHint: Color(0xFF9CA3AF),
-    textOnPrimary: Color(0xFFFFFFFF),
-
-    // Semantic
-    success: Color(0xFF10B981),
-    successContainer: Color(0xFFECFDF5),
-    onSuccess: Color(0xFF065F46),
-    warning: Color(0xFFF59E0B),
-    warningContainer: Color(0xFFFFFBEB),
-    onWarning: Color(0xFF92400E),
-    error: Color(0xFFEF4444),
-    errorContainer: Color(0xFFFEF2F2),
-    onError: Color(0xFF991B1B),
-    info: Color(0xFF3B82F6),
-    infoContainer: Color(0xFFEFF6FF),
-    onInfo: Color(0xFF1E40AF),
-
-    // Hero
-    heroGradientStart: Color(0xFFB4C8FF),
-    heroGradientEnd: Color(0xFF3B6CF0),
-  );
-
-  static const _lightGreen = AppColors(
-    primary: Color(0xFF10B981),
-    primaryHover: Color(0xFF059669),
-    primaryPressed: Color(0xFF047857),
-    primaryContainer: Color(0xFFD1FAE5),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFF064E3B),
-    background: Color(0xFFF7F8FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF1F3F5),
-    border: Color(0xFFE5E7EB),
-    borderSubtle: Color(0xFFF0F0F0),
-    divider: Color(0xFFE5E7EB),
-    textHeading: Color(0xFF111827),
-    textBody: Color(0xFF374151),
-    textMuted: Color(0xFF6B7280),
-    textHint: Color(0xFF9CA3AF),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF10B981),
-    successContainer: Color(0xFFECFDF5),
-    onSuccess: Color(0xFF065F46),
-    warning: Color(0xFFF59E0B),
-    warningContainer: Color(0xFFFFFBEB),
-    onWarning: Color(0xFF92400E),
-    error: Color(0xFFEF4444),
-    errorContainer: Color(0xFFFEF2F2),
-    onError: Color(0xFF991B1B),
-    info: Color(0xFF3B82F6),
-    infoContainer: Color(0xFFEFF6FF),
-    onInfo: Color(0xFF1E40AF),
-    heroGradientStart: Color(0xFFA7F3D0),
-    heroGradientEnd: Color(0xFF10B981),
-  );
-
-  static const _lightViolet = AppColors(
-    primary: Color(0xFF8B5CF6),
-    primaryHover: Color(0xFF7C3AED),
-    primaryPressed: Color(0xFF6D28D9),
-    primaryContainer: Color(0xFFEDE9FE),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFF4C1D95),
-    background: Color(0xFFF7F8FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF1F3F5),
-    border: Color(0xFFE5E7EB),
-    borderSubtle: Color(0xFFF0F0F0),
-    divider: Color(0xFFE5E7EB),
-    textHeading: Color(0xFF111827),
-    textBody: Color(0xFF374151),
-    textMuted: Color(0xFF6B7280),
-    textHint: Color(0xFF9CA3AF),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF10B981),
-    successContainer: Color(0xFFECFDF5),
-    onSuccess: Color(0xFF065F46),
-    warning: Color(0xFFF59E0B),
-    warningContainer: Color(0xFFFFFBEB),
-    onWarning: Color(0xFF92400E),
-    error: Color(0xFFEF4444),
-    errorContainer: Color(0xFFFEF2F2),
-    onError: Color(0xFF991B1B),
-    info: Color(0xFF3B82F6),
-    infoContainer: Color(0xFFEFF6FF),
-    onInfo: Color(0xFF1E40AF),
-    heroGradientStart: Color(0xFFDDD6FE),
-    heroGradientEnd: Color(0xFF8B5CF6),
-  );
-
-  static const _lightOrange = AppColors(
-    primary: Color(0xFFF97316),
-    primaryHover: Color(0xFFEA580C),
-    primaryPressed: Color(0xFFC2410C),
-    primaryContainer: Color(0xFFFFEDD5),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFF7C2D12),
-    background: Color(0xFFF7F8FA),
-    surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF1F3F5),
-    border: Color(0xFFE5E7EB),
-    borderSubtle: Color(0xFFF0F0F0),
-    divider: Color(0xFFE5E7EB),
-    textHeading: Color(0xFF111827),
-    textBody: Color(0xFF374151),
-    textMuted: Color(0xFF6B7280),
-    textHint: Color(0xFF9CA3AF),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF10B981),
-    successContainer: Color(0xFFECFDF5),
-    onSuccess: Color(0xFF065F46),
-    warning: Color(0xFFF59E0B),
-    warningContainer: Color(0xFFFFFBEB),
-    onWarning: Color(0xFF92400E),
-    error: Color(0xFFEF4444),
-    errorContainer: Color(0xFFFEF2F2),
-    onError: Color(0xFF991B1B),
-    info: Color(0xFF3B82F6),
-    infoContainer: Color(0xFFEFF6FF),
-    onInfo: Color(0xFF1E40AF),
-    heroGradientStart: Color(0xFFFDBA74),
-    heroGradientEnd: Color(0xFFF97316),
-  );
-
-  static AppColors getLight(ColorPalette palette) {
-    switch (palette) {
-      case ColorPalette.green:
-        return _lightGreen;
-      case ColorPalette.violet:
-        return _lightViolet;
-      case ColorPalette.orange:
-        return _lightOrange;
-      case ColorPalette.blue:
-        return _lightBlue;
-    }
+  /// Traduce los tokens de `flutter_ui_theme` a los de la app, para que toda pantalla
+  /// que lee [AppColors] tome la marca clínica sin reescribirse. Los contenedores se
+  /// mezclan sobre `surface` para que sigan siendo opacos.
+  factory AppColors.fromUi(UiColors c, {required bool dark}) {
+    Color over(Color tint) => Color.alphaBlend(tint, c.surface);
+    Color soft(Color color) => over(color.withValues(alpha: dark ? 0.16 : 0.10));
+    return AppColors(
+      primary: c.primary,
+      primaryHover: c.primaryDeep,
+      primaryPressed: c.primaryDeep,
+      primaryContainer: over(c.primarySoft),
+      onPrimary: c.onPrimary,
+      onPrimaryContainer: dark ? c.primary : c.primaryDeep,
+      background: c.background,
+      surface: c.surface,
+      surfaceElevated: c.surface,
+      surfaceSubtle: c.surfaceAlt,
+      border: c.border,
+      borderSubtle: Color.lerp(c.border, c.surface, 0.5)!,
+      divider: c.border,
+      textHeading: c.text,
+      textBody: Color.lerp(c.text, c.textSecondary, 0.35)!,
+      textMuted: c.textSecondary,
+      textHint: c.textTertiary,
+      textOnPrimary: c.onPrimary,
+      success: c.success,
+      successContainer: soft(c.success),
+      onSuccess: c.success,
+      warning: c.warning,
+      warningContainer: soft(c.warning),
+      onWarning: c.warning,
+      error: c.danger,
+      errorContainer: soft(c.danger),
+      onError: c.danger,
+      info: c.info,
+      infoContainer: soft(c.info),
+      onInfo: c.info,
+      heroGradientStart: dark ? c.surfaceAlt : c.accentAlt,
+      heroGradientEnd: dark ? c.background : c.primary,
+    );
   }
 
-  // ─────────────────────── Dark Themes ────────────────────────
+  static AppColors getLight(ColorPalette palette) =>
+      AppColors.fromUi(clinicTheme(palette, Brightness.light).colors, dark: false);
 
-  static const _darkBlue = AppColors(
-    // Brand
-    primary: Color(0xFF6B8FF8),
-    primaryHover: Color(0xFF5A7EE8),
-    primaryPressed: Color(0xFF4A6DD8),
-    primaryContainer: Color(0xFF1E2A4A),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFFD0DEFF),
+  static AppColors getDark(ColorPalette palette) =>
+      AppColors.fromUi(clinicTheme(palette, Brightness.dark).colors, dark: true);
 
-    // Surfaces
-    background: Color(0xFF0F1117),
-    surface: Color(0xFF1A1D27),
-    surfaceElevated: Color(0xFF22252F),
-    surfaceSubtle: Color(0xFF151820),
-    border: Color(0xFF2D3140),
-    borderSubtle: Color(0xFF23273A),
-    divider: Color(0xFF2D3140),
+  static final _fallback = AppColors.fromUi(clinicColorsLight, dark: false);
 
-    // Text
-    textHeading: Color(0xFFF9FAFB),
-    textBody: Color(0xFFD1D5DB),
-    textMuted: Color(0xFF9CA3AF),
-    textHint: Color(0xFF6B7280),
-    textOnPrimary: Color(0xFFFFFFFF),
-
-    // Semantic
-    success: Color(0xFF34D399),
-    successContainer: Color(0xFF0D2E23),
-    onSuccess: Color(0xFF6EE7B7),
-    warning: Color(0xFFFBBF24),
-    warningContainer: Color(0xFF2E2308),
-    onWarning: Color(0xFFFDE68A),
-    error: Color(0xFFF87171),
-    errorContainer: Color(0xFF2D1515),
-    onError: Color(0xFFFCA5A5),
-    info: Color(0xFF60A5FA),
-    infoContainer: Color(0xFF0D1F3C),
-    onInfo: Color(0xFF93C5FD),
-
-    // Hero
-    heroGradientStart: Color(0xFF1E3A8A),
-    heroGradientEnd: Color(0xFF0F1117),
-  );
-
-  static const _darkGreen = AppColors(
-    primary: Color(0xFF34D399),
-    primaryHover: Color(0xFF10B981),
-    primaryPressed: Color(0xFF059669),
-    primaryContainer: Color(0xFF064E3B),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFFD1FAE5),
-    background: Color(0xFF0F1117),
-    surface: Color(0xFF1A1D27),
-    surfaceElevated: Color(0xFF22252F),
-    surfaceSubtle: Color(0xFF151820),
-    border: Color(0xFF2D3140),
-    borderSubtle: Color(0xFF23273A),
-    divider: Color(0xFF2D3140),
-    textHeading: Color(0xFFF9FAFB),
-    textBody: Color(0xFFD1D5DB),
-    textMuted: Color(0xFF9CA3AF),
-    textHint: Color(0xFF6B7280),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF34D399),
-    successContainer: Color(0xFF0D2E23),
-    onSuccess: Color(0xFF6EE7B7),
-    warning: Color(0xFFFBBF24),
-    warningContainer: Color(0xFF2E2308),
-    onWarning: Color(0xFFFDE68A),
-    error: Color(0xFFF87171),
-    errorContainer: Color(0xFF2D1515),
-    onError: Color(0xFFFCA5A5),
-    info: Color(0xFF60A5FA),
-    infoContainer: Color(0xFF0D1F3C),
-    onInfo: Color(0xFF93C5FD),
-    heroGradientStart: Color(0xFF064E3B),
-    heroGradientEnd: Color(0xFF0F1117),
-  );
-
-  static const _darkViolet = AppColors(
-    primary: Color(0xFFA78BFA),
-    primaryHover: Color(0xFF8B5CF6),
-    primaryPressed: Color(0xFF7C3AED),
-    primaryContainer: Color(0xFF4C1D95),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFFEDE9FE),
-    background: Color(0xFF0F1117),
-    surface: Color(0xFF1A1D27),
-    surfaceElevated: Color(0xFF22252F),
-    surfaceSubtle: Color(0xFF151820),
-    border: Color(0xFF2D3140),
-    borderSubtle: Color(0xFF23273A),
-    divider: Color(0xFF2D3140),
-    textHeading: Color(0xFFF9FAFB),
-    textBody: Color(0xFFD1D5DB),
-    textMuted: Color(0xFF9CA3AF),
-    textHint: Color(0xFF6B7280),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF34D399),
-    successContainer: Color(0xFF0D2E23),
-    onSuccess: Color(0xFF6EE7B7),
-    warning: Color(0xFFFBBF24),
-    warningContainer: Color(0xFF2E2308),
-    onWarning: Color(0xFFFDE68A),
-    error: Color(0xFFF87171),
-    errorContainer: Color(0xFF2D1515),
-    onError: Color(0xFFFCA5A5),
-    info: Color(0xFF60A5FA),
-    infoContainer: Color(0xFF0D1F3C),
-    onInfo: Color(0xFF93C5FD),
-    heroGradientStart: Color(0xFF4C1D95),
-    heroGradientEnd: Color(0xFF0F1117),
-  );
-
-  static const _darkOrange = AppColors(
-    primary: Color(0xFFFB923C),
-    primaryHover: Color(0xFFF97316),
-    primaryPressed: Color(0xFFEA580C),
-    primaryContainer: Color(0xFF7C2D12),
-    onPrimary: Color(0xFFFFFFFF),
-    onPrimaryContainer: Color(0xFFFFEDD5),
-    background: Color(0xFF0F1117),
-    surface: Color(0xFF1A1D27),
-    surfaceElevated: Color(0xFF22252F),
-    surfaceSubtle: Color(0xFF151820),
-    border: Color(0xFF2D3140),
-    borderSubtle: Color(0xFF23273A),
-    divider: Color(0xFF2D3140),
-    textHeading: Color(0xFFF9FAFB),
-    textBody: Color(0xFFD1D5DB),
-    textMuted: Color(0xFF9CA3AF),
-    textHint: Color(0xFF6B7280),
-    textOnPrimary: Color(0xFFFFFFFF),
-    success: Color(0xFF34D399),
-    successContainer: Color(0xFF0D2E23),
-    onSuccess: Color(0xFF6EE7B7),
-    warning: Color(0xFFFBBF24),
-    warningContainer: Color(0xFF2E2308),
-    onWarning: Color(0xFFFDE68A),
-    error: Color(0xFFF87171),
-    errorContainer: Color(0xFF2D1515),
-    onError: Color(0xFFFCA5A5),
-    info: Color(0xFF60A5FA),
-    infoContainer: Color(0xFF0D1F3C),
-    onInfo: Color(0xFF93C5FD),
-    heroGradientStart: Color(0xFF7C2D12),
-    heroGradientEnd: Color(0xFF0F1117),
-  );
-
-  static AppColors getDark(ColorPalette palette) {
-    switch (palette) {
-      case ColorPalette.green:
-        return _darkGreen;
-      case ColorPalette.violet:
-        return _darkViolet;
-      case ColorPalette.orange:
-        return _darkOrange;
-      case ColorPalette.blue:
-        return _darkBlue;
-    }
-  }
-
-  // ─────────────────────── Helpers ────────────────────────
-
-  /// Retrieve [AppColors] from the nearest [Theme].
   static AppColors of(BuildContext context) {
-    return Theme.of(context).extension<AppColors>() ?? AppColors._lightBlue;
+    return Theme.of(context).extension<AppColors>() ?? _fallback;
   }
 
   @override

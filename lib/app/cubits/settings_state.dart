@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-enum ColorPalette { blue, green, violet, orange }
+/// `clinic` es la marca de flutter_ui_theme; las demás sólo cambian el color de marca.
+enum ColorPalette { clinic, blue, green, violet, orange }
 
 class SettingsState {
   const SettingsState({

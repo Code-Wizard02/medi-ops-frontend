@@ -21,6 +21,10 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   shadcn_ui: ^0.57.0
+  # Sistema de diseño (repo hermano ../flutter-ui-theme). Para Amplify hará falta
+  # una dependencia git con acceso al repo privado.
+  flutter_ui_theme:
+    path: ../flutter-ui-theme
   google_fonts: ^8.2.1
   flutter_markdown: ^0.7.7+1
   uuid: ^4.6.0

@@ -1,236 +1,58 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'app_colors.dart';
-import 'app_dimensions.dart';
 
-/// Centralized theme configuration for MediOps.
+/// Tema de MediOps: todo sale de un [UiTheme] de `flutter_ui_theme` (lib/ui/clinic_theme.dart).
 ///
-/// Provides both Material [ThemeData] and [ShadThemeData] for light and dark modes.
-/// All configuration is derived from [AppColors] and [AppDimensions] tokens.
+/// - Material: [buildUiTheme], que ya reestiliza los widgets de Material e instala las
+///   transiciones del tema, más [AppColors] como extensión para las pantallas existentes.
+/// - shadcn: los mismos colores, radios y la fuente Nunito del paquete, para que los
+///   `Shad*` que todavía usan las pantallas se vean como el resto.
 abstract final class AppTheme {
-  // ─────────────────────── Material Light ────────────────────
+  static ThemeData material(UiTheme ui) {
+    final base = buildUiTheme(ui);
+    final colors = AppColors.fromUi(ui.colors, dark: ui.isDark);
+    return base.copyWith(extensions: [...base.extensions.values, colors]);
+  }
 
-  static ThemeData getLight(AppColors colors) => ThemeData(
-        useMaterial3: true,
-        extensions: [colors],
-        colorScheme: ColorScheme.light(
-          primary: colors.primary,
-          onPrimary: colors.onPrimary,
-          primaryContainer: colors.primaryContainer,
-          onPrimaryContainer: colors.onPrimaryContainer,
-          surface: colors.background,
-          onSurface: colors.textHeading,
-          surfaceContainerHighest: colors.surfaceSubtle,
-          outline: colors.border,
-          error: colors.error,
-          errorContainer: colors.errorContainer,
-        ),
-        scaffoldBackgroundColor: colors.background,
-        cardTheme: CardThemeData(
-          elevation: AppDimensions.elevationNone,
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppDimensions.borderRadiusLg,
-            side: BorderSide(color: colors.border),
-          ),
-          margin: EdgeInsets.zero,
-        ),
-        appBarTheme: AppBarTheme(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: colors.surface,
-          foregroundColor: colors.textHeading,
-          surfaceTintColor: Colors.transparent,
-          titleTextStyle: GoogleFonts.inter(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: colors.textHeading,
-          ),
-        ),
-        dividerTheme: DividerThemeData(
-          color: colors.divider,
-          thickness: 1,
-          space: 0,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.transparent,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.space16,
-            vertical: AppDimensions.space16,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.primary, width: 2),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.error),
-          ),
-          hintStyle: TextStyle(
-            color: colors.textHint,
-            fontSize: 14,
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppDimensions.buttonHeightLg),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppDimensions.borderRadiusMd,
-            ),
-            textStyle: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: colors.primary,
-            textStyle: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      );
-
-  // ─────────────────────── Material Dark ────────────────────
-
-  static ThemeData getDark(AppColors colors) => ThemeData(
-        useMaterial3: true,
-        extensions: [colors],
-        colorScheme: ColorScheme.dark(
-          primary: colors.primary,
-          onPrimary: colors.onPrimary,
-          primaryContainer: colors.primaryContainer,
-          onPrimaryContainer: colors.onPrimaryContainer,
-          surface: colors.background,
-          onSurface: colors.textHeading,
-          surfaceContainerHighest: colors.surfaceSubtle,
-          outline: colors.border,
-          error: colors.error,
-          errorContainer: colors.errorContainer,
-        ),
-        scaffoldBackgroundColor: colors.background,
-        cardTheme: CardThemeData(
-          elevation: AppDimensions.elevationNone,
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppDimensions.borderRadiusLg,
-            side: BorderSide(color: colors.border),
-          ),
-          margin: EdgeInsets.zero,
-        ),
-        appBarTheme: AppBarTheme(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: colors.surface,
-          foregroundColor: colors.textHeading,
-          surfaceTintColor: Colors.transparent,
-          titleTextStyle: GoogleFonts.inter(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: colors.textHeading,
-          ),
-        ),
-        dividerTheme: DividerThemeData(
-          color: colors.divider,
-          thickness: 1,
-          space: 0,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.transparent,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.space16,
-            vertical: AppDimensions.space16,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.primary, width: 2),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: AppDimensions.borderRadiusMd,
-            borderSide: BorderSide(color: colors.error),
-          ),
-          hintStyle: TextStyle(
-            color: colors.textHint,
-            fontSize: 14,
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppDimensions.buttonHeightLg),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppDimensions.borderRadiusMd,
-            ),
-            textStyle: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: colors.primary,
-            textStyle: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      );
-
-  // ─────────────────── Shadcn Light ─────────────────────────
-
-  static ShadThemeData getShadLight(AppColors colors) => ShadThemeData(
-        brightness: Brightness.light,
-        colorScheme: const ShadZincColorScheme.light().copyWith(
-          primary: colors.primary,
-          background: colors.background,
-          foreground: colors.textHeading,
-          border: colors.border,
-          ring: colors.primary,
-          destructive: colors.error,
-          mutedForeground: colors.textMuted,
-          muted: colors.surfaceSubtle,
-        ),
-        textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
-      );
-
-  // ─────────────────── Shadcn Dark ──────────────────────────
-
-  static ShadThemeData getShadDark(AppColors colors) => ShadThemeData(
-        brightness: Brightness.dark,
-        colorScheme: const ShadZincColorScheme.dark().copyWith(
-          primary: colors.primary,
-          background: colors.background,
-          foreground: colors.textHeading,
-          border: colors.border,
-          ring: colors.primary,
-          destructive: colors.error,
-          mutedForeground: colors.textMuted,
-          muted: colors.surfaceSubtle,
-        ),
-        textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
-      );
+  static ShadThemeData shad(UiTheme ui) {
+    final c = ui.colors;
+    final pill = ShadButtonTheme(
+      decoration: ShadDecoration(border: ShadBorder(radius: ui.shape.pillRadius)),
+    );
+    return ShadThemeData(
+      brightness: ui.isDark ? Brightness.dark : Brightness.light,
+      colorScheme: ShadColorScheme(
+        background: c.background,
+        foreground: c.text,
+        card: c.surface,
+        cardForeground: c.text,
+        popover: c.surface,
+        popoverForeground: c.text,
+        primary: c.primary,
+        primaryForeground: c.onPrimary,
+        secondary: c.surfaceAlt,
+        secondaryForeground: c.text,
+        muted: c.surfaceAlt,
+        mutedForeground: c.textSecondary,
+        accent: c.primarySoft,
+        accentForeground: c.text,
+        destructive: c.danger,
+        destructiveForeground: Colors.white,
+        border: c.border,
+        input: c.border,
+        ring: c.accent,
+        selection: c.accentSoft,
+      ),
+      radius: ui.shape.fieldRadius,
+      primaryButtonTheme: pill,
+      secondaryButtonTheme: pill,
+      destructiveButtonTheme: pill,
+      outlineButtonTheme: pill,
+      ghostButtonTheme: pill,
+      textTheme: ShadTextTheme(family: ui.typography.family, package: ui.typography.package),
+    );
+  }
 }

@@ -10,7 +10,7 @@ class SettingsCubit extends Cubit<SettingsState> {
           const SettingsState(
             themeMode: ThemeMode.system,
             locale: Locale('es'),
-            colorPalette: ColorPalette.blue,
+            colorPalette: ColorPalette.clinic,
           ),
         ) {
     _loadSettings();
@@ -19,7 +19,8 @@ class SettingsCubit extends Cubit<SettingsState> {
   final SharedPreferences _prefs;
   static const _themeKey = 'theme_mode';
   static const _localeKey = 'locale';
-  static const _paletteKey = 'color_palette';
+  // v2: con el tema clínico la paleta por defecto cambió y las guardadas antes no aplican.
+  static const _paletteKey = 'color_palette_v2';
 
   void _loadSettings() {
     final themeString = _prefs.getString(_themeKey);
@@ -39,11 +40,11 @@ class SettingsCubit extends Cubit<SettingsState> {
       locale = Locale(localeString);
     }
 
-    ColorPalette palette = ColorPalette.blue;
+    ColorPalette palette = ColorPalette.clinic;
     if (paletteString != null) {
       palette = ColorPalette.values.firstWhere(
         (e) => e.toString() == paletteString,
-        orElse: () => ColorPalette.blue,
+        orElse: () => ColorPalette.clinic,
       );
     }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_ui_theme/flutter_ui_theme.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../core/network/idempotency_key.dart';
@@ -21,10 +22,11 @@ String? activeOrganizationId(BuildContext context) {
 }
 
 void toast(BuildContext context, String message, {bool error = false}) {
-  ShadToaster.of(context).show(
-    error
-        ? ShadToast.destructive(description: Text(message))
-        : ShadToast(description: Text(message)),
+  showUiToast(
+    context,
+    message,
+    icon: error ? Icons.error_outline_rounded : Icons.check_rounded,
+    accent: error ? context.ui.colors.danger : null,
   );
 }
 
