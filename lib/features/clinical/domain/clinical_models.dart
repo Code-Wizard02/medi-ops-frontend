@@ -287,3 +287,143 @@ class HistoryOrganization extends Equatable {
   @override
   List<Object?> get props => [organizationId, notes, nextToken];
 }
+
+// ═════════════════════════ Épica 4 · signos vitales ═════════════════════════
+const vitalOriginLabels = {
+  'NURSE': 'Enfermería',
+  'DOCTOR': 'Médico',
+  'PATIENT': 'Autorregistro',
+};
+
+/// Tipo de medición con su unidad y rangos, tal como los define el servidor.
+class VitalTypeInfo extends Equatable {
+  const VitalTypeInfo({
+    required this.type,
+    required this.label,
+    required this.unit,
+    required this.technicalMin,
+    required this.technicalMax,
+    this.referenceMin,
+    this.referenceMax,
+    this.decimals = 0,
+  });
+
+  factory VitalTypeInfo.fromJson(Map<String, dynamic> j) {
+    final technical = (j['technical'] as List<dynamic>).cast<num>();
+    final reference = (j['reference'] as List<dynamic>? ?? const [null, null]);
+    return VitalTypeInfo(
+      type: j['type'] as String,
+      label: j['label'] as String? ?? j['type'] as String,
+      unit: j['unit'] as String? ?? '',
+      technicalMin: technical[0].toDouble(),
+      technicalMax: technical[1].toDouble(),
+      referenceMin: (reference[0] as num?)?.toDouble(),
+      referenceMax: (reference[1] as num?)?.toDouble(),
+      decimals: j['decimals'] as int? ?? 0,
+    );
+  }
+
+  final String type;
+  final String label;
+  final String unit;
+  final double technicalMin;
+  final double technicalMax;
+  final double? referenceMin;
+  final double? referenceMax;
+  final int decimals;
+
+  @override
+  List<Object?> get props => [type];
+}
+
+class VitalMeasurement extends Equatable {
+  const VitalMeasurement({
+    required this.type,
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.outOfReference,
+  });
+
+  factory VitalMeasurement.fromJson(Map<String, dynamic> j) => VitalMeasurement(
+        type: j['type'] as String,
+        label: j['label'] as String? ?? j['type'] as String,
+        value: (j['value'] as num).toDouble(),
+        unit: j['unit'] as String? ?? '',
+        outOfReference: j['outOfReference'] as bool? ?? false,
+      );
+
+  final String type;
+  final String label;
+  final double value;
+  final String unit;
+  final bool outOfReference;
+
+  String get display =>
+      '${value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString()} $unit';
+
+  @override
+  List<Object?> get props => [type, value];
+}
+
+/// Una toma de signos vitales (HU-021, HU-022). Inmutable.
+class VitalSigns extends Equatable {
+  const VitalSigns({
+    required this.vitalId,
+    required this.organizationId,
+    required this.origin,
+    required this.measuredAt,
+    required this.authorName,
+    required this.measurements,
+    this.note,
+  });
+
+  factory VitalSigns.fromJson(Map<String, dynamic> j) => VitalSigns(
+        vitalId: j['vitalId'] as String,
+        organizationId: j['organizationId'] as String? ?? '',
+        origin: j['origin'] as String? ?? 'NURSE',
+        measuredAt: _dt(j['measuredAt']) ?? DateTime.now(),
+        authorName: j['authorName'] as String? ?? '',
+        note: j['note'] as String?,
+        measurements: (j['measurements'] as List<dynamic>? ?? [])
+            .map((m) => VitalMeasurement.fromJson(m as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final String vitalId;
+  final String organizationId;
+  final String origin;
+  final DateTime measuredAt;
+  final String authorName;
+  final String? note;
+  final List<VitalMeasurement> measurements;
+
+  VitalMeasurement? value(String type) =>
+      measurements.where((m) => m.type == type).firstOrNull;
+
+  @override
+  List<Object?> get props => [vitalId];
+}
+
+class OrganizationVitals extends Equatable {
+  const OrganizationVitals({
+    required this.organizationId,
+    required this.organizationName,
+    required this.vitals,
+  });
+
+  factory OrganizationVitals.fromJson(Map<String, dynamic> j) => OrganizationVitals(
+        organizationId: j['organizationId'] as String,
+        organizationName: j['organizationName'] as String? ?? '',
+        vitals: (j['vitals'] as List<dynamic>)
+            .map((v) => VitalSigns.fromJson(v as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final String organizationId;
+  final String organizationName;
+  final List<VitalSigns> vitals;
+
+  @override
+  List<Object?> get props => [organizationId, vitals];
+}

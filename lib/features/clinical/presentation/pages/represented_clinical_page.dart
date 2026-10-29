@@ -7,10 +7,12 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../patients/domain/patient_models.dart' show Guardian;
 import '../components/subject_clinical_section.dart';
+import '../components/vitals_widgets.dart';
 
 /// Expediente y accesos de un representado (HU-019, HU-020).
 ///
-/// El historial exige `viewHistory` y resolver accesos `approveDoctorAccess`; la API
+/// El historial y los signos vitales exigen `viewHistory`, registrar una toma
+/// `recordVitals` y resolver accesos `approveDoctorAccess`; la API
 /// lo vuelve a comprobar en cada petición (AP-48). Sin la representación a mano (por
 /// ejemplo, al recargar), se muestran ambas secciones y el servidor decide.
 class RepresentedClinicalPage extends StatelessWidget {
@@ -40,10 +42,22 @@ class RepresentedClinicalPage extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: AppDimensions.paddingPage,
-        child: SubjectClinicalSection(
-          patientId: patientId,
-          showHistory: actions == null || actions.contains('viewHistory'),
-          showAccess: actions == null || actions.contains('approveDoctorAccess'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (actions == null || actions.contains('viewHistory')) ...[
+              SubjectVitalsSection(
+                patientId: patientId,
+                canRecord: actions == null || actions.contains('recordVitals'),
+              ),
+              AppDimensions.gap16,
+            ],
+            SubjectClinicalSection(
+              patientId: patientId,
+              showHistory: actions == null || actions.contains('viewHistory'),
+              showAccess: actions == null || actions.contains('approveDoctorAccess'),
+            ),
+          ],
         ),
       ),
     );

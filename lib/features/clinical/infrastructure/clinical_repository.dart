@@ -289,4 +289,96 @@ class ClinicalRepository {
             data: {'reason': reason});
         return DoctorAccess.fromJson(r.data['access'] as Map<String, dynamic>);
       });
+
+  // ── signos vitales (Épica 4, HU-021..HU-023) ──
+  List<VitalTypeInfo> _types(dynamic list) => (list as List<dynamic>)
+      .map((t) => VitalTypeInfo.fromJson(t as Map<String, dynamic>))
+      .toList();
+
+  /// Última toma y el catálogo de tipos (AP-67).
+  Future<AppResult<(VitalSigns?, List<VitalTypeInfo>)>> latestVitals(
+    String org,
+    String patientId,
+  ) =>
+      _call(() async {
+        final r = await _dio.get('${_patient(org, patientId)}/vitals/latest');
+        final latest = r.data['latest'];
+        return (
+          latest is Map<String, dynamic> ? VitalSigns.fromJson(latest) : null,
+          _types(r.data['types']),
+        );
+      });
+
+  /// Serie del periodo, de la más antigua a la más reciente (AP-66).
+  Future<AppResult<List<VitalSigns>>> vitalsSeries(
+    String org,
+    String patientId, {
+    required DateTime from,
+  }) =>
+      _call(() async {
+        final r = await _dio.get('${_patient(org, patientId)}/vitals',
+            queryParameters: {'from': from.toUtc().toIso8601String()});
+        return (r.data['vitals'] as List<dynamic>)
+            .map((v) => VitalSigns.fromJson(v as Map<String, dynamic>))
+            .toList();
+      });
+
+  Future<AppResult<VitalSigns>> recordVitals(
+    String org,
+    String patientId, {
+    required Map<String, double> values,
+    required DateTime measuredAt,
+    required String idempotencyKey,
+    String note = '',
+  }) =>
+      _call(() async {
+        final r = await _dio.post(
+          '${_patient(org, patientId)}/vitals',
+          data: {
+            'values': values,
+            'measuredAt': measuredAt.toUtc().toIso8601String(),
+            if (note.isNotEmpty) 'note': note,
+          },
+          options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+        );
+        return VitalSigns.fromJson(r.data['vitals'] as Map<String, dynamic>);
+      });
+
+  /// Signos vitales del propio paciente o de un representado, por organización.
+  Future<AppResult<(List<VitalTypeInfo>, List<OrganizationVitals>)>> subjectVitals({
+    String? patientId,
+    required DateTime from,
+  }) =>
+      _call(() async {
+        final r = await _dio.get('${_subject(patientId)}/vitals',
+            queryParameters: {'from': from.toUtc().toIso8601String()});
+        return (
+          _types(r.data['types']),
+          (r.data['organizations'] as List<dynamic>)
+              .map((o) => OrganizationVitals.fromJson(o as Map<String, dynamic>))
+              .toList(),
+        );
+      });
+
+  Future<AppResult<VitalSigns>> recordSubjectVitals(
+    String org, {
+    required Map<String, double> values,
+    required DateTime measuredAt,
+    required String idempotencyKey,
+    String note = '',
+    String? patientId,
+  }) =>
+      _call(() async {
+        final r = await _dio.post(
+          '${_subject(patientId)}/vitals',
+          data: {
+            'organizationId': org,
+            'values': values,
+            'measuredAt': measuredAt.toUtc().toIso8601String(),
+            if (note.isNotEmpty) 'note': note,
+          },
+          options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+        );
+        return VitalSigns.fromJson(r.data['vitals'] as Map<String, dynamic>);
+      });
 }

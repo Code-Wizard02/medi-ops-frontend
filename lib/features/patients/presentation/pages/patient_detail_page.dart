@@ -10,6 +10,7 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../../clinical/presentation/components/clinical_record_section.dart';
+import '../../../clinical/presentation/components/vitals_widgets.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../domain/patient_models.dart';
@@ -19,7 +20,8 @@ import '../cubits/patient_record_cubit.dart';
 /// Ficha administrativa del paciente (HU-009a) y sus acciones:
 /// editar (HU-011), asociación (HU-011b), cuenta (HU-008b), representantes
 /// (HU-012, HU-012a) y duplicados (HU-008c). Lo clínico vive aparte, en
-/// [ClinicalRecordSection], que sólo aparece a quien tiene acceso o autoridad (Épica 3).
+/// [ClinicalRecordSection], que sólo aparece a quien tiene acceso o autoridad (Épica 3),
+/// y en [VitalsSection], sólo para enfermería y médicos (Épica 4).
 class PatientDetailPage extends StatelessWidget {
   const PatientDetailPage({super.key, required this.patientId});
 
@@ -121,6 +123,12 @@ class _DetailView extends StatelessWidget {
                 enrollmentActive: record.enrollment.isActive,
               ),
               AppDimensions.gap16,
+              VitalsSection(
+                key: ValueKey('vitals/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                enrollmentActive: record.enrollment.isActive,
+              ),
               _EnrollmentCard(record: record),
               AppDimensions.gap16,
               _AccountCard(record: record),
