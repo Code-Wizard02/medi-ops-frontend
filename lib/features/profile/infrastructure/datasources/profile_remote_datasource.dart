@@ -70,7 +70,8 @@ class ApiProfileRemoteDataSource implements ProfileRemoteDataSource {
       status: status,
       firstName: data['firstName'] as String?,
       lastName: data['lastName'] as String?,
-      displayName: data['displayName'] as String?,
+      displayName:
+          data['displayName'] as String? ?? data['fullName'] as String?,
       phoneNumber: data['phoneNumber'] as String?,
       activeOrganizationId: data['activeOrganizationId'] as String?,
       doctorProfile: doctorProfile,
@@ -80,10 +81,14 @@ class ApiProfileRemoteDataSource implements ProfileRemoteDataSource {
               organizationId: map['organizationId'] as String? ?? '',
               name: map['name'] as String? ?? '',
               type: map['organizationType'] as String? ?? '',
-              status: map['membershipStatus'] as String? ?? '',
+              status: map['membershipStatus'] as String? ??
+                  map['status'] as String? ??
+                  '',
               timeZone: map['timeZone'] as String? ?? 'UTC',
               governanceRole: map['governanceRole'] as String? ?? '',
               operationalRole: map['operationalRole'] as String? ?? '',
+              memberSince:
+                  DateTime.tryParse(map['createdAt'] as String? ?? ''),
               effectiveCapabilities:
                   (map['effectiveCapabilities'] as List<dynamic>?)
                           ?.map((c) => c as String)

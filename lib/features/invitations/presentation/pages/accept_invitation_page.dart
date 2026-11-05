@@ -199,7 +199,8 @@ class _AcceptInvitationView extends HookWidget {
                                   AppDimensions.gap8,
                                   Expanded(
                                     child: Text(
-                                      inv.organizationId, // Fallback si name no viene
+                                      inv.organizationName ??
+                                          inv.organizationId,
                                       style: AppTypography.bodyLarge(context)
                                           .copyWith(
                                         fontWeight: FontWeight.bold,

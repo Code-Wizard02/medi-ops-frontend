@@ -10,6 +10,7 @@ class OrganizationContext extends Equatable {
     required this.governanceRole,
     required this.operationalRole,
     required this.effectiveCapabilities,
+    this.memberSince,
   });
 
   final String organizationId;
@@ -20,12 +21,14 @@ class OrganizationContext extends Equatable {
   final String governanceRole;
   final String operationalRole;
   final List<String> effectiveCapabilities;
+  final DateTime? memberSince;
 
   bool hasCapability(String capability) {
     if (governanceRole == 'OWNER' || governanceRole == 'ADMIN') {
       return true;
     }
-    return effectiveCapabilities.contains(capability);
+    return effectiveCapabilities.contains(capability) ||
+        effectiveCapabilities.contains(_backendCapabilities[capability]);
   }
 
   @override
@@ -37,5 +40,12 @@ class OrganizationContext extends Equatable {
         governanceRole,
         operationalRole,
         effectiveCapabilities,
+        memberSince,
       ];
 }
+
+// Nombres con los que el backend publica las capacidades en /users/me.
+const _backendCapabilities = {
+  'MANAGE_TEAM': 'members.manage',
+  'MANAGE_PATIENTS': 'patients.read',
+};

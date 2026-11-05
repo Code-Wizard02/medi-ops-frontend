@@ -20,12 +20,12 @@ class CreateInvitationLoading extends CreateInvitationState {
 }
 
 class CreateInvitationSuccess extends CreateInvitationState {
-  const CreateInvitationSuccess(this.inviteId);
+  const CreateInvitationSuccess(this.token);
 
-  final String inviteId;
+  final String token;
 
   @override
-  List<Object?> get props => [inviteId];
+  List<Object?> get props => [token];
 }
 
 class CreateInvitationFailure extends CreateInvitationState {
@@ -63,8 +63,8 @@ class CreateInvitationCubit extends Cubit<CreateInvitationState> {
     );
 
     switch (result) {
-      case Success(value: final inviteId):
-        emit(CreateInvitationSuccess(inviteId));
+      case Success(value: final token):
+        emit(CreateInvitationSuccess(token));
       case FailureResult(failure: final failure):
         emit(CreateInvitationFailure(failure.message));
     }

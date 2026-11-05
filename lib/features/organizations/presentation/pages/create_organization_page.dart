@@ -52,10 +52,7 @@ class _CreateOrganizationView extends HookWidget {
     final colors = AppColors.of(context);
 
     void nextStep() {
-      if (currentPage.value < 2) {
-        // Validate before advancing if needed, or just let them advance
-        // For simplicity, we just validate the whole form on submit, but
-        // to be strict, we could validate current fields.
+      if (currentPage.value < 2 && formKey.currentState!.validate()) {
         pageController.nextPage(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut);
@@ -173,8 +170,8 @@ class _CreateOrganizationView extends HookWidget {
                           label: const Text('Nombre *'),
                           placeholder: const Text('Ej. Clínica San José'),
                           validator: (value) {
-                            if (value.trim().isEmpty) {
-                              return 'El nombre es requerido';
+                            if (value.trim().length < 3) {
+                              return 'El nombre debe tener al menos 3 caracteres';
                             }
                             return null;
                           },
@@ -263,12 +260,26 @@ class _CreateOrganizationView extends HookWidget {
                             controller: licenseController,
                             label: const Text('Cédula Profesional *'),
                             placeholder: const Text('Ej. 1234567'),
+                            validator: (v) {
+                              final clean =
+                                  v.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+                              if (clean.isEmpty) {
+                                return 'La cédula es requerida';
+                              }
+                              if (clean.length < 6 || clean.length > 12) {
+                                return 'La cédula debe tener entre 6 y 12 caracteres alfanuméricos';
+                              }
+                              return null;
+                            },
                           ),
                           AppDimensions.gap16,
                           ShadInputFormField(
                             controller: specialtyController,
-                            label: const Text('Especialidad (Opcional)'),
+                            label: const Text('Especialidad *'),
                             placeholder: const Text('Ej. Pediatría'),
+                            validator: (v) => v.trim().length < 2
+                                ? 'La especialidad es requerida'
+                                : null,
                           ),
                           AppDimensions.gap16,
                         ],

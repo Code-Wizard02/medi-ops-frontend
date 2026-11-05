@@ -64,6 +64,7 @@ class _InvitationResolutionView extends StatelessWidget {
                   description: Text('Ahora eres parte de la organización.'),
                 ),
               );
+              context.read<AuthCubit>().refreshProfile();
               context.go('/home');
             } else if (state is InvitationsFailureState) {
               ShadToaster.of(context).show(

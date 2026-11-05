@@ -9,11 +9,30 @@ class MembersCubit extends Cubit<MembersState> {
 
   final MembershipsRepository _repository;
 
-  Future<void> fetchMembers({
+  // Filtros vigentes (HU-007): se conservan al refrescar tras un cambio.
+  String? statusFilter;
+  String? governanceRoleFilter;
+  String? operationalRoleFilter;
+
+  bool get hasFilters =>
+      statusFilter != null ||
+      governanceRoleFilter != null ||
+      operationalRoleFilter != null;
+
+  Future<void> applyFilters({
     required String organizationId,
     String? status,
     String? governanceRole,
     String? operationalRole,
+  }) {
+    statusFilter = status;
+    governanceRoleFilter = governanceRole;
+    operationalRoleFilter = operationalRole;
+    return fetchMembers(organizationId: organizationId);
+  }
+
+  Future<void> fetchMembers({
+    required String organizationId,
     int limit = 20,
     String? nextToken,
   }) async {
@@ -21,9 +40,9 @@ class MembersCubit extends Cubit<MembersState> {
 
     final result = await _repository.getMembers(
       organizationId: organizationId,
-      status: status,
-      governanceRole: governanceRole,
-      operationalRole: operationalRole,
+      status: statusFilter,
+      governanceRole: governanceRoleFilter,
+      operationalRole: operationalRoleFilter,
       limit: limit,
       nextToken: nextToken,
     );
@@ -38,9 +57,6 @@ class MembersCubit extends Cubit<MembersState> {
 
   Future<void> loadMore({
     required String organizationId,
-    String? status,
-    String? governanceRole,
-    String? operationalRole,
     int limit = 20,
   }) async {
     final currentState = state;
@@ -51,9 +67,9 @@ class MembersCubit extends Cubit<MembersState> {
 
     final result = await _repository.getMembers(
       organizationId: organizationId,
-      status: status,
-      governanceRole: governanceRole,
-      operationalRole: operationalRole,
+      status: statusFilter,
+      governanceRole: governanceRoleFilter,
+      operationalRole: operationalRoleFilter,
       limit: limit,
       nextToken: currentState.paginatedList.nextToken,
     );
@@ -70,7 +86,8 @@ class MembersCubit extends Cubit<MembersState> {
     }
   }
 
-  Future<void> updateMemberRoles({
+  /// Devuelve el mensaje de error, o null si el cambio se aplicó.
+  Future<String?> updateMemberRoles({
     required String organizationId,
     required String userId,
     String? governanceRole,
@@ -85,12 +102,17 @@ class MembersCubit extends Cubit<MembersState> {
       reason: reason,
     );
 
-    if (result is Success) {
-      await fetchMembers(organizationId: organizationId);
+    switch (result) {
+      case Success():
+        await fetchMembers(organizationId: organizationId);
+        return null;
+      case FailureResult(failure: final failure):
+        return failure.message;
     }
   }
 
-  Future<void> updateMemberStatus({
+  /// Devuelve el mensaje de error, o null si el cambio se aplicó.
+  Future<String?> updateMemberStatus({
     required String organizationId,
     required String userId,
     required String status,
@@ -103,8 +125,12 @@ class MembersCubit extends Cubit<MembersState> {
       reason: reason,
     );
 
-    if (result is Success) {
-      await fetchMembers(organizationId: organizationId);
+    switch (result) {
+      case Success():
+        await fetchMembers(organizationId: organizationId);
+        return null;
+      case FailureResult(failure: final failure):
+        return failure.message;
     }
   }
 }

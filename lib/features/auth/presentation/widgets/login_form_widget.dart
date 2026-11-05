@@ -84,7 +84,7 @@ class LoginFormWidget extends HookWidget {
                   hintText: l10n.passwordHint,
                   prefixIcon: LucideIcons.lock,
                   isPassword: true,
-                  validator: (value) => Password(value).validate(),
+                  validator: (value) => Password(value).validateNotEmpty(),
                 ),
                 Align(
                   alignment: Alignment.centerRight,

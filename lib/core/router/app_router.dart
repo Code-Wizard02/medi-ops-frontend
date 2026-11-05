@@ -13,11 +13,16 @@ import '../../features/doctors/presentation/pages/request_membership_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
 import '../../features/invitations/presentation/pages/invitation_resolution_page.dart';
+import '../../features/invitations/presentation/pages/my_invitations_page.dart';
 import '../../features/memberships/presentation/cubits/members_cubit.dart';
 import '../../features/memberships/presentation/cubits/membership_requests_cubit.dart';
 import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
+import '../../features/patients/presentation/pages/my_patient_page.dart';
+import '../../features/patients/presentation/pages/patient_detail_page.dart';
+import '../../features/patients/presentation/pages/patients_page.dart';
+import '../../features/patients/presentation/pages/represented_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
 import '../../features/profile/presentation/pages/account_settings_page.dart';
 import '../../features/profile/presentation/pages/appearance_settings_page.dart';
@@ -59,11 +64,21 @@ final appRouter = GoRouter(
     final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
 
     if (isCheckingAuth) {
-      return state.uri.path == '/splash' ? null : '/splash';
+      if (state.uri.path == '/splash') return null;
+      // Conserva el destino (p. ej. el enlace de una invitación) mientras se
+      // resuelve la sesión.
+      final target =
+          returnTo ?? (state.uri.path == '/' ? null : state.uri.toString());
+      return target == null
+          ? '/splash'
+          : '/splash?returnTo=${Uri.encodeComponent(target)}';
     }
 
     if (state.uri.path == '/splash') {
-      return isLoggedIn ? appendReturnTo('/home') : '/';
+      if (isLoggedIn) return appendReturnTo('/home');
+      if (!isPrivacyPending && !isOnboardingPending) {
+        return appendReturnTo('/');
+      }
     }
 
     if (isPrivacyPending && state.uri.path != '/privacy-consent') {
@@ -166,6 +181,29 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'appearance-settings',
               builder: (context, state) => const AppearanceSettingsPage(),
+            ),
+            GoRoute(
+              path: 'invitations',
+              builder: (context, state) => const MyInvitationsPage(),
+            ),
+            GoRoute(
+              path: 'patient',
+              builder: (context, state) => const MyPatientPage(),
+            ),
+            GoRoute(
+              path: 'represented',
+              builder: (context, state) => const RepresentedPage(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/patients',
+          builder: (context, state) => const PatientsPage(),
+          routes: [
+            GoRoute(
+              path: ':patientId',
+              builder: (context, state) =>
+                  PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
         ),

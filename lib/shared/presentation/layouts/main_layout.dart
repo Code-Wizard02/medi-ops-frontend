@@ -172,11 +172,7 @@ class MainLayout extends StatelessWidget {
                   icon: LucideIcons.contact,
                   label: 'Pacientes',
                   isSelected: location.startsWith('/patients'),
-                  onTap: () {
-                    ShadToaster.of(context).show(
-                      const ShadToast(title: Text('Próximamente')),
-                    );
-                  },
+                  onTap: () => context.go('/patients'),
                 ),
               if (_hasCapability(context, 'MANAGE_APPOINTMENTS'))
                 _BottomBarItem(
@@ -302,9 +298,7 @@ class MainLayout extends StatelessWidget {
               if (Scaffold.maybeOf(context)?.hasDrawer ?? false) {
                 Navigator.pop(context);
               }
-              ShadToaster.of(context).show(
-                const ShadToast(title: Text('Próximamente')),
-              );
+              context.go('/patients');
             },
           ),
         if (_hasCapability(context, 'MANAGE_APPOINTMENTS'))
@@ -392,8 +386,11 @@ class MainLayout extends StatelessWidget {
       activeId = orgState.organization.id;
     }
 
-    final memberships =
-        authState.profile.memberships.cast<OrganizationContext?>();
+    // Sólo se puede activar una organización con membresía vigente (HU-006b).
+    final memberships = authState.profile.memberships
+        .where((m) => m.status == 'ACTIVE')
+        .cast<OrganizationContext?>()
+        .toList();
 
     AppModalUtils.showResponsiveModal(
       context: context,
