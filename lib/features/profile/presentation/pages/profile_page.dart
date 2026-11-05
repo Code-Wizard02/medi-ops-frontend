@@ -87,6 +87,13 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Mis citas',
+                subtitle: 'Agendar, cambiar o cancelar mis citas y las de mis representados',
+                icon: LucideIcons.calendarDays,
+                onTap: () => context.push('/citas'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis representados',
                 subtitle: 'Pacientes que represento y lo que puedo hacer por ellos',
                 icon: LucideIcons.users,

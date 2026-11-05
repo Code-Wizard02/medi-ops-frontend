@@ -31,6 +31,10 @@ import '../../features/profile/presentation/pages/appearance_settings_page.dart'
 import '../../features/profile/presentation/pages/privacy_history_page.dart';
 import '../../features/profile/presentation/pages/professional_info_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/scheduling/presentation/pages/agenda_page.dart';
+import '../../features/scheduling/presentation/pages/availability_page.dart';
+import '../../features/scheduling/presentation/pages/my_appointments_page.dart';
+import '../../features/scheduling/presentation/pages/scheduling_settings_page.dart';
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
@@ -217,6 +221,25 @@ final appRouter = GoRouter(
                   PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/agenda',
+          builder: (context, state) => const AgendaPage(),
+          routes: [
+            GoRoute(
+              path: 'disponibilidad',
+              builder: (context, state) =>
+                  AvailabilityPage(doctorUserId: state.uri.queryParameters['doctor'] ?? ''),
+            ),
+            GoRoute(
+              path: 'servicios',
+              builder: (context, state) => const SchedulingSettingsPage(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/citas',
+          builder: (context, state) => const MyAppointmentsPage(),
         ),
         GoRoute(
           path: '/clinical/my-patients',

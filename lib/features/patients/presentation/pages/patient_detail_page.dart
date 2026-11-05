@@ -13,6 +13,7 @@ import '../../../clinical/presentation/components/clinical_record_section.dart';
 import '../../../clinical/presentation/components/vitals_widgets.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
+import '../../../scheduling/presentation/components/patient_appointments_section.dart';
 import '../../domain/patient_models.dart';
 import '../components/patient_dialogs.dart';
 import '../cubits/patient_record_cubit.dart';
@@ -123,6 +124,13 @@ class _DetailView extends StatelessWidget {
                 enrollmentActive: record.enrollment.isActive,
               ),
               AppDimensions.gap16,
+              PatientAppointmentsSection(
+                key: ValueKey('appointments/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                patientName: p.fullName,
+                enrollmentActive: record.enrollment.isActive,
+              ),
               VitalsSection(
                 key: ValueKey('vitals/${p.patientId}'),
                 organizationId: context.read<PatientRecordCubit>().organizationId,

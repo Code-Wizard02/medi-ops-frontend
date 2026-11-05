@@ -94,6 +94,21 @@ class MainLayout extends StatelessWidget {
           Icons.medical_services_outlined,
           Icons.medical_services_rounded,
         ),
+      if (isDoctor || caps.contains('appointments.manage') || caps.contains('org.admin'))
+        const _Destination(
+          '/agenda',
+          'Agenda',
+          Icons.calendar_month_outlined,
+          Icons.calendar_month_rounded,
+        ),
+      // Paciente o tutor sin equipo: sus citas van en la barra; al personal, en su perfil.
+      if (membership == null && !independent)
+        const _Destination(
+          '/citas',
+          'Citas',
+          Icons.event_available_outlined,
+          Icons.event_available_rounded,
+        ),
       if (caps.contains('access.authorize'))
         const _Destination(
           '/clinical/access-requests',
