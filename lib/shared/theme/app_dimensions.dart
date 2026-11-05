@@ -101,12 +101,18 @@ abstract final class AppDimensions {
   static const hGap24 = SizedBox(width: space24);
 
   // ─────────────────────── Page Padding ───────────────────────
-  static const EdgeInsets paddingPage =
-      EdgeInsets.symmetric(horizontal: space24, vertical: space24);
+  static const EdgeInsets paddingPage = EdgeInsets.symmetric(
+    horizontal: space24,
+    vertical: space24,
+  );
   static const EdgeInsets paddingCard = EdgeInsets.all(space24);
   static const EdgeInsets paddingCardCompact = EdgeInsets.all(space16);
-  static const EdgeInsets paddingSection =
-      EdgeInsets.symmetric(horizontal: space24, vertical: space32);
-  static const EdgeInsets paddingFormDesktop =
-      EdgeInsets.symmetric(horizontal: space48, vertical: space24);
+  static const EdgeInsets paddingSection = EdgeInsets.symmetric(
+    horizontal: space24,
+    vertical: space32,
+  );
+  static const EdgeInsets paddingFormDesktop = EdgeInsets.symmetric(
+    horizontal: space48,
+    vertical: space24,
+  );
 }

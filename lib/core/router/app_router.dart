@@ -8,17 +8,19 @@ import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/verify_email_page.dart';
+import '../../features/clinical/presentation/pages/access_inbox_page.dart';
+import '../../features/clinical/presentation/pages/my_patients_page.dart';
+import '../../features/clinical/presentation/pages/represented_clinical_page.dart';
 import '../../features/doctors/presentation/pages/independent_doctor_page.dart';
-import '../../features/doctors/presentation/pages/request_membership_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/invitations/presentation/pages/accept_invitation_page.dart';
 import '../../features/invitations/presentation/pages/invitation_resolution_page.dart';
 import '../../features/invitations/presentation/pages/my_invitations_page.dart';
 import '../../features/memberships/presentation/cubits/members_cubit.dart';
-import '../../features/memberships/presentation/cubits/membership_requests_cubit.dart';
 import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
+import '../../features/patients/domain/patient_models.dart' show Guardian;
 import '../../features/patients/presentation/pages/my_patient_page.dart';
 import '../../features/patients/presentation/pages/patient_detail_page.dart';
 import '../../features/patients/presentation/pages/patients_page.dart';
@@ -29,6 +31,10 @@ import '../../features/profile/presentation/pages/appearance_settings_page.dart'
 import '../../features/profile/presentation/pages/privacy_history_page.dart';
 import '../../features/profile/presentation/pages/professional_info_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/scheduling/presentation/pages/agenda_page.dart';
+import '../../features/scheduling/presentation/pages/availability_page.dart';
+import '../../features/scheduling/presentation/pages/my_appointments_page.dart';
+import '../../features/scheduling/presentation/pages/scheduling_settings_page.dart';
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
@@ -193,6 +199,15 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'represented',
               builder: (context, state) => const RepresentedPage(),
+              routes: [
+                GoRoute(
+                  path: ':patientId',
+                  builder: (context, state) => RepresentedClinicalPage(
+                    patientId: state.pathParameters['patientId']!,
+                    guardian: state.extra is Guardian ? state.extra as Guardian : null,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -208,13 +223,36 @@ final appRouter = GoRouter(
           ],
         ),
         GoRoute(
+          path: '/agenda',
+          builder: (context, state) => const AgendaPage(),
+          routes: [
+            GoRoute(
+              path: 'disponibilidad',
+              builder: (context, state) =>
+                  AvailabilityPage(doctorUserId: state.uri.queryParameters['doctor'] ?? ''),
+            ),
+            GoRoute(
+              path: 'servicios',
+              builder: (context, state) => const SchedulingSettingsPage(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/citas',
+          builder: (context, state) => const MyAppointmentsPage(),
+        ),
+        GoRoute(
+          path: '/clinical/my-patients',
+          builder: (context, state) => const MyPatientsPage(),
+        ),
+        GoRoute(
+          path: '/clinical/access-requests',
+          builder: (context, state) => const AccessInboxPage(),
+        ),
+        GoRoute(
           path: '/memberships',
-          builder: (context, state) => MultiBlocProvider(
-            providers: [
-              BlocProvider(create: (_) => serviceLocator<MembersCubit>()),
-              BlocProvider(
-                  create: (_) => serviceLocator<MembershipRequestsCubit>()),
-            ],
+          builder: (context, state) => BlocProvider(
+            create: (_) => serviceLocator<MembersCubit>(),
             child: const MembershipsPage(),
           ),
         ),
@@ -223,10 +261,6 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/onboarding/independent-doctor',
       builder: (context, state) => const IndependentDoctorPage(),
-    ),
-    GoRoute(
-      path: '/onboarding/request-membership',
-      builder: (context, state) => const RequestMembershipPage(),
     ),
     GoRoute(
       path: '/onboarding/create-organization',

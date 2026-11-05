@@ -9,15 +9,20 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
+import '../../../clinical/presentation/components/clinical_record_section.dart';
+import '../../../clinical/presentation/components/vitals_widgets.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
+import '../../../scheduling/presentation/components/patient_appointments_section.dart';
 import '../../domain/patient_models.dart';
 import '../components/patient_dialogs.dart';
 import '../cubits/patient_record_cubit.dart';
 
 /// Ficha administrativa del paciente (HU-009a) y sus acciones:
 /// editar (HU-011), asociación (HU-011b), cuenta (HU-008b), representantes
-/// (HU-012, HU-012a) y duplicados (HU-008c). Nunca muestra datos clínicos.
+/// (HU-012, HU-012a) y duplicados (HU-008c). Lo clínico vive aparte, en
+/// [ClinicalRecordSection], que sólo aparece a quien tiene acceso o autoridad (Épica 3),
+/// y en [VitalsSection], sólo para enfermería y médicos (Épica 4).
 class PatientDetailPage extends StatelessWidget {
   const PatientDetailPage({super.key, required this.patientId});
 
@@ -111,6 +116,27 @@ class _DetailView extends StatelessWidget {
               AppDimensions.gap24,
               _AdminCard(record: record),
               AppDimensions.gap16,
+              ClinicalRecordSection(
+                key: ValueKey('clinical/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                patientName: p.fullName,
+                enrollmentActive: record.enrollment.isActive,
+              ),
+              AppDimensions.gap16,
+              PatientAppointmentsSection(
+                key: ValueKey('appointments/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                patientName: p.fullName,
+                enrollmentActive: record.enrollment.isActive,
+              ),
+              VitalsSection(
+                key: ValueKey('vitals/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                enrollmentActive: record.enrollment.isActive,
+              ),
               _EnrollmentCard(record: record),
               AppDimensions.gap16,
               _AccountCard(record: record),
@@ -155,7 +181,7 @@ class _Section extends StatelessWidget {
                 AppDimensions.hGap8,
               ],
               Expanded(child: Text(title, style: AppTypography.labelLarge(context))),
-              if (action != null) action!,
+              ?action,
             ],
           ),
           AppDimensions.gap12,
@@ -179,7 +205,7 @@ Widget _field(BuildContext context, String label, String? value, {Widget? traili
               style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
         ),
         Expanded(child: Text(value == null || value.isEmpty ? '—' : value)),
-        if (trailing != null) trailing,
+        ?trailing,
       ],
     ),
   );

@@ -5,7 +5,6 @@ import '../domain/repositories/memberships_repository.dart';
 import '../infrastructure/datasources/memberships_remote_datasource.dart';
 import '../infrastructure/repositories/api_memberships_repository.dart';
 import '../presentation/cubits/members_cubit.dart';
-import '../presentation/cubits/membership_requests_cubit.dart';
 
 void configureMembershipsDependencies(GetIt serviceLocator) {
   serviceLocator.registerLazySingleton<MembershipsRemoteDataSource>(
@@ -22,9 +21,5 @@ void configureMembershipsDependencies(GetIt serviceLocator) {
 
   serviceLocator.registerFactory(
     () => MembersCubit(serviceLocator<MembershipsRepository>()),
-  );
-
-  serviceLocator.registerFactory(
-    () => MembershipRequestsCubit(serviceLocator<MembershipsRepository>()),
   );
 }

@@ -160,6 +160,7 @@ const guardianPermissionLabels = {
   'viewPrescriptions': 'Ver recetas',
   'receiveNotifications': 'Recibir notificaciones',
   'approveDoctorAccess': 'Aprobar acceso médico',
+  'recordVitals': 'Registrar signos vitales',
 };
 
 const guardianStatusLabels = {

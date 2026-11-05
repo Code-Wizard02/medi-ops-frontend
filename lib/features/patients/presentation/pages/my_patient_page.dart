@@ -8,6 +8,8 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
+import '../../../clinical/presentation/components/subject_clinical_section.dart';
+import '../../../clinical/presentation/components/vitals_widgets.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
 import '../components/patient_dialogs.dart';
@@ -217,7 +219,7 @@ class _MyPatientPageState extends State<MyPatientPage> {
                     style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
               ),
               Expanded(child: Text(value == null || value.isEmpty ? '—' : value)),
-              if (trailing != null) trailing,
+              ?trailing,
             ],
           ),
         );
@@ -273,6 +275,10 @@ class _MyPatientPageState extends State<MyPatientPage> {
                       child: const Text('Ajustar'),
                     ),
             ),
+          AppDimensions.gap32,
+          const SubjectVitalsSection(),
+          AppDimensions.gap16,
+          const SubjectClinicalSection(),
         ],
       ),
     );

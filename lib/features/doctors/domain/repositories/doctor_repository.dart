@@ -12,15 +12,4 @@ abstract class DoctorRepository {
     String? bio,
     required String idempotencyKey,
   });
-
-  Future<AppResult<void>> requestMembership({
-    required String organizationId,
-    String? licenseNumber,
-    String? specialty,
-    List<String>? subspecialties,
-    String? reason,
-    String? phoneNumber,
-    String? bio,
-    required String idempotencyKey,
-  });
 }

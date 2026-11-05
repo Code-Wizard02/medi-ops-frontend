@@ -1,0 +1,129 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  MediOps frontend - lanza el build de Amplify al hacer push a la rama del repo
+  CodeCommit. Reemplaza el trigger nativo de Amplify, cuyo tema SNS
+  (amplify_codecommit_topic) se borro: EventBridge escucha el push e invoca una Lambda
+  que llama a amplify:StartJob con el commit del push.
+
+Parameters:
+  Entorno:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+  AppId:
+    Type: String
+    Default: d2k78a1p6685mb
+    Description: Id de la app de Amplify del frontend.
+  NombreRepositorio:
+    Type: String
+    Default: medi-ops-frontend
+  Rama:
+    Type: String
+    Default: dev
+    Description: Rama de CodeCommit cuyo push dispara el build (la misma rama de Amplify).
+
+Resources:
+  StartBuildRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: LanzarBuildAmplify
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: amplify:StartJob
+                Resource: !Sub arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AppId}/branches/${Rama}/jobs/*
+      Tags:
+        - { Key: proyecto, Value: mediops }
+        - { Key: entorno, Value: !Ref Entorno }
+
+  StartBuildFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub mediops-frontend-build-${Entorno}
+      Description: Lanza el build de Amplify del commit que llego a la rama (EventBridge)
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 128
+      Role: !GetAtt StartBuildRole.Arn
+      Environment:
+        Variables:
+          APP_ID: !Ref AppId
+          BRANCH: !Ref Rama
+      Code:
+        ZipFile: |
+          import os
+
+          import boto3
+
+          amplify = boto3.client("amplify")
+
+
+          def handler(event, context):
+              detail = event.get("detail") or {}
+              commit = detail.get("commitId")
+              params = {"appId": os.environ["APP_ID"], "branchName": os.environ["BRANCH"],
+                        "jobType": "RELEASE"}
+              if commit:
+                  params["commitId"] = commit
+                  params["jobReason"] = f"Push a {os.environ['BRANCH']} ({commit[:7]})"
+              job = amplify.start_job(**params)["jobSummary"]
+              print({"jobId": job["jobId"], "commitId": commit})
+              return job["jobId"]
+      Tags:
+        - { Key: proyecto, Value: mediops }
+        - { Key: entorno, Value: !Ref Entorno }
+
+  PushRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub mediops-frontend-build-${Entorno}
+      Description: Lanza el build de Amplify cuando cambia la rama configurada del frontend
+      EventPattern:
+        source:
+          - aws.codecommit
+        detail-type:
+          - CodeCommit Repository State Change
+        resources:
+          - !Sub arn:aws:codecommit:${AWS::Region}:${AWS::AccountId}:${NombreRepositorio}
+        detail:
+          event:
+            - referenceCreated
+            - referenceUpdated
+          referenceType:
+            - branch
+          referenceName:
+            - !Ref Rama
+      Targets:
+        - Id: StartBuild
+          Arn: !GetAtt StartBuildFunction.Arn
+      # Los tags del stack no llegan a las reglas de EventBridge: van explicitos.
+      Tags:
+        - { Key: proyecto, Value: mediops }
+        - { Key: entorno, Value: !Ref Entorno }
+
+  RuleInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref StartBuildFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt PushRule.Arn
+
+Outputs:
+  Regla:
+    Value: !Ref PushRule
+  Funcion:
+    Value: !Ref StartBuildFunction

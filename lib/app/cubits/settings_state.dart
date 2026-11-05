@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-enum ColorPalette { blue, green, violet, orange }
+/// `clinic` es la marca del sistema de diseño; las demás sólo cambian el color de marca.
+enum ColorPalette { clinic, blue, green, violet, orange }
 
 class SettingsState {
   const SettingsState({

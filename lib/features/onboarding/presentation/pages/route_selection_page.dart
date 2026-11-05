@@ -52,8 +52,6 @@ class _RouteSelectionView extends StatelessWidget {
                   context.go('/onboarding/independent-doctor');
                 } else if (route == 'ORGANIZATION_OWNER') {
                   context.go('/onboarding/create-organization');
-                } else if (route == 'APPLYING_DOCTOR') {
-                  context.go('/onboarding/request-membership');
                 } else if (route == 'INVITED_STAFF') {
                   context.go('/onboarding/accept-invitation');
                 } else if (route == 'PATIENT' || route == 'GUARDIAN') {
@@ -161,18 +159,6 @@ class _RouteSelectionView extends StatelessWidget {
                                       onTap: () => context
                                           .read<OnboardingCubit>()
                                           .selectRoute('ORGANIZATION_OWNER'),
-                                    ),
-                                  ),
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Médico (Unirme a Clínica)',
-                                      description:
-                                          'Quiero aplicar y unirme al staff médico de una organización existente.',
-                                      icon: LucideIcons.userPlus,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('APPLYING_DOCTOR'),
                                     ),
                                   ),
                                   buildCard(

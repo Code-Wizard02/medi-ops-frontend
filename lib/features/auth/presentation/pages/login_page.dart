@@ -68,7 +68,7 @@ class _AuthView extends HookWidget {
                   alignment: Alignment.topCenter,
                   children: <Widget>[
                     ...previousChildren,
-                    if (currentChild != null) currentChild,
+                    ?currentChild,
                   ],
                 );
               },

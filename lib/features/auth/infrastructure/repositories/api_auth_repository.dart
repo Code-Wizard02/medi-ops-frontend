@@ -168,7 +168,7 @@ class ApiAuthRepository implements AuthRepository {
         'auth/logout',
         data: {
           'refreshToken': refreshToken,
-          if (sessionId != null) 'sessionId': sessionId,
+          'sessionId': ?sessionId,
           'allDevices': allDevices,
         },
         options: Options(

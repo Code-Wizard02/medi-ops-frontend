@@ -42,7 +42,7 @@ class PatientsRepository {
           if (query.isNotEmpty) 'q': query,
           'status': status,
           'limit': limit,
-          if (nextToken != null) 'nextToken': nextToken,
+          'nextToken': ?nextToken,
         });
         return PaginatedList(
           items: (r.data['patients'] as List<dynamic>)

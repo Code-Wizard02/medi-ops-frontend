@@ -115,7 +115,18 @@ class AppearanceSettingsPage extends StatelessWidget {
                   child: Column(
                     children: [
                       _ThemeOptionTile(
-                        title: 'Azul (Por defecto)',
+                        title: 'Clínica (Por defecto)',
+                        subtitle: 'Turquesa clínico, sereno y legible',
+                        icon: LucideIcons.heartPulse,
+                        isSelected: state.colorPalette == ColorPalette.clinic,
+                        onTap: () {
+                          context
+                              .read<SettingsCubit>()
+                              .setColorPalette(ColorPalette.clinic);
+                        },
+                      ),
+                      _ThemeOptionTile(
+                        title: 'Azul',
                         subtitle: 'Tonos azules profesionales',
                         icon: LucideIcons.droplet,
                         isSelected: state.colorPalette == ColorPalette.blue,
@@ -149,7 +160,7 @@ class AppearanceSettingsPage extends StatelessWidget {
                       ),
                       _ThemeOptionTile(
                         title: 'Naranja',
-                        subtitle: 'Tonos cálidos y cálidos',
+                        subtitle: 'Tonos cálidos',
                         icon: LucideIcons.flame,
                         isSelected: state.colorPalette == ColorPalette.orange,
                         onTap: () {

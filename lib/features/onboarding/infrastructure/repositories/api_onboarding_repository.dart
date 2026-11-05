@@ -72,7 +72,7 @@ class ApiOnboardingRepository implements OnboardingRepository {
       final payload = {
         'expectedStep': expectedStep,
         'nextStep': nextStep,
-        if (route != null) 'route': route,
+        'route': ?route,
       };
       final response = await _authenticatedClient.post<Map<String, dynamic>>(
         'onboarding/advance',

@@ -257,7 +257,7 @@ class _PatientsList extends StatelessWidget {
         }
         return ListView.separated(
           itemCount: state.items.length + (state.nextToken != null ? 1 : 0),
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {
             if (i == state.items.length) {
               return Padding(

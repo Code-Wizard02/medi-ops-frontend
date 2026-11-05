@@ -11,6 +11,7 @@ import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
+import '../../../../ui/design_system/design_system.dart';
 
 /// Organización activa del contexto (D-07): la API la vuelve a validar en cada petición.
 String? activeOrganizationId(BuildContext context) {
@@ -21,10 +22,11 @@ String? activeOrganizationId(BuildContext context) {
 }
 
 void toast(BuildContext context, String message, {bool error = false}) {
-  ShadToaster.of(context).show(
-    error
-        ? ShadToast.destructive(description: Text(message))
-        : ShadToast(description: Text(message)),
+  showUiToast(
+    context,
+    message,
+    icon: error ? Icons.error_outline_rounded : Icons.check_rounded,
+    accent: error ? context.ui.colors.danger : null,
   );
 }
 
@@ -753,7 +755,7 @@ class DialogRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );

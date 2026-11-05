@@ -59,7 +59,7 @@ class _RepresentedPageState extends State<RepresentedPage> {
             Success(value: final list) => ListView.separated(
                 padding: AppDimensions.paddingPage,
                 itemCount: list.length,
-                separatorBuilder: (_, __) => AppDimensions.gap12,
+                separatorBuilder: (_, _) => AppDimensions.gap12,
                 itemBuilder: (context, i) {
                   final g = list[i];
                   return Container(
@@ -89,6 +89,17 @@ class _RepresentedPageState extends State<RepresentedPage> {
                                     ShadBadge(child: Text(guardianPermissionLabels[a] ?? a)),
                                 ],
                         ),
+                        if (g.enabledActions.contains('viewHistory') ||
+                            g.enabledActions.contains('approveDoctorAccess')) ...[
+                          AppDimensions.gap12,
+                          ShadButton.outline(
+                            size: ShadButtonSize.sm,
+                            leading: const Icon(LucideIcons.fileText, size: 14),
+                            onPressed: () =>
+                                context.push('/profile/represented/${g.patientId}', extra: g),
+                            child: const Text('Expediente y accesos'),
+                          ),
+                        ],
                       ],
                     ),
                   );
