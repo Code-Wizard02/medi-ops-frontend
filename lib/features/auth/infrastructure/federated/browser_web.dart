@@ -17,3 +17,5 @@ String currentQuery() {
   final search = web.window.location.search;
   return search.startsWith('?') ? search.substring(1) : search;
 }
+
+String currentHash() => web.window.location.hash;

@@ -12,3 +12,5 @@ void removeSession(String key) {}
 String currentPath() => '';
 
 String currentQuery() => '';
+
+String currentHash() => '';

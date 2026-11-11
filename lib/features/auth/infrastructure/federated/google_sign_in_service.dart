@@ -36,7 +36,9 @@ class GoogleSignInService {
   final SecureTokenStorage _storage;
   final Random _random;
 
-  String get redirectUri => '${browser.currentOrigin()}$callbackPath';
+  /// Cognito regresa a la raíz del sitio (siempre sirve la app); `main` lleva
+  /// de ahí a `#/auth/callback`.
+  String get redirectUri => '${browser.currentOrigin()}/';
 
   /// Manda a Google. Si falla antes de salir de la app, devuelve el error.
   Future<AppResult<void>> start() async {
