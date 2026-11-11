@@ -4,7 +4,9 @@ frontend:
     preBuild:
       commands:
         - FLUTTER_HOME="$HOME/flutter"
-        - if [ ! -d "$FLUTTER_HOME" ]; then git clone https://github.com/flutter/flutter.git -b stable "$FLUTTER_HOME"; fi
+        # Flutter fijo a la versión local: con -b stable, una versión nueva rompió la resolución de dependencias.
+        - FLUTTER_VERSION="3.44.8"
+        - if [ "$(git -C "$FLUTTER_HOME" describe --tags --exact-match 2>/dev/null)" != "$FLUTTER_VERSION" ]; then rm -rf "$FLUTTER_HOME"; git clone https://github.com/flutter/flutter.git -b "$FLUTTER_VERSION" --depth 1 "$FLUTTER_HOME"; fi
         - export PATH="$PATH:$FLUTTER_HOME/bin"
         - flutter precache --web
         - flutter pub get
