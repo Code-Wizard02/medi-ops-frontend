@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
+import '../../../../core/result/app_result.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../onboarding/presentation/cubits/onboarding_cubit.dart';
 import '../../../privacy/presentation/cubits/privacy_config_cubit.dart';
+import '../../infrastructure/federated/google_sign_in_service.dart';
 import '../cubits/register_cubit.dart';
 import '../widgets/auth_header_widget.dart';
 import '../widgets/auth_page_layout.dart';
@@ -48,7 +51,17 @@ class _AuthView extends HookWidget {
       labels: [l10n.signInTab, l10n.signUpTab],
     );
 
-    void onGooglePressed() {}
+    Future<void> onGooglePressed() async {
+      final result = await serviceLocator<GoogleSignInService>().start();
+      if (result is FailureResult && context.mounted) {
+        ShadToaster.of(context).show(
+          const ShadToast.destructive(
+            title: Text('No se pudo iniciar con Google'),
+            description: Text('Revisa tu conexión y vuelve a intentarlo.'),
+          ),
+        );
+      }
+    }
 
     return AuthPageLayout(
       child: Column(

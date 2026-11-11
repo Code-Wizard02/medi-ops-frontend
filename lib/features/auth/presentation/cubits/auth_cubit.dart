@@ -111,6 +111,12 @@ class AuthCubit extends Cubit<AuthState> {
     );
   }
 
+  /// Sesión obtenida fuera del formulario, p. ej. al regresar de Google (HU-001a).
+  Future<void> completeExternalSignIn(AuthSession session) async {
+    emit(const AuthLoading());
+    await _fetchProfileAndEmitState(session);
+  }
+
   /// Relee /users/me sin pasar por la pantalla de carga, p. ej. tras unirse a
   /// otra organización.
   Future<void> refreshProfile() async {

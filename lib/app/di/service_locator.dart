@@ -17,6 +17,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/repositories/password_repository.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
 import '../../features/auth/infrastructure/repositories/api_auth_repository.dart';
+import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/infrastructure/repositories/api_password_repository.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../features/auth/presentation/cubits/change_password_cubit.dart';
@@ -82,6 +83,13 @@ Future<void> configureDependencies() async {
 
   serviceLocator.registerLazySingleton<AuthRepository>(
     () => ApiAuthRepository(
+      client: serviceLocator<Dio>(instanceName: 'public'),
+      storage: serviceLocator<SecureTokenStorage>(),
+    ),
+  );
+
+  serviceLocator.registerLazySingleton(
+    () => GoogleSignInService(
       client: serviceLocator<Dio>(instanceName: 'public'),
       storage: serviceLocator<SecureTokenStorage>(),
     ),

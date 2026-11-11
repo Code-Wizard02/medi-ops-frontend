@@ -2,7 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/di/service_locator.dart';
+import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
+import '../../features/auth/presentation/pages/auth_callback_page.dart';
 import '../../features/auth/presentation/cubits/auth_state.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
@@ -67,6 +69,9 @@ final appRouter = GoRouter(
       return '$path?returnTo=${Uri.encodeComponent(returnTo)}';
     }
 
+    // El regreso de Google resuelve la sesión por su cuenta y luego navega (HU-001a).
+    if (state.uri.path == GoogleSignInService.callbackPath) return null;
+
     final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
 
     if (isCheckingAuth) {
@@ -125,6 +130,11 @@ final appRouter = GoRouter(
     return null;
   },
   routes: [
+    GoRoute(
+      path: GoogleSignInService.callbackPath,
+      builder: (context, state) =>
+          AuthCallbackPage(query: state.uri.queryParameters),
+    ),
     GoRoute(
       path: '/splash',
       builder: (context, state) => const SplashPage(),
