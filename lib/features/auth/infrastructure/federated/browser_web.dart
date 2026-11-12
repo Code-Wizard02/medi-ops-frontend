@@ -11,11 +11,3 @@ void writeSession(String key, String value) =>
 
 void removeSession(String key) => web.window.sessionStorage.removeItem(key);
 
-String currentPath() => web.window.location.pathname;
-
-String currentQuery() {
-  final search = web.window.location.search;
-  return search.startsWith('?') ? search.substring(1) : search;
-}
-
-String currentHash() => web.window.location.hash;
