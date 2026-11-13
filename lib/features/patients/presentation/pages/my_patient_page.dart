@@ -13,6 +13,7 @@ import '../../../clinical/presentation/components/vitals_widgets.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
 import '../components/patient_dialogs.dart';
+import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
 
 /// Mi expediente como paciente (HU-008b, HU-011a, HU-012a).
 ///
@@ -277,6 +278,8 @@ class _MyPatientPageState extends State<MyPatientPage> {
             ),
           AppDimensions.gap32,
           const SubjectVitalsSection(),
+          AppDimensions.gap16,
+          const SubjectPrescriptionsSection(),
           AppDimensions.gap16,
           const SubjectClinicalSection(),
         ],

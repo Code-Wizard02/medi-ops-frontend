@@ -40,6 +40,8 @@ import '../../features/scheduling/presentation/pages/scheduling_settings_page.da
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
+import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
+import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -71,6 +73,10 @@ final appRouter = GoRouter(
 
     // El regreso de Google resuelve la sesión por su cuenta y luego navega (HU-001a).
     if (state.uri.path == GoogleSignInService.callbackPath) return null;
+    // La verificación pública de recetas no depende de la sesión (HU-039, §9.15).
+    if (state.uri.path == '/verificar' || state.uri.path.startsWith('/verificar/')) {
+      return null;
+    }
 
     final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
 
@@ -134,6 +140,17 @@ final appRouter = GoRouter(
       path: GoogleSignInService.callbackPath,
       builder: (context, state) =>
           AuthCallbackPage(query: state.uri.queryParameters),
+    ),
+    GoRoute(
+      path: '/verificar',
+      builder: (context, state) => const VerifyPrescriptionPage(),
+      routes: [
+        GoRoute(
+          path: ':code',
+          builder: (context, state) =>
+              VerifyPrescriptionPage(code: state.pathParameters['code']),
+        ),
+      ],
     ),
     GoRoute(
       path: '/splash',
@@ -250,6 +267,10 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/citas',
           builder: (context, state) => const MyAppointmentsPage(),
+        ),
+        GoRoute(
+          path: '/recetas',
+          builder: (context, state) => const IssuedPrescriptionsPage(),
         ),
         GoRoute(
           path: '/clinical/my-patients',

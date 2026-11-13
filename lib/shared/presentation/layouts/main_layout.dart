@@ -94,6 +94,13 @@ class MainLayout extends StatelessWidget {
           Icons.medical_services_outlined,
           Icons.medical_services_rounded,
         ),
+      if (isDoctor)
+        const _Destination(
+          '/recetas',
+          'Recetas',
+          Icons.medication_outlined,
+          Icons.medication_rounded,
+        ),
       if (isDoctor || caps.contains('appointments.manage') || caps.contains('org.admin'))
         const _Destination(
           '/agenda',

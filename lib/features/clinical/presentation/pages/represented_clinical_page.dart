@@ -8,6 +8,7 @@ import '../../../../shared/theme/app_typography.dart';
 import '../../../patients/domain/patient_models.dart' show Guardian;
 import '../components/subject_clinical_section.dart';
 import '../components/vitals_widgets.dart';
+import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
 
 /// Expediente y accesos de un representado (HU-019, HU-020).
 ///
@@ -50,6 +51,10 @@ class RepresentedClinicalPage extends StatelessWidget {
                 patientId: patientId,
                 canRecord: actions == null || actions.contains('recordVitals'),
               ),
+              AppDimensions.gap16,
+            ],
+            if (actions == null || actions.contains('viewPrescriptions')) ...[
+              SubjectPrescriptionsSection(patientId: patientId),
               AppDimensions.gap16,
             ],
             SubjectClinicalSection(
