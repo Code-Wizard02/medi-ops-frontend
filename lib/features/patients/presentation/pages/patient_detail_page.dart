@@ -18,6 +18,7 @@ import '../../domain/patient_models.dart';
 import '../components/patient_dialogs.dart';
 import '../cubits/patient_record_cubit.dart';
 import '../../../prescriptions/presentation/components/patient_prescriptions_section.dart';
+import '../../../telemedicine/presentation/components/patient_referrals_section.dart';
 
 /// Ficha administrativa del paciente (HU-009a) y sus acciones:
 /// editar (HU-011), asociación (HU-011b), cuenta (HU-008b), representantes
@@ -134,6 +135,13 @@ class _DetailView extends StatelessWidget {
               ),
               PatientPrescriptionsSection(
                 key: ValueKey('prescriptions/${p.patientId}'),
+                organizationId: context.read<PatientRecordCubit>().organizationId,
+                patientId: p.patientId,
+                patientName: p.fullName,
+                enrollmentActive: record.enrollment.isActive,
+              ),
+              PatientReferralsSection(
+                key: ValueKey('referrals/${p.patientId}'),
                 organizationId: context.read<PatientRecordCubit>().organizationId,
                 patientId: p.patientId,
                 patientName: p.fullName,

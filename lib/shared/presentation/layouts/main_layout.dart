@@ -125,6 +125,13 @@ class MainLayout extends StatelessWidget {
         ),
       if (caps.contains('members.manage') || governs)
         const _Destination('/memberships', 'Equipo', Icons.groups_outlined, Icons.groups_rounded),
+      if (isDoctor)
+        const _Destination(
+          '/interconsultas',
+          'Interconsultas',
+          Icons.forum_outlined,
+          Icons.forum_rounded,
+        ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }
