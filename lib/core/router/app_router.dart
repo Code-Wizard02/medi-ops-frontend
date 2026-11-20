@@ -2,7 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/di/service_locator.dart';
+import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
+import '../../features/auth/presentation/pages/auth_callback_page.dart';
 import '../../features/auth/presentation/cubits/auth_state.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
@@ -38,6 +40,12 @@ import '../../features/scheduling/presentation/pages/scheduling_settings_page.da
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
+import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
+import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
+import '../../features/panic/presentation/pages/panic_inbox_page.dart';
+import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
+import '../../features/administration/presentation/pages/audit_page.dart';
+import '../../features/administration/presentation/pages/indicators_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -65,6 +73,13 @@ final appRouter = GoRouter(
     String appendReturnTo(String path) {
       if (returnTo == null) return path;
       return '$path?returnTo=${Uri.encodeComponent(returnTo)}';
+    }
+
+    // El regreso de Google resuelve la sesión por su cuenta y luego navega (HU-001a).
+    if (state.uri.path == GoogleSignInService.callbackPath) return null;
+    // La verificación pública de recetas no depende de la sesión (HU-039, §9.15).
+    if (state.uri.path == '/verificar' || state.uri.path.startsWith('/verificar/')) {
+      return null;
     }
 
     final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
@@ -125,6 +140,22 @@ final appRouter = GoRouter(
     return null;
   },
   routes: [
+    GoRoute(
+      path: GoogleSignInService.callbackPath,
+      builder: (context, state) =>
+          AuthCallbackPage(query: state.uri.queryParameters),
+    ),
+    GoRoute(
+      path: '/verificar',
+      builder: (context, state) => const VerifyPrescriptionPage(),
+      routes: [
+        GoRoute(
+          path: ':code',
+          builder: (context, state) =>
+              VerifyPrescriptionPage(code: state.pathParameters['code']),
+        ),
+      ],
+    ),
     GoRoute(
       path: '/splash',
       builder: (context, state) => const SplashPage(),
@@ -242,6 +273,18 @@ final appRouter = GoRouter(
           builder: (context, state) => const MyAppointmentsPage(),
         ),
         GoRoute(
+          path: '/recetas',
+          builder: (context, state) => const IssuedPrescriptionsPage(),
+        ),
+        GoRoute(
+          path: '/indicadores',
+          builder: (context, state) => const IndicatorsPage(),
+        ),
+        GoRoute(
+          path: '/auditoria',
+          builder: (context, state) => const AuditTrailPage(),
+        ),
+        GoRoute(
           path: '/clinical/my-patients',
           builder: (context, state) => const MyPatientsPage(),
         ),
@@ -255,6 +298,14 @@ final appRouter = GoRouter(
             create: (_) => serviceLocator<MembersCubit>(),
             child: const MembershipsPage(),
           ),
+        ),
+        GoRoute(
+          path: '/alertas',
+          builder: (context, state) => const PanicInboxPage(),
+        ),
+        GoRoute(
+          path: '/interconsultas',
+          builder: (context, state) => const ReferralsInboxPage(),
         ),
       ],
     ),

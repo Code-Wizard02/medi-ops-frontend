@@ -16,6 +16,30 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <!--
+    La app enruta con #. Antes de cargar Flutter:
+    - el regreso del Hosted UI de Cognito (?code=… o ?error=… en la raíz) va a
+      #/auth/callback (HU-001a);
+    - un enlace con ruta (p. ej. /verificar/<código> del QR de una receta o
+      /invitaciones/<token>) va a la misma ruta tras el #. Amplify sirve esas rutas con
+      un 404 y su redirección añade una barra final.
+  -->
+  <script>
+    (function () {
+      var loc = window.location;
+      if (loc.hash) return;
+      var params = new URLSearchParams(loc.search);
+      if (params.has('code') || params.has('error') || params.has('error_description')) {
+        loc.replace(loc.origin + '/#/auth/callback' + loc.search);
+        return;
+      }
+      var path = loc.pathname.replace(/\/+$/, '');
+      if (path && path !== '/index.html') {
+        loc.replace(loc.origin + '/#' + path + loc.search);
+      }
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">

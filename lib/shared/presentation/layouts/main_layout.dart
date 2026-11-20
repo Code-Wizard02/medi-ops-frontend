@@ -94,6 +94,13 @@ class MainLayout extends StatelessWidget {
           Icons.medical_services_outlined,
           Icons.medical_services_rounded,
         ),
+      if (isDoctor)
+        const _Destination(
+          '/recetas',
+          'Recetas',
+          Icons.medication_outlined,
+          Icons.medication_rounded,
+        ),
       if (isDoctor || caps.contains('appointments.manage') || caps.contains('org.admin'))
         const _Destination(
           '/agenda',
@@ -118,6 +125,36 @@ class MainLayout extends StatelessWidget {
         ),
       if (caps.contains('members.manage') || governs)
         const _Destination('/memberships', 'Equipo', Icons.groups_outlined, Icons.groups_rounded),
+      // HU-042: la bandeja de alertas de pánico, sólo con panicAlerts.manage.
+      if (caps.contains('panicAlerts.manage'))
+        const _Destination(
+          '/alertas',
+          'Alertas',
+          Icons.notification_important_outlined,
+          Icons.notification_important_rounded,
+        ),
+      if (isDoctor)
+        const _Destination(
+          '/interconsultas',
+          'Interconsultas',
+          Icons.forum_outlined,
+          Icons.forum_rounded,
+        ),
+      // Épica 10: capacidades de gobierno; la política puede dárselas a un auditor (HU-049..HU-052).
+      if (caps.contains('dashboard.read'))
+        const _Destination(
+          '/indicadores',
+          'Indicadores',
+          Icons.insights_outlined,
+          Icons.insights_rounded,
+        ),
+      if (caps.contains('audit.read'))
+        const _Destination(
+          '/auditoria',
+          'Auditoría',
+          Icons.policy_outlined,
+          Icons.policy_rounded,
+        ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }

@@ -17,6 +17,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/repositories/password_repository.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
 import '../../features/auth/infrastructure/repositories/api_auth_repository.dart';
+import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/infrastructure/repositories/api_password_repository.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../features/auth/presentation/cubits/change_password_cubit.dart';
@@ -24,6 +25,10 @@ import '../../features/auth/presentation/cubits/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubits/reset_password_cubit.dart';
 import '../../features/clinical/di/register_dependencies.dart';
 import '../../features/scheduling/di/register_dependencies.dart';
+import '../../features/prescriptions/di/register_dependencies.dart';
+import '../../features/panic/di/register_dependencies.dart';
+import '../../features/telemedicine/di/register_dependencies.dart';
+import '../../features/administration/di/register_dependencies.dart';
 import '../../features/doctors/di/register_dependencies.dart';
 import '../../features/home/di/register_dependencies.dart';
 import '../../features/invitations/di/register_dependencies.dart';
@@ -51,6 +56,10 @@ Future<void> configureDependencies() async {
   configurePatientsDependencies(serviceLocator);
   configureClinicalDependencies(serviceLocator);
   configureSchedulingDependencies(serviceLocator);
+  configurePrescriptionsDependencies(serviceLocator);
+  configurePanicDependencies(serviceLocator);
+  configureTelemedicineDependencies(serviceLocator);
+  configureAdministrationDependencies(serviceLocator);
 
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
@@ -82,6 +91,13 @@ Future<void> configureDependencies() async {
 
   serviceLocator.registerLazySingleton<AuthRepository>(
     () => ApiAuthRepository(
+      client: serviceLocator<Dio>(instanceName: 'public'),
+      storage: serviceLocator<SecureTokenStorage>(),
+    ),
+  );
+
+  serviceLocator.registerLazySingleton(
+    () => GoogleSignInService(
       client: serviceLocator<Dio>(instanceName: 'public'),
       storage: serviceLocator<SecureTokenStorage>(),
     ),

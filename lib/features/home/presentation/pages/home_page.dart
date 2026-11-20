@@ -13,6 +13,7 @@ import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
+import '../components/subject_home.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -72,6 +73,12 @@ class _HomeView extends HookWidget {
             if (authState is Authenticated &&
                 authState.profile.doctorProfile != null) {
               return _buildDashboard(context, state);
+            }
+
+            // Paciente o tutor: sus clínicas salen del expediente, no de una membresía.
+            if (authState is Authenticated &&
+                authState.profile.memberships.isEmpty) {
+              return SubjectHome(fallback: _buildEmptyState(context));
             }
 
             return _buildEmptyState(context);
