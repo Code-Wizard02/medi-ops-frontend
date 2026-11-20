@@ -10,6 +10,7 @@ import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
+import '../../../panic/presentation/components/panic_section.dart';
 
 /// Inicio del paciente y del tutor (D-05).
 ///
@@ -141,6 +142,8 @@ class _SubjectHomeState extends State<SubjectHome> {
                 ),
               ),
           ],
+          // HU-041: el botón de pánico del propio paciente.
+          if (mine != null) ...[AppDimensions.gap16, const PanicSection()],
         ],
       ),
     );

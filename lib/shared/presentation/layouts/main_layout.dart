@@ -125,6 +125,14 @@ class MainLayout extends StatelessWidget {
         ),
       if (caps.contains('members.manage') || governs)
         const _Destination('/memberships', 'Equipo', Icons.groups_outlined, Icons.groups_rounded),
+      // HU-042: la bandeja de alertas de pánico, sólo con panicAlerts.manage.
+      if (caps.contains('panicAlerts.manage'))
+        const _Destination(
+          '/alertas',
+          'Alertas',
+          Icons.notification_important_outlined,
+          Icons.notification_important_rounded,
+        ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }

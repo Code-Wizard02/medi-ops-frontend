@@ -42,6 +42,7 @@ import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
 import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
+import '../../features/panic/presentation/pages/panic_inbox_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -286,6 +287,10 @@ final appRouter = GoRouter(
             create: (_) => serviceLocator<MembersCubit>(),
             child: const MembershipsPage(),
           ),
+        ),
+        GoRoute(
+          path: '/alertas',
+          builder: (context, state) => const PanicInboxPage(),
         ),
       ],
     ),

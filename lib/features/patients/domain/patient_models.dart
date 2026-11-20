@@ -161,6 +161,7 @@ const guardianPermissionLabels = {
   'receiveNotifications': 'Recibir notificaciones',
   'approveDoctorAccess': 'Aprobar acceso médico',
   'recordVitals': 'Registrar signos vitales',
+  'raisePanicAlert': 'Activar botón de pánico',
 };
 
 const guardianStatusLabels = {
