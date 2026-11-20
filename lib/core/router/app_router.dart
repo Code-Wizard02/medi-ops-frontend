@@ -44,6 +44,8 @@ import '../../features/prescriptions/presentation/pages/issued_prescriptions_pag
 import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
 import '../../features/panic/presentation/pages/panic_inbox_page.dart';
 import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
+import '../../features/administration/presentation/pages/audit_page.dart';
+import '../../features/administration/presentation/pages/indicators_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -275,6 +277,14 @@ final appRouter = GoRouter(
           builder: (context, state) => const IssuedPrescriptionsPage(),
         ),
         GoRoute(
+          path: '/indicadores',
+          builder: (context, state) => const IndicatorsPage(),
+        ),
+        GoRoute(
+          path: '/auditoria',
+          builder: (context, state) => const AuditTrailPage(),
+        ),
+        GoRoute(
           path: '/clinical/my-patients',
           builder: (context, state) => const MyPatientsPage(),
         ),
@@ -296,7 +306,6 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/interconsultas',
           builder: (context, state) => const ReferralsInboxPage(),
->>>>>>> feature/epica-6
         ),
       ],
     ),
