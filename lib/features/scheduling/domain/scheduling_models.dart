@@ -43,6 +43,8 @@ const eventLabels = {
   'EN_SALA': 'Pasó a sala',
   'ATENDIDA': 'Atendida',
   'NO_ASISTIO': 'No asistió',
+  'SALA_REGISTRADA': 'Enlace de videoconsulta registrado',
+  'SALA_ACTUALIZADA': 'Enlace de videoconsulta cambiado',
 };
 
 const viaLabels = {'STAFF': 'personal', 'PATIENT': 'paciente', 'GUARDIAN': 'tutor'};

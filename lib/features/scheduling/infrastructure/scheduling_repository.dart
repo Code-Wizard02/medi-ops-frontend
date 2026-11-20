@@ -308,6 +308,7 @@ class SchedulingRepository {
     required String reason,
     required String idempotencyKey,
     String? modality,
+    bool telemedicineConsent = false,
   }) => _call(
     () async => _appointment(
       await _dio.post(
@@ -320,6 +321,8 @@ class SchedulingRepository {
           'time': time,
           'reason': reason,
           'modality': ?modality,
+          // HU-034: el paciente o el tutor aceptaron las condiciones de la videoconsulta.
+          if (telemedicineConsent) 'telemedicineConsent': true,
         },
         options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       ),

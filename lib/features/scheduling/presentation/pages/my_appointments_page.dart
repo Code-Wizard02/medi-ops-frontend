@@ -12,6 +12,8 @@ import '../../../patients/presentation/components/patient_dialogs.dart' show ask
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 import '../components/scheduling_widgets.dart';
+import '../../../telemedicine/presentation/components/video_room_widgets.dart'
+    show SubjectVideoRoomButton, isJoinableVideo;
 
 /// Mis citas y las de mis representados (HU-025..HU-027, HU-030..HU-032).
 ///
@@ -77,6 +79,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       catalog: (catalog as Success<SchedulingCatalog>).value,
       loadSlots: (doctor, date, service) =>
           _repo.subjectSlots(org, doctor, date, service, patientId: patientId),
+      requireTelemedicineConsent: true,
     );
     if (input == null || !mounted) return;
     final result = await _repo.bookAsSubject(
@@ -88,6 +91,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       time: input.time,
       reason: input.reason,
       modality: input.modality,
+      telemedicineConsent: input.telemedicineConsent,
       idempotencyKey: IdempotencyKey.generate(),
     );
     if (!mounted) return;
@@ -135,21 +139,26 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     if (notifyAppointment(context, result, 'Cita reprogramada.')) setState(_reload);
   }
 
-  Widget _actions(Appointment a, {String? patientId}) => !a.isOpen || _past
+  Widget _actions(Appointment a, {String? patientId}) =>
+      _past || !(a.isOpen || isJoinableVideo(a))
       ? const SizedBox.shrink()
       : Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ShadButton.ghost(
-              size: ShadButtonSize.sm,
-              onPressed: () => _reschedule(a, patientId: patientId),
-              child: const Text('Cambiar'),
-            ),
-            ShadButton.ghost(
-              size: ShadButtonSize.sm,
-              onPressed: () => _cancel(a, patientId: patientId),
-              child: const Text('Cancelar'),
-            ),
+            // Épica 6: entrar a la videoconsulta dentro de su ventana (HU-035).
+            if (isJoinableVideo(a)) SubjectVideoRoomButton(appointment: a, patientId: patientId),
+            if (a.isOpen) ...[
+              ShadButton.ghost(
+                size: ShadButtonSize.sm,
+                onPressed: () => _reschedule(a, patientId: patientId),
+                child: const Text('Cambiar'),
+              ),
+              ShadButton.ghost(
+                size: ShadButtonSize.sm,
+                onPressed: () => _cancel(a, patientId: patientId),
+                child: const Text('Cancelar'),
+              ),
+            ],
           ],
         );
 

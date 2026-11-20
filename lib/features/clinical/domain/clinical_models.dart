@@ -33,6 +33,7 @@ const accessSourceLabels = {
   'CONSENTIMIENTO_TUTOR': 'Aprobado por el tutor',
   'EXCEPCION_AUDITADA': 'Aprobado por la autoridad clínica',
   'CITA': 'Por cita',
+  'INTERCONSULTA': 'Por interconsulta (sólo lectura)',
 };
 
 /// Una versión de una nota clínica (HU-015, HU-016). Nunca se sobrescribe.

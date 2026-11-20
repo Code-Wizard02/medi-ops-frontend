@@ -43,6 +43,7 @@ import 'go_router_refresh_stream.dart';
 import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
 import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
 import '../../features/panic/presentation/pages/panic_inbox_page.dart';
+import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -291,6 +292,11 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/alertas',
           builder: (context, state) => const PanicInboxPage(),
+        ),
+        GoRoute(
+          path: '/interconsultas',
+          builder: (context, state) => const ReferralsInboxPage(),
+>>>>>>> feature/epica-6
         ),
       ],
     ),

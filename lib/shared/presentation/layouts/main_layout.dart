@@ -133,6 +133,13 @@ class MainLayout extends StatelessWidget {
           Icons.notification_important_outlined,
           Icons.notification_important_rounded,
         ),
+      if (isDoctor)
+        const _Destination(
+          '/interconsultas',
+          'Interconsultas',
+          Icons.forum_outlined,
+          Icons.forum_rounded,
+        ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }

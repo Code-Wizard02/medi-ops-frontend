@@ -10,6 +10,8 @@ import '../../../../ui/design_system/design_system.dart';
 import '../../../clinical/presentation/components/clinical_dialogs.dart' show formatDateTime;
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/scheduling_models.dart';
+import '../../../telemedicine/presentation/components/video_room_widgets.dart'
+    show TelemedicineTermsNotice;
 
 class AppointmentStatusBadge extends StatelessWidget {
   const AppointmentStatusBadge(this.status, {super.key});
@@ -178,6 +180,7 @@ class BookingInput {
     required this.reason,
     this.patientId,
     this.modality,
+    this.telemedicineConsent = false,
   });
 
   final String? patientId;
@@ -187,6 +190,9 @@ class BookingInput {
   final String time;
   final String reason;
   final String? modality;
+
+  /// HU-034: quien reserva para sí aceptó las condiciones de la videoconsulta.
+  final bool telemedicineConsent;
 }
 
 typedef SlotLoader =
@@ -207,6 +213,7 @@ class BookAppointmentDialog extends StatefulWidget {
     this.patient,
     this.doctorUserId,
     this.reschedule,
+    this.requireTelemedicineConsent = false,
   });
 
   final SchedulingCatalog catalog;
@@ -216,6 +223,9 @@ class BookAppointmentDialog extends StatefulWidget {
   final String? doctorUserId;
   final Appointment? reschedule;
 
+  /// El paciente o el tutor aceptan las condiciones de la videoconsulta (HU-034).
+  final bool requireTelemedicineConsent;
+
   static Future<BookingInput?> show(
     BuildContext context, {
     required SchedulingCatalog catalog,
@@ -224,6 +234,7 @@ class BookAppointmentDialog extends StatefulWidget {
     (String, String)? patient,
     String? doctorUserId,
     Appointment? reschedule,
+    bool requireTelemedicineConsent = false,
   }) => showShadDialog<BookingInput>(
     context: context,
     builder: (_) => BookAppointmentDialog(
@@ -233,6 +244,7 @@ class BookAppointmentDialog extends StatefulWidget {
       patient: patient,
       doctorUserId: doctorUserId,
       reschedule: reschedule,
+      requireTelemedicineConsent: requireTelemedicineConsent,
     ),
   );
 
@@ -253,6 +265,7 @@ class _BookAppointmentDialogState extends State<BookAppointmentDialog> {
   String? _time;
   String? _slotError;
   bool _loadingSlots = false;
+  bool _termsAccepted = false;
 
   Appointment? get _moving => widget.reschedule;
 
@@ -319,12 +332,17 @@ class _BookAppointmentDialogState extends State<BookAppointmentDialog> {
     if (mounted) setState(() => _found = found);
   }
 
+  /// La modalidad que reservará: la elegida o la primera del servicio.
+  bool get _isVideo =>
+      _moving == null && (_modality ?? _selectedService?.modalities.firstOrNull) == 'VIDEOCONSULTA';
+
   bool get _ready =>
       (_patient != null || widget.findPatients == null) &&
       _doctor != null &&
       _service != null &&
       _time != null &&
-      _reason.text.trim().length >= 3;
+      _reason.text.trim().length >= 3 &&
+      (!_isVideo || !widget.requireTelemedicineConsent || _termsAccepted);
 
   void _save() {
     Navigator.of(context).pop(
@@ -336,6 +354,7 @@ class _BookAppointmentDialogState extends State<BookAppointmentDialog> {
         time: _time!,
         reason: _reason.text.trim(),
         modality: _modality,
+        telemedicineConsent: _isVideo && _termsAccepted,
       ),
     );
   }
@@ -528,6 +547,14 @@ class _BookAppointmentDialogState extends State<BookAppointmentDialog> {
                 ),
                 onChanged: (_) => setState(() {}),
               ),
+              if (_isVideo) ...[
+                AppDimensions.gap12,
+                TelemedicineTermsNotice(
+                  required: widget.requireTelemedicineConsent,
+                  accepted: _termsAccepted,
+                  onChanged: (v) => setState(() => _termsAccepted = v),
+                ),
+              ],
             ],
           ),
         ),
@@ -570,21 +597,30 @@ class AppointmentDetailDialog extends StatelessWidget {
     required this.appointment,
     required this.events,
     required this.permissions,
+    this.extra,
   });
 
   final Appointment appointment;
   final Future<AppResult<List<AppointmentEvent>>> events;
   final AppointmentPermissions permissions;
 
+  /// Lo que otra épica agrega a la cita, como la sala de videoconsulta (Épica 6).
+  final Widget? extra;
+
   static Future<Object?> show(
     BuildContext context, {
     required Appointment appointment,
     required Future<AppResult<List<AppointmentEvent>>> events,
     required AppointmentPermissions permissions,
+    Widget? extra,
   }) => showShadDialog<Object>(
     context: context,
-    builder: (_) =>
-        AppointmentDetailDialog(appointment: appointment, events: events, permissions: permissions),
+    builder: (_) => AppointmentDetailDialog(
+      appointment: appointment,
+      events: events,
+      permissions: permissions,
+      extra: extra,
+    ),
   );
 
   @override
@@ -640,6 +676,7 @@ class AppointmentDetailDialog extends StatelessWidget {
               AppDimensions.gap12,
               Text('Motivo de la consulta', style: AppTypography.labelMedium(context)),
               Text(a.reason ?? '—'),
+              if (extra != null) ...[AppDimensions.gap16, extra!],
               AppDimensions.gap16,
               Text('Historial', style: AppTypography.labelMedium(context)),
               AppDimensions.gap8,
