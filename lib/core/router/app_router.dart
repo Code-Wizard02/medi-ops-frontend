@@ -42,6 +42,8 @@ import '../../shared/presentation/pages/splash_page.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
 import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
+import '../../features/administration/presentation/pages/audit_page.dart';
+import '../../features/administration/presentation/pages/indicators_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -271,6 +273,14 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/recetas',
           builder: (context, state) => const IssuedPrescriptionsPage(),
+        ),
+        GoRoute(
+          path: '/indicadores',
+          builder: (context, state) => const IndicatorsPage(),
+        ),
+        GoRoute(
+          path: '/auditoria',
+          builder: (context, state) => const AuditTrailPage(),
         ),
         GoRoute(
           path: '/clinical/my-patients',

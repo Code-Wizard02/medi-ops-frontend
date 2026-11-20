@@ -125,6 +125,21 @@ class MainLayout extends StatelessWidget {
         ),
       if (caps.contains('members.manage') || governs)
         const _Destination('/memberships', 'Equipo', Icons.groups_outlined, Icons.groups_rounded),
+      // Épica 10: capacidades de gobierno; la política puede dárselas a un auditor (HU-049..HU-052).
+      if (caps.contains('dashboard.read'))
+        const _Destination(
+          '/indicadores',
+          'Indicadores',
+          Icons.insights_outlined,
+          Icons.insights_rounded,
+        ),
+      if (caps.contains('audit.read'))
+        const _Destination(
+          '/auditoria',
+          'Auditoría',
+          Icons.policy_outlined,
+          Icons.policy_rounded,
+        ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }

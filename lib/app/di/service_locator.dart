@@ -26,6 +26,7 @@ import '../../features/auth/presentation/cubits/reset_password_cubit.dart';
 import '../../features/clinical/di/register_dependencies.dart';
 import '../../features/scheduling/di/register_dependencies.dart';
 import '../../features/prescriptions/di/register_dependencies.dart';
+import '../../features/administration/di/register_dependencies.dart';
 import '../../features/doctors/di/register_dependencies.dart';
 import '../../features/home/di/register_dependencies.dart';
 import '../../features/invitations/di/register_dependencies.dart';
@@ -54,6 +55,7 @@ Future<void> configureDependencies() async {
   configureClinicalDependencies(serviceLocator);
   configureSchedulingDependencies(serviceLocator);
   configurePrescriptionsDependencies(serviceLocator);
+  configureAdministrationDependencies(serviceLocator);
 
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
