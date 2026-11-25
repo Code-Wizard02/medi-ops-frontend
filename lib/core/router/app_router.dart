@@ -324,11 +324,18 @@ final appRouter = GoRouter(
               OrganizationLoaded(organization: final org) => org.id,
               _ => auth.profile.activeOrganizationId,
             };
-            final membership = auth.profile.memberships
-                .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
-                .firstOrNull;
-            final canRead = membership?.effectiveCapabilities.contains(NotificationCaps.read) ??
-                false;
+            final canRead = activeOrgId == null
+                ? auth.profile.memberships.any(
+                    (m) =>
+                        m.status == 'ACTIVE' &&
+                        m.effectiveCapabilities.contains(NotificationCaps.read),
+                  )
+                : (auth.profile.memberships
+                          .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
+                          .firstOrNull
+                          ?.effectiveCapabilities
+                          .contains(NotificationCaps.read) ??
+                      false);
             return canRead ? null : '/home';
           },
           builder: (context, state) => const NotificationsConsolePage(),
