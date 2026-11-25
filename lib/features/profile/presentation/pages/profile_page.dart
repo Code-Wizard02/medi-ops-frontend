@@ -94,6 +94,13 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Mis pagos',
+                subtitle: 'Historial de pagos electrónicos, recibos y reembolsos',
+                icon: LucideIcons.creditCard,
+                onTap: () => context.push('/mis-pagos'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis representados',
                 subtitle: 'Pacientes que represento y lo que puedo hacer por ellos',
                 icon: LucideIcons.users,

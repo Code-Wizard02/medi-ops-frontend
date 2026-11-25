@@ -6,6 +6,8 @@ import '../../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../../features/auth/presentation/cubits/auth_state.dart';
 import '../../../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../features/organizations/presentation/cubits/organizations_state.dart';
+import '../../../features/payments/domain/payments_models.dart'
+    show hasAnyPaymentCapability;
 import '../../../features/profile/domain/entities/organization_context.dart';
 import '../../../ui/design_system/design_system.dart';
 
@@ -108,13 +110,20 @@ class MainLayout extends StatelessWidget {
           Icons.calendar_month_outlined,
           Icons.calendar_month_rounded,
         ),
-      // Paciente o tutor sin equipo: sus citas van en la barra; al personal, en su perfil.
+      // Paciente o tutor sin equipo: sus citas y pagos van en la barra; al personal, en su perfil.
       if (membership == null && !independent)
         const _Destination(
           '/citas',
           'Citas',
           Icons.event_available_outlined,
           Icons.event_available_rounded,
+        ),
+      if (membership == null && !independent)
+        const _Destination(
+          '/mis-pagos',
+          'Mis pagos',
+          Icons.receipt_long_outlined,
+          Icons.receipt_long_rounded,
         ),
       if (caps.contains('access.authorize'))
         const _Destination(
@@ -154,6 +163,14 @@ class MainLayout extends StatelessWidget {
           'Auditoría',
           Icons.policy_outlined,
           Icons.policy_rounded,
+        ),
+      // Épica 11: pagos electrónicos de la organización (HU-054..HU-061, D-03/D-07).
+      if (hasAnyPaymentCapability(caps))
+        const _Destination(
+          '/pagos',
+          'Pagos',
+          Icons.payments_outlined,
+          Icons.payments_rounded,
         ),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];

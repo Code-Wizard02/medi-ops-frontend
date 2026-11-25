@@ -20,6 +20,8 @@ import '../../../patients/presentation/components/patient_dialogs.dart'
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 import '../components/scheduling_widgets.dart';
+import '../../../payments/presentation/components/payment_widgets.dart'
+    show StaffAppointmentPaymentPanel;
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show StaffVideoRoomPanel;
 
@@ -84,15 +86,34 @@ Future<bool> openAppointment(
     Success(value: final a) => a,
     FailureResult() => appointment,
   };
+  final extras = <Widget>[
+    // Épica 11: estado de cobro e inicio de pago para citas con pago (HU-055..058).
+    if (full.requiresPayment || full.status == 'PENDING_PAYMENT')
+      StaffAppointmentPaymentPanel(
+        organizationId: org,
+        appointment: full,
+        canInitiate: scope.manages,
+      ),
+    // Épica 6: la sala de Meet de una videoconsulta (HU-034, HU-035).
+    if (full.modality == 'VIDEOCONSULTA')
+      StaffVideoRoomPanel(organizationId: org, appointment: full),
+  ];
   final choice = await AppointmentDetailDialog.show(
     context,
     appointment: full,
     events: repo.events(org, full.appointmentId),
     permissions: scope.permissionsFor(full),
-    // Épica 6: la sala de Meet de una videoconsulta (HU-034, HU-035).
-    extra: full.modality == 'VIDEOCONSULTA'
-        ? StaffVideoRoomPanel(organizationId: org, appointment: full)
-        : null,
+    extra: extras.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < extras.length; i++) ...[
+                if (i > 0) AppDimensions.gap12,
+                extras[i],
+              ],
+            ],
+          ),
   );
   if (choice == null || !context.mounted) return false;
   if (choice is String) {
