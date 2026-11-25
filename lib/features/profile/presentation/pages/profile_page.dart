@@ -108,6 +108,13 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Notificaciones y WhatsApp',
+                subtitle: 'Canales de aviso, consentimiento de WhatsApp y recordatorios',
+                icon: LucideIcons.bell,
+                onTap: () => context.push('/notificaciones/preferencias'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Acuerdos de Privacidad',
                 subtitle: 'Historial de consentimientos y términos',
                 icon: LucideIcons.shieldCheck,

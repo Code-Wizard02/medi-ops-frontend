@@ -140,6 +140,14 @@ class MainLayout extends StatelessWidget {
           Icons.forum_outlined,
           Icons.forum_rounded,
         ),
+      // Épica 9: bitácora y recordatorios organizacionales, sólo con notifications.read (HU-044/045).
+      if (caps.contains('notifications.read'))
+        const _Destination(
+          '/notificaciones',
+          'Notificaciones',
+          Icons.notifications_outlined,
+          Icons.notifications_rounded,
+        ),
       // Épica 10: capacidades de gobierno; la política puede dárselas a un auditor (HU-049..HU-052).
       if (caps.contains('dashboard.read'))
         const _Destination(

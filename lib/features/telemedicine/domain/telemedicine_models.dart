@@ -119,6 +119,7 @@ class Referral {
     this.resolvedAt,
     this.conclusion,
     this.responseReason,
+    this.whatsappRoutingUrl,
   });
 
   factory Referral.fromJson(Map<String, dynamic> j) => Referral(
@@ -140,6 +141,7 @@ class Referral {
     resolvedAt: _dt(j['resolvedAt']),
     conclusion: j['conclusion'] as String?,
     responseReason: j['responseReason'] as String?,
+    whatsappRoutingUrl: j['whatsappRoutingUrl'] as String?,
   );
 
   final String referralId;
@@ -161,8 +163,21 @@ class Referral {
   final String? conclusion;
   final String? responseReason;
 
+  /// Enlace externo opcional (`https://wa.me/...`) cuando el médico receptor tiene
+  /// WhatsApp verificado y consentimiento activo (Épica 9, HU-036/037).
+  final String? whatsappRoutingUrl;
+
   bool get isPending => status == 'PENDING';
   bool get isAccepted => status == 'ACCEPTED';
+
+  /// URI seguro (`https`) de WhatsApp si el backend lo incluyó.
+  Uri? get whatsappRoutingUri {
+    final raw = whatsappRoutingUrl?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
 
   String get requesterLabel => requesterName.isNotEmpty ? requesterName : requesterUserId;
   String get receiverLabel => receiverName.isNotEmpty ? receiverName : receiverUserId;

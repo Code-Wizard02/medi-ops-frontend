@@ -65,4 +65,19 @@ void main() {
     expect(subject.windowMinutes, 10);
     expect(subject.disclaimer, contains('911'));
   });
+
+  test('recipients expose real Epic 9 delivery statuses and optional channel', () {
+    final alert = PanicAlert.fromJson({
+      'alertId': 'pn20261124100000abcdefabcd',
+      'status': 'OPEN',
+      'requester': 'PATIENT',
+      'recipients': [
+        {'kind': 'GUARDIAN', 'name': 'Luis López', 'delivery': 'DELIVERED', 'channel': 'WHATSAPP'},
+        {'kind': 'MEMBER', 'name': 'Dra. Ruiz', 'delivery': 'SENT', 'channel': 'EMAIL'},
+        {'kind': 'EMAIL', 'email': 'guardia@example.com', 'delivery': 'FAILED'},
+      ],
+    });
+    expect(alert.recipients.map((r) => r.deliveryLabel), ['Entregado', 'Enviado', 'Fallido']);
+    expect(alert.recipients.first.channel, 'WHATSAPP');
+  });
 }

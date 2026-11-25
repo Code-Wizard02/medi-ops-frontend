@@ -10,6 +10,7 @@ import '../components/subject_clinical_section.dart';
 import '../components/vitals_widgets.dart';
 import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
 import '../../../panic/presentation/components/panic_section.dart';
+import '../../../notifications/presentation/components/notification_preferences_section.dart';
 
 /// Expediente y accesos de un representado (HU-019, HU-020).
 ///
@@ -63,6 +64,14 @@ class RepresentedClinicalPage extends StatelessWidget {
               showHistory: actions == null || actions.contains('viewHistory'),
               showAccess: actions == null || actions.contains('approveDoctorAccess'),
             ),
+            // HU-043/044 (AP-104): preferencias de notificación si tiene receiveNotifications.
+            if (actions == null || actions.contains('receiveNotifications')) ...[
+              AppDimensions.gap16,
+              NotificationPreferencesSection.represented(
+                patientId: patientId,
+                patientName: guardian?.patientName,
+              ),
+            ],
             // HU-041: activar con raisePanicAlert; ver también con receiveNotifications.
             if (actions == null ||
                 actions.contains('raisePanicAlert') ||

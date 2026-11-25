@@ -46,6 +46,11 @@ import '../../features/panic/presentation/pages/panic_inbox_page.dart';
 import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
 import '../../features/administration/presentation/pages/audit_page.dart';
 import '../../features/administration/presentation/pages/indicators_page.dart';
+import '../../features/notifications/domain/notifications_models.dart' show NotificationCaps;
+import '../../features/notifications/presentation/pages/notification_preferences_page.dart';
+import '../../features/notifications/presentation/pages/notifications_console_page.dart';
+import '../../features/organizations/presentation/cubits/organizations_cubit.dart';
+import '../../features/organizations/presentation/cubits/organizations_state.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -306,6 +311,40 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/interconsultas',
           builder: (context, state) => const ReferralsInboxPage(),
+        ),
+        GoRoute(
+          path: '/notificaciones',
+          redirect: (context, state) {
+            if (state.uri.path != '/notificaciones') return null;
+            final auth = _authCubit.state;
+            if (auth is! Authenticated) return null;
+            final orgState = context.read<OrganizationsCubit>().state;
+            final activeOrgId = switch (orgState) {
+              ActiveOrganizationLoaded(organizationId: final id) => id,
+              OrganizationLoaded(organization: final org) => org.id,
+              _ => auth.profile.activeOrganizationId,
+            };
+            final canRead = activeOrgId == null
+                ? auth.profile.memberships.any(
+                    (m) =>
+                        m.status == 'ACTIVE' &&
+                        m.effectiveCapabilities.contains(NotificationCaps.read),
+                  )
+                : (auth.profile.memberships
+                          .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
+                          .firstOrNull
+                          ?.effectiveCapabilities
+                          .contains(NotificationCaps.read) ??
+                      false);
+            return canRead ? null : '/home';
+          },
+          builder: (context, state) => const NotificationsConsolePage(),
+          routes: [
+            GoRoute(
+              path: 'preferencias',
+              builder: (context, state) => const NotificationPreferencesPage(),
+            ),
+          ],
         ),
       ],
     ),
