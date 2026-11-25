@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
@@ -12,6 +13,8 @@ import '../../../patients/presentation/components/patient_dialogs.dart' show ask
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 import '../components/scheduling_widgets.dart';
+import '../../../payments/presentation/components/payment_widgets.dart'
+    show SubjectPayAppointmentButton;
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show SubjectVideoRoomButton, isJoinableVideo;
 import '../../../notifications/presentation/components/appointment_notifications_timeline.dart';
@@ -205,6 +208,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
         child: const Text('Avisos'),
       ),
       if (!_past && canManage && (a.isOpen || isJoinableVideo(a))) ...[
+        // Épica 11: iniciar pago electrónico para citas PENDING_PAYMENT (HU-055, HU-056).
+        if (a.status == 'PENDING_PAYMENT')
+          SubjectPayAppointmentButton(
+            appointment: a,
+            patientId: patientId,
+            onRefresh: () => setState(_reload),
+          ),
         // Épica 6: entrar a la videoconsulta dentro de su ventana (HU-035).
         if (isJoinableVideo(a)) SubjectVideoRoomButton(appointment: a, patientId: patientId),
         if (a.isOpen) ...[
@@ -232,7 +242,17 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Citas', style: AppTypography.heading2(context)),
+          Row(
+            children: [
+              Expanded(child: Text('Citas', style: AppTypography.heading2(context))),
+              ShadButton.outline(
+                size: ShadButtonSize.sm,
+                leading: const Icon(LucideIcons.receiptText, size: 14),
+                onPressed: () => context.push('/mis-pagos'),
+                child: const Text('Mis pagos'),
+              ),
+            ],
+          ),
           AppDimensions.gap4,
           Text('Tus citas y las de quienes representas, en cada clínica.', style: muted),
           AppDimensions.gap16,

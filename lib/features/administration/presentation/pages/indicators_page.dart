@@ -15,6 +15,7 @@ import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart'
     show activeOrganizationId;
+import '../../../payments/domain/payments_models.dart' show formatMoneyMinor;
 import '../../../scheduling/domain/scheduling_models.dart'
     show appointmentStatusLabels;
 import '../../domain/administration_models.dart';
@@ -188,6 +189,15 @@ class _DashboardViewState extends State<_DashboardView> {
               '${data.newPatients}',
               LucideIcons.userPlus,
             ),
+            if (data.confirmedPayments != null)
+              _Kpi(
+                'Pagos confirmados',
+                '${data.confirmedPayments}',
+                LucideIcons.creditCard,
+                detail: data.confirmedPaymentsAmountMinor != null
+                    ? formatMoneyMinor(data.confirmedPaymentsAmountMinor!)
+                    : null,
+              ),
           ],
         ),
         AppDimensions.gap24,
@@ -226,11 +236,12 @@ class _DashboardViewState extends State<_DashboardView> {
 }
 
 class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, this.icon);
+  const _Kpi(this.label, this.value, this.icon, {this.detail});
 
   final String label;
   final String value;
   final IconData icon;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -255,6 +266,15 @@ class _Kpi extends StatelessWidget {
               context,
             ).copyWith(color: colors.textMuted),
           ),
+          if (detail != null) ...[
+            AppDimensions.gap4,
+            Text(
+              detail!,
+              style: AppTypography.caption(
+                context,
+              ).copyWith(color: colors.primary),
+            ),
+          ],
         ],
       ),
     );

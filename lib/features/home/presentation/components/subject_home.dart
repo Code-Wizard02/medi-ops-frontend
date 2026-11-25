@@ -103,6 +103,12 @@ class _SubjectHomeState extends State<SubjectHome> {
                       : 'Próxima: ${formatDay(next.date)} a las ${next.time}',
                   onTap: () => context.go('/citas'),
                 ),
+                _Shortcut(
+                  icon: LucideIcons.creditCard,
+                  title: 'Mis pagos',
+                  subtitle: 'Historial y estado de tus pagos',
+                  onTap: () => context.go('/mis-pagos'),
+                ),
               ],
             ),
             AppDimensions.gap16,

@@ -30,6 +30,7 @@ import '../../features/panic/di/register_dependencies.dart';
 import '../../features/telemedicine/di/register_dependencies.dart';
 import '../../features/administration/di/register_dependencies.dart';
 import '../../features/notifications/di/register_dependencies.dart';
+import '../../features/payments/di/register_dependencies.dart';
 import '../../features/doctors/di/register_dependencies.dart';
 import '../../features/home/di/register_dependencies.dart';
 import '../../features/invitations/di/register_dependencies.dart';
@@ -62,6 +63,7 @@ Future<void> configureDependencies() async {
   configureTelemedicineDependencies(serviceLocator);
   configureAdministrationDependencies(serviceLocator);
   configureNotificationsDependencies(serviceLocator);
+  configurePaymentsDependencies(serviceLocator);
 
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
