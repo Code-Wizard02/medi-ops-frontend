@@ -9,6 +9,7 @@ import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../components/create_invitation_dialog.dart';
+import '../components/organization_admin_settings_view.dart';
 import '../cubits/members_cubit.dart';
 import 'members_view.dart';
 
@@ -20,6 +21,7 @@ class MembershipsPage extends StatefulWidget {
 }
 
 class _MembershipsPageState extends State<MembershipsPage> {
+  int _tab = 0; // 0 = Miembros, 1 = Configuración organizacional (org.admin)
   String? _getActiveOrganizationId(BuildContext context) {
     final orgState = context.read<OrganizationsCubit>().state;
     if (orgState is OrganizationLoaded) {
@@ -78,7 +80,10 @@ class _MembershipsPageState extends State<MembershipsPage> {
         .where((m) => m.organizationId == activeId)
         .firstOrNull;
 
-    final isManageable = membership?.hasCapability('MANAGE_TEAM') ?? false;
+    final caps = membership?.effectiveCapabilities ?? const <String>[];
+    final canOrgAdmin = caps.contains('org.admin');
+    final isManageable =
+        (membership?.hasCapability('MANAGE_TEAM') ?? false) || canOrgAdmin;
 
     if (!isManageable) {
       return const Center(
@@ -86,61 +91,107 @@ class _MembershipsPageState extends State<MembershipsPage> {
       );
     }
 
+    final showSettings = canOrgAdmin && _tab == 1;
+
     // El personal entra sólo por invitación: no hay bandeja de solicitudes.
     return SafeArea(
       child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(AppDimensions.space16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Equipo',
-                        style: AppTypography.heading2(context).copyWith(
-                          fontWeight: FontWeight.bold,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Equipo',
+                            style: AppTypography.heading2(context).copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          AppDimensions.gap4,
+                          Text(
+                            'Gestiona los miembros de la organización, permisos y configuración.',
+                            style: AppTypography.bodySmall(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!showSettings) ...[
+                      AppDimensions.hGap16,
+                      ShadButton(
+                        onPressed: () async {
+                          final link = await CreateInvitationDialog.show(
+                            context,
+                            activeId,
+                          );
+                          if (link != null && context.mounted) {
+                            showInvitationLink(context, link);
+                            context
+                                .read<MembersCubit>()
+                                .fetchMembers(organizationId: activeId);
+                          }
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.userPlus, size: 16),
+                            if (MediaQuery.of(context).size.width >= 600) ...[
+                              AppDimensions.hGap8,
+                              const Text('Invitar Miembro'),
+                            ],
+                          ],
                         ),
                       ),
-                      AppDimensions.gap4,
-                      Text(
-                        'Gestiona los miembros de la organización y sus permisos.',
-                        style: AppTypography.bodySmall(context),
-                      ),
                     ],
-                  ),
+                  ],
                 ),
-                AppDimensions.hGap16,
-                ShadButton(
-                  onPressed: () async {
-                    final link =
-                        await CreateInvitationDialog.show(context, activeId);
-                    if (link != null && context.mounted) {
-                      showInvitationLink(context, link);
-                      context
-                          .read<MembersCubit>()
-                          .fetchMembers(organizationId: activeId);
-                    }
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                if (canOrgAdmin) ...[
+                  AppDimensions.gap12,
+                  Wrap(
+                    spacing: AppDimensions.space8,
+                    runSpacing: AppDimensions.space8,
                     children: [
-                      const Icon(LucideIcons.userPlus, size: 16),
-                      if (MediaQuery.of(context).size.width >= 600) ...[
-                        AppDimensions.hGap8,
-                        const Text('Invitar Miembro'),
-                      ],
+                      !showSettings
+                          ? ShadButton.secondary(
+                              size: ShadButtonSize.sm,
+                              onPressed: () {},
+                              child: const Text('Miembros'),
+                            )
+                          : ShadButton.outline(
+                              size: ShadButtonSize.sm,
+                              onPressed: () => setState(() => _tab = 0),
+                              child: const Text('Miembros'),
+                            ),
+                      showSettings
+                          ? ShadButton.secondary(
+                              size: ShadButtonSize.sm,
+                              onPressed: () {},
+                              child: const Text('Directorio y seguridad (MFA)'),
+                            )
+                          : ShadButton.outline(
+                              size: ShadButtonSize.sm,
+                              onPressed: () => setState(() => _tab = 1),
+                              child: const Text('Directorio y seguridad (MFA)'),
+                            ),
                     ],
                   ),
-                ),
+                ],
               ],
             ),
           ),
-          Expanded(child: MembersView(organizationId: activeId)),
+          Expanded(
+            child: showSettings
+                ? OrganizationAdminSettingsView(organizationId: activeId)
+                : MembersView(organizationId: activeId),
+          ),
         ],
       ),
     );

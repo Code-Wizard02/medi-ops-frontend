@@ -74,6 +74,16 @@ class _PatientsViewState extends State<_PatientsView> {
     return m != null && m.status == 'ACTIVE' && m.hasCapability(capability);
   }
 
+  /// Verifica explícitamente `effectiveCapabilities` sin atajo de gobierno (D-03/D-07).
+  bool _hasEffectiveCapability(String capability) {
+    final auth = context.read<AuthCubit>().state;
+    if (auth is! Authenticated || _org == null) return false;
+    final m = auth.profile.memberships
+        .where((m) => m.organizationId == _org && m.status == 'ACTIVE')
+        .firstOrNull;
+    return m?.effectiveCapabilities.contains(capability) ?? false;
+  }
+
   void _onQuery(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
@@ -131,6 +141,14 @@ class _PatientsViewState extends State<_PatientsView> {
                     ],
                   ),
                 ),
+                if (_hasEffectiveCapability(PatientCaps.write)) ...[
+                  ShadButton.outline(
+                    leading: const Icon(LucideIcons.inbox, size: 16),
+                    onPressed: () => context.push('/patients/join-requests'),
+                    child: const Text('Solicitudes'),
+                  ),
+                  AppDimensions.hGap8,
+                ],
                 if (_can(PatientCaps.write))
                   ShadButton(
                     leading: const Icon(LucideIcons.userPlus, size: 16),

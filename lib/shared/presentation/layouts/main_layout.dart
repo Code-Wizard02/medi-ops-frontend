@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/di/service_locator.dart';
 import '../../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../../features/auth/presentation/cubits/auth_state.dart';
 import '../../../features/organizations/presentation/cubits/organizations_cubit.dart';
@@ -15,10 +18,56 @@ import '../../../ui/design_system/design_system.dart';
 /// Cada entrada depende del rol en la organización activa. Lo clínico usa la
 /// membresía sin el atajo de OWNER/ADMIN: gobernar no lo abre (D-03). La interfaz sólo
 /// esconde; el servidor vuelve a autorizar cada petición (D-07).
-class MainLayout extends StatelessWidget {
+class MainLayout extends StatefulWidget {
   const MainLayout({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  State<MainLayout> createState() => _MainLayoutState();
+}
+
+class _MainLayoutState extends State<MainLayout> {
+  StreamSubscription<void>? _mfaSub;
+  DateTime? _lastMfaRedirect;
+
+  @override
+  void initState() {
+    super.initState();
+    if (serviceLocator.isRegistered<StreamController<void>>(
+      instanceName: 'mfa_required_controller',
+    )) {
+      _mfaSub = serviceLocator<StreamController<void>>(
+        instanceName: 'mfa_required_controller',
+      ).stream.listen((_) => _handleMfaRequired());
+    }
+  }
+
+  @override
+  void dispose() {
+    _mfaSub?.cancel();
+    super.dispose();
+  }
+
+  void _handleMfaRequired() {
+    if (!mounted) return;
+    final now = DateTime.now();
+    if (_lastMfaRedirect != null &&
+        now.difference(_lastMfaRedirect!) < const Duration(milliseconds: 1500)) {
+      return;
+    }
+    _lastMfaRedirect = now;
+    final path = GoRouterState.of(context).uri.path;
+    if (path != '/profile/seguridad') {
+      showUiToast(
+        context,
+        'Tu organización exige verificación en dos pasos (MFA). Configúrala para continuar.',
+        icon: Icons.shield_outlined,
+        accent: context.ui.colors.warning,
+      );
+      context.go('/profile/seguridad?required=1');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +102,7 @@ class MainLayout extends StatelessWidget {
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 1100),
-                          child: child,
+                          child: widget.child,
                         ),
                       ),
                     ),
@@ -108,14 +157,21 @@ class MainLayout extends StatelessWidget {
           Icons.calendar_month_outlined,
           Icons.calendar_month_rounded,
         ),
-      // Paciente o tutor sin equipo: sus citas van en la barra; al personal, en su perfil.
-      if (membership == null && !independent)
+      // Paciente o tutor sin equipo: sus citas y directorio van en la barra; al personal, en su perfil.
+      if (membership == null && !independent) ...[
         const _Destination(
           '/citas',
           'Citas',
           Icons.event_available_outlined,
           Icons.event_available_rounded,
         ),
+        const _Destination(
+          '/directorio',
+          'Directorio',
+          Icons.travel_explore_outlined,
+          Icons.travel_explore_rounded,
+        ),
+      ],
       if (caps.contains('access.authorize'))
         const _Destination(
           '/clinical/access-requests',

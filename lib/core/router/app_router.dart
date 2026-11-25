@@ -8,6 +8,7 @@ import '../../features/auth/presentation/pages/auth_callback_page.dart';
 import '../../features/auth/presentation/cubits/auth_state.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/mfa_security_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/verify_email_page.dart';
 import '../../features/clinical/presentation/pages/access_inbox_page.dart';
@@ -24,7 +25,9 @@ import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
 import '../../features/patients/domain/patient_models.dart' show Guardian;
 import '../../features/patients/presentation/pages/my_patient_page.dart';
+import '../../features/patients/presentation/pages/org_directory_page.dart';
 import '../../features/patients/presentation/pages/patient_detail_page.dart';
+import '../../features/patients/presentation/pages/patient_join_requests_page.dart';
 import '../../features/patients/presentation/pages/patients_page.dart';
 import '../../features/patients/presentation/pages/represented_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
@@ -208,6 +211,12 @@ final appRouter = GoRouter(
               builder: (context, state) => const AccountSettingsPage(),
             ),
             GoRoute(
+              path: 'seguridad',
+              builder: (context, state) => MfaSecurityPage(
+                requiredByPolicy: state.uri.queryParameters['required'] == '1',
+              ),
+            ),
+            GoRoute(
               path: 'professional-info',
               builder: (context, state) => const ProfessionalInfoPage(),
             ),
@@ -247,11 +256,19 @@ final appRouter = GoRouter(
           builder: (context, state) => const PatientsPage(),
           routes: [
             GoRoute(
+              path: 'join-requests',
+              builder: (context, state) => const PatientJoinRequestsPage(),
+            ),
+            GoRoute(
               path: ':patientId',
               builder: (context, state) =>
                   PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/directorio',
+          builder: (context, state) => const OrgDirectoryPage(),
         ),
         GoRoute(
           path: '/agenda',

@@ -195,12 +195,24 @@ class _MyPatientPageState extends State<MyPatientPage> {
               ? Center(
                   child: Padding(
                     padding: AppDimensions.paddingPage,
-                    child: Text(
-                      _failure?.code == 'SIN_EXPEDIENTE'
-                          ? 'Tu cuenta aún no está vinculada a un expediente. Pide a tu clínica '
-                              'que la vincule después de verificar tu identificación.'
-                          : _failure?.message ?? 'No se pudo cargar tu expediente.',
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _failure?.code == 'SIN_EXPEDIENTE'
+                              ? 'Tu cuenta aún no está vinculada a un expediente. '
+                                  'Puedes buscar tu clínica en el directorio para solicitar tu alta, '
+                                  'o pedirle que vincule tu cuenta tras verificar tu identificación.'
+                              : _failure?.message ?? 'No se pudo cargar tu expediente.',
+                          textAlign: TextAlign.center,
+                        ),
+                        AppDimensions.gap16,
+                        ShadButton(
+                          leading: const Icon(LucideIcons.search, size: 16),
+                          onPressed: () => context.go('/directorio'),
+                          child: const Text('Buscar clínicas en el directorio'),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -242,13 +254,21 @@ class _MyPatientPageState extends State<MyPatientPage> {
           row('Correo', p.email, trailing: p.email == null ? null : verify(p.emailVerified, 'EMAIL')),
           row('Dirección', p.address),
           AppDimensions.gap8,
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ShadButton.outline(
-              onPressed: _editContact,
-              leading: const Icon(LucideIcons.pencil, size: 14),
-              child: const Text('Editar contacto'),
-            ),
+          Wrap(
+            spacing: AppDimensions.space8,
+            runSpacing: AppDimensions.space8,
+            children: [
+              ShadButton.outline(
+                onPressed: _editContact,
+                leading: const Icon(LucideIcons.pencil, size: 14),
+                child: const Text('Editar contacto'),
+              ),
+              ShadButton.outline(
+                onPressed: () => context.push('/directorio'),
+                leading: const Icon(LucideIcons.building2, size: 14),
+                child: const Text('Directorio de clínicas'),
+              ),
+            ],
           ),
           AppDimensions.gap8,
           Text('El nombre, el documento y la fecha de nacimiento los corrige tu clínica.',

@@ -101,6 +101,13 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Directorio de clínicas',
+                subtitle: 'Busca organizaciones y consulta tus solicitudes de alta',
+                icon: LucideIcons.building2,
+                onTap: () => context.push('/directorio'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis invitaciones',
                 subtitle: 'Invitaciones recibidas para unirte a un equipo',
                 icon: LucideIcons.mailOpen,
@@ -119,6 +126,13 @@ class _ProfileView extends StatelessWidget {
                 subtitle: 'Tema, colores e idioma',
                 icon: LucideIcons.palette,
                 onTap: () => context.push('/profile/appearance-settings'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
+                title: 'Seguridad y verificación en dos pasos',
+                subtitle: 'Configura tu autenticador TOTP (2FA) y revisa requisitos',
+                icon: LucideIcons.keyRound,
+                onTap: () => context.push('/profile/seguridad'),
               ),
               AppDimensions.gap16,
               _MenuContainer(

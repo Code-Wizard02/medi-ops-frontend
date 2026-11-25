@@ -10,6 +10,8 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../onboarding/presentation/cubits/onboarding_cubit.dart';
 import '../../../privacy/presentation/cubits/privacy_config_cubit.dart';
 import '../../infrastructure/federated/google_sign_in_service.dart';
+import '../cubits/auth_cubit.dart';
+import '../cubits/auth_state.dart';
 import '../cubits/register_cubit.dart';
 import '../widgets/auth_header_widget.dart';
 import '../widgets/auth_page_layout.dart';
@@ -96,7 +98,14 @@ class _AuthView extends HookWidget {
                     ),
             ),
           ),
-          SocialSignInFooter(onGooglePressed: onGooglePressed),
+          BlocBuilder<AuthCubit, AuthState>(
+            builder: (context, authState) {
+              if (authState is MfaChallengeRequired) {
+                return const SizedBox.shrink();
+              }
+              return SocialSignInFooter(onGooglePressed: onGooglePressed);
+            },
+          ),
         ],
       ),
     );
