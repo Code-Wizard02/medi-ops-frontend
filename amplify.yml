@@ -10,9 +10,13 @@ frontend:
         - export PATH="$PATH:$FLUTTER_HOME/bin"
         - flutter precache --web
         - flutter pub get
+        # Épica 12 (HU-062, HU-063): compuertas de calidad antes del build de despliegue.
+        - flutter analyze --no-pub
+        - flutter test --no-pub
     build:
       commands:
         - export PATH="$PATH:$HOME/flutter/bin"
+        - test -n "$API_BASE_URL" || (echo "ERROR: API_BASE_URL no configurada en Amplify" && exit 1)
         - flutter build web --release --dart-define=API_BASE_URL=$API_BASE_URL
   artifacts:
     baseDirectory: build/web
