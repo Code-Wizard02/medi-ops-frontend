@@ -16,12 +16,14 @@ class AuthInterceptor extends Interceptor {
     required StreamController<void> logoutController,
     required StreamController<void> privacyPendingController,
     required StreamController<void> onboardingPendingController,
+    required StreamController<void> mfaRequiredController,
   })  : _storage = storage,
         _refreshSessionUseCase = refreshSessionUseCase,
         _publicDio = publicDio,
         _logoutController = logoutController,
         _privacyPendingController = privacyPendingController,
-        _onboardingPendingController = onboardingPendingController;
+        _onboardingPendingController = onboardingPendingController,
+        _mfaRequiredController = mfaRequiredController;
 
   final SecureTokenStorage _storage;
   final RefreshSession _refreshSessionUseCase;
@@ -29,6 +31,7 @@ class AuthInterceptor extends Interceptor {
   final StreamController<void> _logoutController;
   final StreamController<void> _privacyPendingController;
   final StreamController<void> _onboardingPendingController;
+  final StreamController<void> _mfaRequiredController;
 
   bool _isRefreshing = false;
   final _requestsQueue = <Map<String, dynamic>>[];
@@ -60,6 +63,11 @@ class AuthInterceptor extends Interceptor {
           return handler.next(err);
         case BackendErrorCode.onboardingPending:
           _onboardingPendingController.add(null);
+          return handler.next(err);
+        case BackendErrorCode.mfaRequired:
+          // HU-002d / AP-12: no borrar la sesión para que el usuario pueda
+          // configurar TOTP en /profile/seguridad sin cerrar sesión.
+          _mfaRequiredController.add(null);
           return handler.next(err);
         case BackendErrorCode.accountSuspended:
         case BackendErrorCode.accountDeactivated:

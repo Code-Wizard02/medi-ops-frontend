@@ -57,6 +57,28 @@ class AccountSettingsPage extends StatelessWidget {
                   ),
                 ),
                 AppDimensions.gap24,
+                _buildSection(
+                  context: context,
+                  title: 'Verificación en dos pasos (MFA)',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Activa o desactiva tu autenticador TOTP y consulta si alguna '
+                        'de tus organizaciones lo exige.',
+                        style: AppTypography.bodySmall(context)
+                            .copyWith(color: colors.textMuted),
+                      ),
+                      AppDimensions.gap12,
+                      ShadButton.outline(
+                        leading: const Icon(LucideIcons.shieldCheck, size: 16),
+                        onPressed: () => context.push('/profile/seguridad'),
+                        child: const Text('Configurar verificación en dos pasos'),
+                      ),
+                    ],
+                  ),
+                ),
+                AppDimensions.gap24,
                 const ChangePasswordFormWidget(),
                 AppDimensions.gap32,
               ],

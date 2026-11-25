@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/mfa_models.dart';
 
 sealed class AuthState extends Equatable {
   const AuthState();
@@ -60,4 +61,20 @@ final class PrivacyConsentRequired extends AuthState {
 
 final class OnboardingRequired extends AuthState {
   const OnboardingRequired();
+}
+
+/// Desafío MFA TOTP pendiente durante el inicio de sesión (HU-002d).
+final class MfaChallengeRequired extends AuthState {
+  const MfaChallengeRequired({
+    required this.challenge,
+    this.isSubmitting = false,
+    this.errorMessage,
+  });
+
+  final MfaChallenge challenge;
+  final bool isSubmitting;
+  final String? errorMessage;
+
+  @override
+  List<Object?> get props => [challenge, isSubmitting, errorMessage];
 }

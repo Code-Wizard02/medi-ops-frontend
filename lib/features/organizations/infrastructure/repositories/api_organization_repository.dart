@@ -115,6 +115,9 @@ class ApiOrganizationRepository implements OrganizationRepository {
       timeZone: orgData['timeZone'],
       taxId: orgData['taxId'],
       ownerId: orgData['ownerId'],
+      inDirectory: orgData['inDirectory'] as bool?,
+      city: orgData['city'] as String?,
+      mfaPolicy: orgData['mfaPolicy'] as String?,
       createdAt: DateTime.parse(orgData['createdAt']),
       updatedAt: orgData['updatedAt'] != null ? DateTime.parse(orgData['updatedAt']) : null,
     );

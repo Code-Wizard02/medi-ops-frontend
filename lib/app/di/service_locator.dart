@@ -17,6 +17,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/repositories/password_repository.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
 import '../../features/auth/infrastructure/repositories/api_auth_repository.dart';
+import '../../features/auth/infrastructure/repositories/mfa_repository.dart';
 import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/infrastructure/repositories/api_password_repository.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
@@ -93,9 +94,23 @@ Future<void> configureDependencies() async {
     instanceName: 'onboarding_pending_controller',
   );
 
+  final mfaRequiredController = StreamController<void>.broadcast();
+  serviceLocator.registerLazySingleton<StreamController<void>>(
+    () => mfaRequiredController,
+    instanceName: 'mfa_required_controller',
+  );
+
   serviceLocator.registerLazySingleton<AuthRepository>(
     () => ApiAuthRepository(
       client: serviceLocator<Dio>(instanceName: 'public'),
+      storage: serviceLocator<SecureTokenStorage>(),
+    ),
+  );
+
+  serviceLocator.registerLazySingleton<MfaRepository>(
+    () => MfaRepository(
+      authenticatedClient: serviceLocator<Dio>(instanceName: 'authenticated'),
+      publicClient: serviceLocator<Dio>(instanceName: 'public'),
       storage: serviceLocator<SecureTokenStorage>(),
     ),
   );
@@ -147,6 +162,8 @@ Future<void> configureDependencies() async {
           instanceName: 'privacy_pending_controller'),
       onboardingPendingController: serviceLocator<StreamController<void>>(
           instanceName: 'onboarding_pending_controller'),
+      mfaRequiredController: serviceLocator<StreamController<void>>(
+          instanceName: 'mfa_required_controller'),
     ),
   );
 
@@ -160,6 +177,7 @@ Future<void> configureDependencies() async {
       signInUseCase: serviceLocator<SignIn>(),
       signOutUseCase: serviceLocator<SignOut>(),
       getMyProfileUseCase: serviceLocator<GetMyProfile>(),
+      mfaRepository: serviceLocator<MfaRepository>(),
       logoutStream: serviceLocator<StreamController<void>>(
               instanceName: 'logout_controller')
           .stream,
