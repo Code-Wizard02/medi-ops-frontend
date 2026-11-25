@@ -3,8 +3,8 @@ import '../../../core/errors/failure.dart';
 /// Botón de pánico (Épica 8, HU-041, HU-042, Patrones §9.17).
 ///
 /// MEDI OPS no sustituye al número local de emergencias. La alerta llega a la bandeja
-/// del personal; el aviso por correo o WhatsApp todavía no existe (Épica 9) y cada
-/// destinatario queda pendiente.
+/// del personal y dispara avisos asíncronos por correo o WhatsApp a cada destinatario
+/// sin afectar el estado de la alerta (D-14, Épica 9).
 
 class PanicFailure extends Failure {
   const PanicFailure(super.message, {this.code});
@@ -36,22 +36,45 @@ const panicRecipientLabels = {
   'EMAIL': 'Correo',
 };
 
+const panicDeliveryStatusLabels = {
+  'PENDING': 'Pendiente',
+  'SENDING': 'Enviando',
+  'SENT': 'Enviado',
+  'DELIVERED': 'Entregado',
+  'READ': 'Leído',
+  'FAILED': 'Fallido',
+  'SKIPPED': 'Omitido',
+};
+
 DateTime? _date(dynamic v) => v is String && v.isNotEmpty ? DateTime.parse(v).toLocal() : null;
 
 class PanicRecipient {
-  const PanicRecipient({required this.kind, required this.delivery, this.name, this.email});
+  const PanicRecipient({
+    required this.kind,
+    required this.delivery,
+    this.name,
+    this.email,
+    this.channel,
+    this.updatedAt,
+  });
 
   factory PanicRecipient.fromJson(Map<String, dynamic> j) => PanicRecipient(
     kind: j['kind'] as String? ?? '',
     delivery: j['delivery'] as String? ?? 'PENDING',
     name: j['name'] as String?,
     email: j['email'] as String?,
+    channel: j['channel'] as String?,
+    updatedAt: _date(j['updatedAt']),
   );
 
   final String kind;
   final String delivery;
   final String? name;
   final String? email;
+  final String? channel;
+  final DateTime? updatedAt;
+
+  String get deliveryLabel => panicDeliveryStatusLabels[delivery] ?? delivery;
 
   String get label => [
     panicRecipientLabels[kind] ?? kind,

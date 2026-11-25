@@ -15,6 +15,7 @@ import '../../infrastructure/patients_repository.dart';
 import '../components/patient_dialogs.dart';
 import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
 import '../../../panic/presentation/components/panic_section.dart';
+import '../../../notifications/presentation/components/notification_preferences_section.dart';
 
 /// Mi expediente como paciente (HU-008b, HU-011a, HU-012a).
 ///
@@ -114,6 +115,12 @@ class _MyPatientPageState extends State<MyPatientPage> {
       toast(context, f.message, error: true);
       return;
     }
+    toast(
+      context,
+      channel == 'EMAIL'
+          ? 'Enviamos un código de 6 dígitos a tu correo electrónico.'
+          : 'Enviamos un código de 6 dígitos a tu WhatsApp.',
+    );
     final code = TextEditingController();
     final entered = await showShadDialog<String>(
       context: context,
@@ -121,9 +128,8 @@ class _MyPatientPageState extends State<MyPatientPage> {
         title: const Text('Verificar contacto'),
         description: Text(
           channel == 'EMAIL'
-              ? 'Escribe el código de 6 dígitos enviado a tu correo.'
-              : 'Escribe el código de 6 dígitos enviado por WhatsApp. '
-                  'El envío por WhatsApp aún no está habilitado: pide el código a tu clínica.',
+              ? 'Escribe el código de 6 dígitos que enviamos a tu correo electrónico.'
+              : 'Escribe el código de 6 dígitos que enviamos a tu WhatsApp.',
         ),
         actions: [
           ShadButton.outline(
@@ -278,6 +284,8 @@ class _MyPatientPageState extends State<MyPatientPage> {
                     ),
             ),
           AppDimensions.gap32,
+          NotificationPreferencesSection.patient(),
+          AppDimensions.gap16,
           const SubjectVitalsSection(),
           AppDimensions.gap16,
           const SubjectPrescriptionsSection(),

@@ -22,6 +22,7 @@ import '../../infrastructure/scheduling_repository.dart';
 import '../components/scheduling_widgets.dart';
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show StaffVideoRoomPanel;
+import '../../../notifications/presentation/components/appointment_notifications_timeline.dart';
 
 /// Quién soy en la organización activa, para la agenda (§9.14).
 class StaffScope {
@@ -89,10 +90,20 @@ Future<bool> openAppointment(
     appointment: full,
     events: repo.events(org, full.appointmentId),
     permissions: scope.permissionsFor(full),
-    // Épica 6: la sala de Meet de una videoconsulta (HU-034, HU-035).
-    extra: full.modality == 'VIDEOCONSULTA'
-        ? StaffVideoRoomPanel(organizationId: org, appointment: full)
-        : null,
+    // Épica 6 (sala de Meet) y Épica 9 (línea de tiempo de avisos, AP-103).
+    extra: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (full.modality == 'VIDEOCONSULTA') ...[
+          StaffVideoRoomPanel(organizationId: org, appointment: full),
+          AppDimensions.gap12,
+        ],
+        AppointmentNotificationsTimeline.staff(
+          organizationId: org,
+          appointmentId: full.appointmentId,
+        ),
+      ],
+    ),
   );
   if (choice == null || !context.mounted) return false;
   if (choice is String) {

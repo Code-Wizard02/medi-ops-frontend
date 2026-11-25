@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/network/idempotency_key.dart';
@@ -85,6 +86,36 @@ class ReferralTile extends StatelessWidget {
           if ((r.responseReason ?? '').isNotEmpty) ...[
             AppDimensions.gap4,
             Text('Motivo del rechazo: ${r.responseReason}', style: muted),
+          ],
+          if (r.whatsappRoutingUri != null) ...[
+            AppDimensions.gap8,
+            Wrap(
+              spacing: AppDimensions.space8,
+              runSpacing: AppDimensions.space4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ShadButton.outline(
+                  size: ShadButtonSize.sm,
+                  leading: const Icon(LucideIcons.messageCircle, size: 14),
+                  onPressed: () async {
+                    final ok = await launchUrl(
+                      r.whatsappRoutingUri!,
+                      mode: LaunchMode.externalApplication,
+                      webOnlyWindowName: '_blank',
+                    );
+                    if (!ok && context.mounted) {
+                      toast(context, 'No se pudo abrir WhatsApp.', error: true);
+                    }
+                  },
+                  child: const Text('Abrir en WhatsApp'),
+                ),
+                Text(
+                  'Canal externo informativo: evita compartir datos clínicos sensibles fuera de '
+                  'MEDI OPS.',
+                  style: muted,
+                ),
+              ],
+            ),
           ],
           if (actions.isNotEmpty) ...[
             AppDimensions.gap8,
