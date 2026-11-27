@@ -1,5 +1,6 @@
 import '../../../../core/result/app_result.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/mfa_models.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -14,7 +15,7 @@ class FakeAuthRepository implements AuthRepository {
   AuthSession? _session;
 
   @override
-  Future<AppResult<AuthSession>> signIn({
+  Future<AppResult<SignInOutcome>> signIn({
     required Email email,
     required Password password,
   }) async {
@@ -35,7 +36,7 @@ class FakeAuthRepository implements AuthRepository {
       expiresAt: DateTime.now().add(const Duration(hours: 1)),
     );
     _session = session;
-    return Success(session);
+    return Success(SignInAuthenticated(session));
   }
 
   @override

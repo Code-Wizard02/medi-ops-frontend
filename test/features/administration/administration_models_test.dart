@@ -37,6 +37,38 @@ void main() {
       expect(d.series.single.appointments, 2);
       expect(d.doctors.single.label, 'Médico u-doc');
       expect(d.doctors.single.occupancy, 0.3);
+      expect(d.confirmedPayments, isNull);
+    });
+
+    test('parses confirmedPayments KPI as integer or object (Épica 11)', () {
+      final asInt = Dashboard.fromJson({
+        'granularity': 'DAY',
+        'from': '2026-11-01',
+        'to': '2026-11-02',
+        'timezone': 'America/Mexico_City',
+        'appointmentsByStatus': {'CONFIRMED': 2},
+        'newPatients': 1,
+        'confirmedPayments': 4,
+        'confirmedPaymentsAmountMinor': 200000,
+        'series': const [],
+        'doctors': const [],
+      });
+      expect(asInt.confirmedPayments, 4);
+      expect(asInt.confirmedPaymentsAmountMinor, 200000);
+
+      final asObj = Dashboard.fromJson({
+        'granularity': 'DAY',
+        'from': '2026-11-01',
+        'to': '2026-11-02',
+        'timezone': 'America/Mexico_City',
+        'appointmentsByStatus': {'CONFIRMED': 2},
+        'newPatients': 1,
+        'confirmedPayments': {'count': 3, 'amountMinor': 150000},
+        'series': const [],
+        'doctors': const [],
+      });
+      expect(asObj.confirmedPayments, 3);
+      expect(asObj.confirmedPaymentsAmountMinor, 150000);
     });
 
     test('formats minutes and periods', () {

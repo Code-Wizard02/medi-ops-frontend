@@ -8,6 +8,7 @@ import '../../features/auth/presentation/pages/auth_callback_page.dart';
 import '../../features/auth/presentation/cubits/auth_state.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/mfa_security_page.dart';
 import '../../features/auth/presentation/pages/reset_password_page.dart';
 import '../../features/auth/presentation/pages/verify_email_page.dart';
 import '../../features/clinical/presentation/pages/access_inbox_page.dart';
@@ -24,7 +25,9 @@ import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
 import '../../features/patients/domain/patient_models.dart' show Guardian;
 import '../../features/patients/presentation/pages/my_patient_page.dart';
+import '../../features/patients/presentation/pages/org_directory_page.dart';
 import '../../features/patients/presentation/pages/patient_detail_page.dart';
+import '../../features/patients/presentation/pages/patient_join_requests_page.dart';
 import '../../features/patients/presentation/pages/patients_page.dart';
 import '../../features/patients/presentation/pages/represented_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
@@ -46,6 +49,17 @@ import '../../features/panic/presentation/pages/panic_inbox_page.dart';
 import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
 import '../../features/administration/presentation/pages/audit_page.dart';
 import '../../features/administration/presentation/pages/indicators_page.dart';
+import '../../features/notifications/domain/notifications_models.dart' show NotificationCaps;
+import '../../features/notifications/presentation/pages/notification_preferences_page.dart';
+import '../../features/notifications/presentation/pages/notifications_console_page.dart';
+import '../../features/organizations/presentation/cubits/organizations_cubit.dart';
+import '../../features/organizations/presentation/cubits/organizations_state.dart';
+import '../../features/payments/domain/payments_models.dart'
+    show hasAnyPaymentCapability;
+import '../../features/payments/presentation/pages/mock_checkout_page.dart';
+import '../../features/payments/presentation/pages/my_payments_page.dart';
+import '../../features/payments/presentation/pages/org_payments_page.dart';
+import '../../features/payments/presentation/pages/payment_result_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
@@ -208,6 +222,12 @@ final appRouter = GoRouter(
               builder: (context, state) => const AccountSettingsPage(),
             ),
             GoRoute(
+              path: 'seguridad',
+              builder: (context, state) => MfaSecurityPage(
+                requiredByPolicy: state.uri.queryParameters['required'] == '1',
+              ),
+            ),
+            GoRoute(
               path: 'professional-info',
               builder: (context, state) => const ProfessionalInfoPage(),
             ),
@@ -247,11 +267,19 @@ final appRouter = GoRouter(
           builder: (context, state) => const PatientsPage(),
           routes: [
             GoRoute(
+              path: 'join-requests',
+              builder: (context, state) => const PatientJoinRequestsPage(),
+            ),
+            GoRoute(
               path: ':patientId',
               builder: (context, state) =>
                   PatientDetailPage(patientId: state.pathParameters['patientId']!),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/directorio',
+          builder: (context, state) => const OrgDirectoryPage(),
         ),
         GoRoute(
           path: '/agenda',
@@ -284,6 +312,65 @@ final appRouter = GoRouter(
           path: '/auditoria',
           builder: (context, state) => const AuditTrailPage(),
         ),
+        // Épica 11: pagos electrónicos de la organización (HU-054..HU-061, D-03/D-07).
+        GoRoute(
+          path: '/pagos',
+          redirect: (context, state) {
+            final auth = _authCubit.state;
+            if (auth is! Authenticated) return null;
+            final orgState = context.read<OrganizationsCubit>().state;
+            final activeOrgId = switch (orgState) {
+              ActiveOrganizationLoaded(organizationId: final id) => id,
+              OrganizationLoaded(organization: final org) => org.id,
+              _ => auth.profile.activeOrganizationId,
+            };
+            if (activeOrgId == null) {
+              final hasAny = auth.profile.memberships.any(
+                (m) =>
+                    m.status == 'ACTIVE' &&
+                    hasAnyPaymentCapability(m.effectiveCapabilities),
+              );
+              return hasAny ? null : '/home';
+            }
+            final membership = auth.profile.memberships
+                .where(
+                  (m) => m.organizationId == activeOrgId && m.status == 'ACTIVE',
+                )
+                .firstOrNull;
+            if (membership == null ||
+                !hasAnyPaymentCapability(membership.effectiveCapabilities)) {
+              return '/home';
+            }
+            return null;
+          },
+          builder: (context, state) => OrgPaymentsPage(
+            initialTab: state.uri.queryParameters['tab'],
+            autoRefresh: state.uri.queryParameters['refresh'] == '1',
+          ),
+        ),
+        // Retorno y verificación de pago (D-18: siempre consulta estado real al servidor).
+        GoRoute(
+          path: '/pagos/resultado',
+          builder: (context, state) => PaymentResultPage(
+            paymentId: state.uri.queryParameters['paymentId'],
+            appointmentId: state.uri.queryParameters['appointmentId'],
+            patientId: state.uri.queryParameters['patientId'],
+          ),
+        ),
+        // Auxiliar de desarrollo cuando PAYMENT_PROVIDER=mock.
+        GoRoute(
+          path: '/pagos/mock-checkout',
+          builder: (context, state) => MockCheckoutPage(
+            paymentId: state.uri.queryParameters['paymentId'],
+            appointmentId: state.uri.queryParameters['appointmentId'],
+            patientId: state.uri.queryParameters['patientId'],
+          ),
+        ),
+        // Historial de pagos del paciente o tutor como pagador (HU-058).
+        GoRoute(
+          path: '/mis-pagos',
+          builder: (context, state) => const MyPaymentsPage(),
+        ),
         GoRoute(
           path: '/clinical/my-patients',
           builder: (context, state) => const MyPatientsPage(),
@@ -306,6 +393,40 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/interconsultas',
           builder: (context, state) => const ReferralsInboxPage(),
+        ),
+        GoRoute(
+          path: '/notificaciones',
+          redirect: (context, state) {
+            if (state.uri.path != '/notificaciones') return null;
+            final auth = _authCubit.state;
+            if (auth is! Authenticated) return null;
+            final orgState = context.read<OrganizationsCubit>().state;
+            final activeOrgId = switch (orgState) {
+              ActiveOrganizationLoaded(organizationId: final id) => id,
+              OrganizationLoaded(organization: final org) => org.id,
+              _ => auth.profile.activeOrganizationId,
+            };
+            final canRead = activeOrgId == null
+                ? auth.profile.memberships.any(
+                    (m) =>
+                        m.status == 'ACTIVE' &&
+                        m.effectiveCapabilities.contains(NotificationCaps.read),
+                  )
+                : (auth.profile.memberships
+                          .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
+                          .firstOrNull
+                          ?.effectiveCapabilities
+                          .contains(NotificationCaps.read) ??
+                      false);
+            return canRead ? null : '/home';
+          },
+          builder: (context, state) => const NotificationsConsolePage(),
+          routes: [
+            GoRoute(
+              path: 'preferencias',
+              builder: (context, state) => const NotificationPreferencesPage(),
+            ),
+          ],
         ),
       ],
     ),

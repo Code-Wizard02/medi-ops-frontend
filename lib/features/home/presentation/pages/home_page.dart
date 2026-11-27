@@ -113,18 +113,25 @@ class _HomeView extends HookWidget {
             'Tu membresía en ${org.name} está ${_statusLabel(org.status)}.\nElige otra organización o contacta a su administrador.',
       );
     }
-    bool hasCapability(String cap) {
-      if (org == null) {
-        return cap == 'MANAGE_APPOINTMENTS' ||
-            cap == 'MANAGE_PATIENTS' ||
-            cap == 'VIEW_MEDICAL_RECORDS';
-      }
-      final membership = authState.profile.memberships
-          .where((m) => m.organizationId == org.organizationId)
-          .firstOrNull;
-      if (membership == null) return false;
-      return membership.hasCapability(cap);
-    }
+    final caps = org?.effectiveCapabilities ?? const <String>[];
+    final governs =
+        org?.governanceRole == 'OWNER' || org?.governanceRole == 'ADMIN';
+    final isDoctor = org?.operationalRole == 'DOCTOR';
+    final independent = org == null && authState.profile.doctorProfile != null;
+
+    // Capacidades efectivas sin atajos de gobierno hacia módulos clínicos (D-03/D-07).
+    final canAgenda =
+        independent ||
+        isDoctor ||
+        caps.contains('appointments.manage') ||
+        caps.contains('org.admin');
+    final canPatients =
+        independent ||
+        caps.contains('patients.read') ||
+        caps.contains('patients.write') ||
+        governs;
+    final canClinical = independent || isDoctor;
+    final canJoinRequests = caps.contains('patients.write');
 
     return SingleChildScrollView(
       padding: AppDimensions.paddingPage,
@@ -150,40 +157,44 @@ class _HomeView extends HookWidget {
           AppDimensions.gap32,
 
           // ── Quick Actions Grid ──
-          if (hasCapability('MANAGE_APPOINTMENTS') ||
-              hasCapability('MANAGE_PATIENTS') ||
-              hasCapability('VIEW_MEDICAL_RECORDS'))
+          if (canAgenda || canPatients || canClinical || canJoinRequests) ...[
             Text('Acciones rápidas',
                 style: AppTypography.labelLarge(context).copyWith(
                   color: colors.textMuted,
                 )),
-          AppDimensions.gap16,
-          Wrap(
-            spacing: AppDimensions.space12,
-            runSpacing: AppDimensions.space12,
-            children: [
-              if (hasCapability('MANAGE_APPOINTMENTS'))
-                _QuickAction(
-                  icon: LucideIcons.calendarPlus,
-                  label: 'Nueva Cita',
-                  onTap: () => ShadToaster.of(context)
-                      .show(const ShadToast(title: Text('Próximamente'))),
-                ),
-              if (hasCapability('MANAGE_PATIENTS'))
-                _QuickAction(
-                  icon: LucideIcons.userPlus,
-                  label: 'Pacientes',
-                  onTap: () => context.go('/patients'),
-                ),
-              if (hasCapability('VIEW_MEDICAL_RECORDS'))
-                _QuickAction(
-                  icon: LucideIcons.fileText,
-                  label: 'Expediente',
-                  onTap: () => ShadToaster.of(context)
-                      .show(const ShadToast(title: Text('Próximamente'))),
-                ),
-            ],
-          ),
+            AppDimensions.gap16,
+            Wrap(
+              spacing: AppDimensions.space12,
+              runSpacing: AppDimensions.space12,
+              children: [
+                if (canAgenda)
+                  _QuickAction(
+                    icon: LucideIcons.calendarPlus,
+                    label: 'Nueva Cita',
+                    onTap: () => context.go('/agenda'),
+                  ),
+                if (canPatients)
+                  _QuickAction(
+                    icon: LucideIcons.userPlus,
+                    label: 'Pacientes',
+                    onTap: () => context.go('/patients'),
+                  ),
+                if (canClinical)
+                  _QuickAction(
+                    icon: LucideIcons.fileText,
+                    label: 'Expediente',
+                    onTap: () =>
+                        context.go(isDoctor ? '/clinical/my-patients' : '/patients'),
+                  ),
+                if (canJoinRequests)
+                  _QuickAction(
+                    icon: LucideIcons.inbox,
+                    label: 'Solicitudes de alta',
+                    onTap: () => context.go('/patients/join-requests'),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -285,6 +296,15 @@ class _HomeView extends HookWidget {
                 color: colors.textMuted,
               ),
             ),
+            if (authState is Authenticated &&
+                authState.profile.memberships.isEmpty) ...[
+              AppDimensions.gap24,
+              ShadButton(
+                leading: const Icon(LucideIcons.search, size: 16),
+                onPressed: () => context.go('/directorio'),
+                child: const Text('Buscar clínicas en el directorio'),
+              ),
+            ],
           ],
         ),
       ),

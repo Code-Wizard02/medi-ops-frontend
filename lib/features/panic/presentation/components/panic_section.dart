@@ -313,8 +313,8 @@ class PanicResultDialog extends StatelessWidget {
             Text(outcome.disclaimer, style: AppTypography.bodyMedium(context)),
             AppDimensions.gap8,
             Text(
-              'Los avisos por correo o WhatsApp todavía no están disponibles: tus tutores y '
-              'los contactos de la organización no reciben un mensaje fuera de la app.',
+              'Se enviarán avisos por correo o WhatsApp a tus tutores y contactos configurados '
+              'según sus preferencias. El envío es informativo y no sustituye al 911.',
               style: muted,
             ),
           ],

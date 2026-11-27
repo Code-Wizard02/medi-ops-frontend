@@ -33,24 +33,50 @@ const appointmentStatusOrder = [
   'CANCELLED',
 ];
 
+(int?, int?) _parseConfirmedPayments(Map<String, dynamic> j) {
+  final raw = j['confirmedPayments'];
+  if (raw is num) {
+    final amount =
+        (j['confirmedPaymentsAmountMinor'] as num?)?.toInt() ??
+        (j['confirmedAmountMinor'] as num?)?.toInt();
+    return (raw.toInt(), amount);
+  }
+  if (raw is Map<String, dynamic>) {
+    final count = (raw['count'] as num?)?.toInt();
+    final amount =
+        (raw['amountMinor'] as num?)?.toInt() ??
+        (raw['montoConfirmado'] as num?)?.toInt();
+    return (count, amount);
+  }
+  return (null, null);
+}
+
 class DashboardPeriodRow {
   const DashboardPeriodRow({
     required this.period,
     required this.appointmentsByStatus,
     required this.newPatients,
+    this.confirmedPayments,
+    this.confirmedPaymentsAmountMinor,
   });
 
-  factory DashboardPeriodRow.fromJson(Map<String, dynamic> j) =>
-      DashboardPeriodRow(
-        period: j['period'] as String? ?? '',
-        appointmentsByStatus: _counts(j['appointmentsByStatus']),
-        newPatients: (j['newPatients'] as num?)?.toInt() ?? 0,
-      );
+  factory DashboardPeriodRow.fromJson(Map<String, dynamic> j) {
+    final (cpCount, cpAmount) = _parseConfirmedPayments(j);
+    return DashboardPeriodRow(
+      period: j['period'] as String? ?? '',
+      appointmentsByStatus: _counts(j['appointmentsByStatus']),
+      newPatients: (j['newPatients'] as num?)?.toInt() ?? 0,
+      confirmedPayments: cpCount,
+      confirmedPaymentsAmountMinor: cpAmount,
+    );
+  }
 
   /// AAAA-MM-DD o AAAA-MM.
   final String period;
   final Map<String, int> appointmentsByStatus;
   final int newPatients;
+  final int? confirmedPayments;
+  final int? confirmedPaymentsAmountMinor;
 
   int get appointments => appointmentsByStatus.values.fold(0, (a, b) => a + b);
 }
@@ -96,24 +122,31 @@ class Dashboard {
     required this.newPatients,
     required this.series,
     required this.doctors,
+    this.confirmedPayments,
+    this.confirmedPaymentsAmountMinor,
   });
 
-  factory Dashboard.fromJson(Map<String, dynamic> j) => Dashboard(
-    granularity: j['granularity'] as String? ?? 'DAY',
-    from: j['from'] as String? ?? '',
-    to: j['to'] as String? ?? '',
-    timezone: j['timezone'] as String? ?? '',
-    appointmentsByStatus: _counts(j['appointmentsByStatus']),
-    newPatients: (j['newPatients'] as num?)?.toInt() ?? 0,
-    series: [
-      for (final r in (j['series'] as List<dynamic>? ?? const []))
-        DashboardPeriodRow.fromJson(r as Map<String, dynamic>),
-    ],
-    doctors: [
-      for (final d in (j['doctors'] as List<dynamic>? ?? const []))
-        DoctorOccupancy.fromJson(d as Map<String, dynamic>),
-    ],
-  );
+  factory Dashboard.fromJson(Map<String, dynamic> j) {
+    final (cpCount, cpAmount) = _parseConfirmedPayments(j);
+    return Dashboard(
+      granularity: j['granularity'] as String? ?? 'DAY',
+      from: j['from'] as String? ?? '',
+      to: j['to'] as String? ?? '',
+      timezone: j['timezone'] as String? ?? '',
+      appointmentsByStatus: _counts(j['appointmentsByStatus']),
+      newPatients: (j['newPatients'] as num?)?.toInt() ?? 0,
+      series: [
+        for (final r in (j['series'] as List<dynamic>? ?? const []))
+          DashboardPeriodRow.fromJson(r as Map<String, dynamic>),
+      ],
+      doctors: [
+        for (final d in (j['doctors'] as List<dynamic>? ?? const []))
+          DoctorOccupancy.fromJson(d as Map<String, dynamic>),
+      ],
+      confirmedPayments: cpCount,
+      confirmedPaymentsAmountMinor: cpAmount,
+    );
+  }
 
   final String granularity;
   final String from;
@@ -123,6 +156,10 @@ class Dashboard {
   final int newPatients;
   final List<DashboardPeriodRow> series;
   final List<DoctorOccupancy> doctors;
+
+  /// KPI de pagos confirmados de la Épica 11 (`PAGOS_CONFIRMADOS`, cuando el servidor lo incluye).
+  final int? confirmedPayments;
+  final int? confirmedPaymentsAmountMinor;
 
   int get appointments => appointmentsByStatus.values.fold(0, (a, b) => a + b);
   int count(String status) => appointmentsByStatus[status] ?? 0;
@@ -253,6 +290,12 @@ const auditActionLabels = {
   'CapabilityDenied': 'Capacidad denegada',
   'OrganizationActionDenied': 'Acción de gobierno denegada',
   'AuditExported': 'Auditoría exportada',
+  'PaymentSettingsUpdated': 'Configuración de cobros actualizada',
+  'PaymentCreated': 'Cobro generado',
+  'PaymentConfirmed': 'Pago confirmado',
+  'PaymentRefundRequested': 'Reembolso solicitado',
+  'PaymentRefunded': 'Pago reembolsado',
+  'PaymentReconciled': 'Pago conciliado manualmente',
 };
 
 String auditActionLabel(String action) => auditActionLabels[action] ?? action;

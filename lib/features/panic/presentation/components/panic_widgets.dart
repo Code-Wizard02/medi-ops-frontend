@@ -7,6 +7,25 @@ import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../domain/panic_models.dart';
 
+class PanicDeliveryBadge extends StatelessWidget {
+  const PanicDeliveryBadge(this.delivery, {super.key});
+
+  final String delivery;
+
+  @override
+  Widget build(BuildContext context) => StatusBadge(
+    label: panicDeliveryStatusLabels[delivery] ?? delivery,
+    type: switch (delivery) {
+      'DELIVERED' || 'READ' => StatusType.success,
+      'SENT' || 'SENDING' => StatusType.info,
+      'FAILED' => StatusType.error,
+      'PENDING' => StatusType.warning,
+      _ => StatusType.neutral,
+    },
+    showDot: false,
+  );
+}
+
 class PanicStatusBadge extends StatelessWidget {
   const PanicStatusBadge(this.status, {super.key});
 
@@ -139,12 +158,27 @@ class StaffAlertCard extends StatelessWidget {
               '${alert.acknowledgeNote != null ? ': ${alert.acknowledgeNote}' : ''}',
             ),
           if (alert.recipients.isNotEmpty) ...[
+            AppDimensions.gap8,
+            Text('Avisos a destinatarios', style: AppTypography.labelMedium(context)),
             AppDimensions.gap4,
-            Text(
-              'Avisos fuera de la app: pendientes (correo y WhatsApp aún no disponibles)',
-              style: muted,
-            ),
-            for (final r in alert.recipients) Text('• ${r.label}', style: muted),
+            for (final r in alert.recipients)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppDimensions.space4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        r.channel != null && r.channel!.isNotEmpty
+                            ? '• ${r.label} (${r.channel == 'WHATSAPP' ? 'WhatsApp' : 'Correo'})'
+                            : '• ${r.label}',
+                        style: muted,
+                      ),
+                    ),
+                    AppDimensions.hGap8,
+                    PanicDeliveryBadge(r.delivery),
+                  ],
+                ),
+              ),
           ],
           if (actions.isNotEmpty) ...[
             AppDimensions.gap12,

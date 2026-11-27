@@ -23,9 +23,9 @@ import '../components/panic_widgets.dart';
 
 /// Bandeja de alertas de pánico del tenant (HU-042, AP-95, AP-96).
 ///
-/// Sólo la ve quien tiene `panicAlerts.manage`; el servidor lo vuelve a comprobar. Mientras
-/// no exista el envío por correo o WhatsApp (Épica 9), esta bandeja es el aviso al
-/// personal: se refresca sola cada 20 segundos.
+/// Sólo la ve quien tiene `panicAlerts.manage`; el servidor lo vuelve a comprobar. La
+/// bandeja se refresca sola cada 20 segundos y refleja el estado real de los avisos
+/// enviados por correo o WhatsApp a cada destinatario (D-14, Épica 9).
 class PanicInboxPage extends StatelessWidget {
   const PanicInboxPage({super.key});
 
@@ -304,10 +304,9 @@ class _RecipientsCardState extends State<_RecipientsCard> {
           ),
           AppDimensions.gap4,
           Text(
-            'Además de los tutores con «Recibir notificaciones», cada alerta guarda a estos '
-            'miembros y correos (hasta 10 y 5). El envío por correo o WhatsApp todavía no '
-            'existe: hoy quedan registrados como pendientes. Ser destinatario no da acceso a '
-            'esta bandeja.',
+            'Además de los tutores con «Recibir notificaciones», cada alerta notifica a estos '
+            'miembros y correos (hasta 10 y 5) por correo o WhatsApp de forma asíncrona, sin '
+            'afectar el estado de la alerta. Ser destinatario no da acceso a esta bandeja.',
             style: muted,
           ),
           AppDimensions.gap12,

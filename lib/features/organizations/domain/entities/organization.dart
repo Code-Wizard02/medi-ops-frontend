@@ -9,6 +9,9 @@ class Organization extends Equatable {
     this.timeZone,
     this.taxId,
     this.ownerId,
+    this.inDirectory,
+    this.city,
+    this.mfaPolicy,
     required this.createdAt,
     this.updatedAt,
   });
@@ -20,6 +23,9 @@ class Organization extends Equatable {
   final String? timeZone;
   final String? taxId;
   final String? ownerId;
+  final bool? inDirectory;
+  final String? city;
+  final String? mfaPolicy;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -32,6 +38,9 @@ class Organization extends Equatable {
         timeZone,
         taxId,
         ownerId,
+        inDirectory,
+        city,
+        mfaPolicy,
         createdAt,
         updatedAt,
       ];

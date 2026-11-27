@@ -1,15 +1,21 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  MediOps frontend - lanza el build de Amplify al hacer push a la rama del repo
-  CodeCommit. Reemplaza el trigger nativo de Amplify, cuyo tema SNS
-  (amplify_codecommit_topic) se borro: EventBridge escucha el push e invoca una Lambda
-  que llama a amplify:StartJob con el commit del push.
+  MediOps frontend (Épica 12, HU-062..HU-066) - lanza el build de Amplify al hacer push a
+  la rama del entorno (dev, qa, prod) en CodeCommit. Reemplaza el trigger nativo de Amplify,
+  cuyo tema SNS (amplify_codecommit_topic) se borro: EventBridge escucha el push e invoca una
+  Lambda que llama a amplify:StartJob con el commit del push.
+
+  Despliegue por entorno en us-east-1 (perfil mediops):
+    dev:  --parameter-overrides Entorno=dev  Rama=dev
+    qa:   --parameter-overrides Entorno=qa   Rama=qa
+    prod: --parameter-overrides Entorno=prod Rama=main RamaAmplify=main
 
 Parameters:
   Entorno:
     Type: String
-    AllowedValues: [dev, prod]
+    AllowedValues: [dev, qa, prod]
     Default: dev
+    Description: Entorno de despliegue del frontend (dev, qa o prod).
   AppId:
     Type: String
     Default: d2k78a1p6685mb
@@ -17,10 +23,19 @@ Parameters:
   NombreRepositorio:
     Type: String
     Default: medi-ops-frontend
+    Description: Nombre del repositorio CodeCommit en us-east-1.
   Rama:
     Type: String
     Default: dev
-    Description: Rama de CodeCommit cuyo push dispara el build (la misma rama de Amplify).
+    Description: Rama de CodeCommit cuyo push dispara el build (p. ej. dev, qa o main).
+  RamaAmplify:
+    Type: String
+    Default: ''
+    Description: >
+      Opcional. Rama destino en Amplify si difiere de Rama; si se deja vacía se usa Rama.
+
+Conditions:
+  UsaRamaAmplifyExplicita: !Not [!Equals [!Ref RamaAmplify, '']]
 
 Resources:
   StartBuildRole:
@@ -42,7 +57,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: amplify:StartJob
-                Resource: !Sub arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AppId}/branches/${Rama}/jobs/*
+                Resource: !Sub
+                  - arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AppId}/branches/${TargetBranch}/jobs/*
+                  - TargetBranch: !If [UsaRamaAmplifyExplicita, !Ref RamaAmplify, !Ref Rama]
       Tags:
         - { Key: proyecto, Value: mediops }
         - { Key: entorno, Value: !Ref Entorno }
@@ -51,7 +68,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: !Sub mediops-frontend-build-${Entorno}
-      Description: Lanza el build de Amplify del commit que llego a la rama (EventBridge)
+      Description: !Sub Lanza el build de Amplify (${Entorno}) del commit recibido por EventBridge
       Runtime: python3.13
       Architectures: [arm64]
       Handler: index.handler
@@ -61,7 +78,8 @@ Resources:
       Environment:
         Variables:
           APP_ID: !Ref AppId
-          BRANCH: !Ref Rama
+          BRANCH: !If [UsaRamaAmplifyExplicita, !Ref RamaAmplify, !Ref Rama]
+          ENVIRONMENT: !Ref Entorno
       Code:
         ZipFile: |
           import os
@@ -74,13 +92,26 @@ Resources:
           def handler(event, context):
               detail = event.get("detail") or {}
               commit = detail.get("commitId")
-              params = {"appId": os.environ["APP_ID"], "branchName": os.environ["BRANCH"],
-                        "jobType": "RELEASE"}
+              params = {
+                  "appId": os.environ["APP_ID"],
+                  "branchName": os.environ["BRANCH"],
+                  "jobType": "RELEASE",
+              }
               if commit:
                   params["commitId"] = commit
-                  params["jobReason"] = f"Push a {os.environ['BRANCH']} ({commit[:7]})"
+                  params["jobReason"] = (
+                      f"[{os.environ.get('ENVIRONMENT', 'dev')}] "
+                      f"Push a {os.environ['BRANCH']} ({commit[:7]})"
+                  )
               job = amplify.start_job(**params)["jobSummary"]
-              print({"jobId": job["jobId"], "commitId": commit})
+              print(
+                  {
+                      "environment": os.environ.get("ENVIRONMENT"),
+                      "branch": os.environ["BRANCH"],
+                      "jobId": job["jobId"],
+                      "commitId": commit,
+                  }
+              )
               return job["jobId"]
       Tags:
         - { Key: proyecto, Value: mediops }
@@ -90,7 +121,7 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       Name: !Sub mediops-frontend-build-${Entorno}
-      Description: Lanza el build de Amplify cuando cambia la rama configurada del frontend
+      Description: !Sub Lanza el build de Amplify (${Entorno}) cuando cambia la rama configurada del frontend
       EventPattern:
         source:
           - aws.codecommit
@@ -123,6 +154,12 @@ Resources:
       SourceArn: !GetAtt PushRule.Arn
 
 Outputs:
+  EntornoDespliegue:
+    Value: !Ref Entorno
+  RamaCodeCommit:
+    Value: !Ref Rama
+  RamaAmplifyDestino:
+    Value: !If [UsaRamaAmplifyExplicita, !Ref RamaAmplify, !Ref Rama]
   Regla:
     Value: !Ref PushRule
   Funcion:

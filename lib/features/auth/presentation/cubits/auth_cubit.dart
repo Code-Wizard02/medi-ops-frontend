@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/errors/backend_error_code.dart';
 import '../../../../core/usecases/use_case.dart';
 import '../../../profile/application/use_cases/get_my_profile.dart';
 import '../../../profile/domain/entities/user_profile.dart';
@@ -9,9 +10,11 @@ import '../../application/use_cases/get_current_session.dart';
 import '../../application/use_cases/sign_in.dart';
 import '../../application/use_cases/sign_out.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/mfa_models.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/password.dart';
+import '../../infrastructure/repositories/mfa_repository.dart';
 import '../utils/auth_failure_mapper.dart';
 import 'auth_state.dart';
 
@@ -21,6 +24,7 @@ class AuthCubit extends Cubit<AuthState> {
     required SignIn signInUseCase,
     required SignOut signOutUseCase,
     required GetMyProfile getMyProfileUseCase,
+    required MfaRepository mfaRepository,
     required Stream<void> logoutStream,
     required Stream<void> privacyPendingStream,
     required Stream<void> onboardingPendingStream,
@@ -28,6 +32,7 @@ class AuthCubit extends Cubit<AuthState> {
         _signInUseCase = signInUseCase,
         _signOutUseCase = signOutUseCase,
         _getMyProfileUseCase = getMyProfileUseCase,
+        _mfaRepository = mfaRepository,
         super(const AuthInitial()) {
     _logoutSubscription = logoutStream.listen((_) {
       emit(const Unauthenticated());
@@ -44,6 +49,7 @@ class AuthCubit extends Cubit<AuthState> {
   final SignIn _signInUseCase;
   final SignOut _signOutUseCase;
   final GetMyProfile _getMyProfileUseCase;
+  final MfaRepository _mfaRepository;
   late final StreamSubscription<void> _logoutSubscription;
   late final StreamSubscription<void> _privacySubscription;
   late final StreamSubscription<void> _onboardingSubscription;
@@ -94,8 +100,13 @@ class AuthCubit extends Cubit<AuthState> {
     );
 
     result.fold(
-      (session) async {
-        await _fetchProfileAndEmitState(session);
+      (outcome) async {
+        switch (outcome) {
+          case SignInAuthenticated(session: final session):
+            await _fetchProfileAndEmitState(session);
+          case SignInMfaChallenge(challenge: final challenge):
+            emit(MfaChallengeRequired(challenge: challenge));
+        }
       },
       (failure) {
         if (failure is AccountNotVerifiedFailure) {
@@ -109,6 +120,62 @@ class AuthCubit extends Cubit<AuthState> {
         }
       },
     );
+  }
+
+  /// Completa el desafío `SOFTWARE_TOKEN_MFA` durante el inicio de sesión (HU-002d).
+  Future<void> verifyMfaChallenge({required String code}) async {
+    final current = state;
+    if (current is! MfaChallengeRequired) return;
+
+    final trimmed = code.trim();
+    if (!isValidTotpCode(trimmed)) {
+      emit(
+        MfaChallengeRequired(
+          challenge: current.challenge,
+          errorMessage: 'Ingresa un código numérico de 6 dígitos.',
+        ),
+      );
+      return;
+    }
+
+    emit(
+      MfaChallengeRequired(
+        challenge: current.challenge,
+        isSubmitting: true,
+      ),
+    );
+
+    final result = await _mfaRepository.respondToChallenge(
+      email: current.challenge.email,
+      challengeSession: current.challenge.challengeSession,
+      code: trimmed,
+    );
+
+    result.fold(
+      (session) async {
+        await _fetchProfileAndEmitState(session);
+      },
+      (failure) {
+        final codeStr = failure is MfaFailure ? failure.code : null;
+        if (codeStr == BackendErrorCode.mfaChallengeExpired) {
+          emit(AuthFailureState(failure.message));
+        } else {
+          emit(
+            MfaChallengeRequired(
+              challenge: current.challenge,
+              errorMessage: failure.message,
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  /// Cancela un desafío MFA en curso y regresa al formulario de correo y contraseña.
+  void cancelMfaChallenge() {
+    if (state is MfaChallengeRequired) {
+      emit(const Unauthenticated());
+    }
   }
 
   /// Sesión obtenida fuera del formulario, p. ej. al regresar de Google (HU-001a).

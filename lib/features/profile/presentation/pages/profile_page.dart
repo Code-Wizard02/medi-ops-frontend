@@ -94,6 +94,13 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Mis pagos',
+                subtitle: 'Historial de pagos electrónicos, recibos y reembolsos',
+                icon: LucideIcons.creditCard,
+                onTap: () => context.push('/mis-pagos'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis representados',
                 subtitle: 'Pacientes que represento y lo que puedo hacer por ellos',
                 icon: LucideIcons.users,
@@ -101,10 +108,24 @@ class _ProfileView extends StatelessWidget {
               ),
               AppDimensions.gap16,
               _MenuContainer(
+                title: 'Directorio de clínicas',
+                subtitle: 'Busca organizaciones y consulta tus solicitudes de alta',
+                icon: LucideIcons.building2,
+                onTap: () => context.push('/directorio'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
                 title: 'Mis invitaciones',
                 subtitle: 'Invitaciones recibidas para unirte a un equipo',
                 icon: LucideIcons.mailOpen,
                 onTap: () => context.push('/profile/invitations'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
+                title: 'Notificaciones y WhatsApp',
+                subtitle: 'Canales de aviso, consentimiento de WhatsApp y recordatorios',
+                icon: LucideIcons.bell,
+                onTap: () => context.push('/notificaciones/preferencias'),
               ),
               AppDimensions.gap16,
               _MenuContainer(
@@ -119,6 +140,13 @@ class _ProfileView extends StatelessWidget {
                 subtitle: 'Tema, colores e idioma',
                 icon: LucideIcons.palette,
                 onTap: () => context.push('/profile/appearance-settings'),
+              ),
+              AppDimensions.gap16,
+              _MenuContainer(
+                title: 'Seguridad y verificación en dos pasos',
+                subtitle: 'Configura tu autenticador TOTP (2FA) y revisa requisitos',
+                icon: LucideIcons.keyRound,
+                onTap: () => context.push('/profile/seguridad'),
               ),
               AppDimensions.gap16,
               _MenuContainer(

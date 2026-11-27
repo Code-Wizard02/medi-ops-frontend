@@ -84,11 +84,11 @@ class _SubjectHomeState extends State<SubjectHome> {
             style: muted,
           ),
           AppDimensions.gap16,
-          if (mine != null) ...[
-            Wrap(
-              spacing: AppDimensions.space12,
-              runSpacing: AppDimensions.space12,
-              children: [
+          Wrap(
+            spacing: AppDimensions.space12,
+            runSpacing: AppDimensions.space12,
+            children: [
+              if (mine != null) ...[
                 _Shortcut(
                   icon: LucideIcons.fileHeart,
                   title: 'Mi expediente',
@@ -103,10 +103,22 @@ class _SubjectHomeState extends State<SubjectHome> {
                       : 'Próxima: ${formatDay(next.date)} a las ${next.time}',
                   onTap: () => context.go('/citas'),
                 ),
+                _Shortcut(
+                  icon: LucideIcons.creditCard,
+                  title: 'Mis pagos',
+                  subtitle: 'Historial y estado de tus pagos',
+                  onTap: () => context.go('/mis-pagos'),
+                ),
               ],
-            ),
-            AppDimensions.gap16,
-          ],
+              _Shortcut(
+                icon: LucideIcons.building2,
+                title: 'Directorio de clínicas',
+                subtitle: 'Busca organizaciones y solicita tu alta',
+                onTap: () => context.go('/directorio'),
+              ),
+            ],
+          ),
+          AppDimensions.gap16,
           if (represented.isNotEmpty) ...[
             Text('Personas que representas', style: AppTypography.heading3(context)),
             AppDimensions.gap8,

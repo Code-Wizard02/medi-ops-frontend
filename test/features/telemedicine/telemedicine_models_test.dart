@@ -66,4 +66,20 @@ void main() {
     expect(r.conclusion, 'Control en 6 meses.');
     expect(referralStatusLabels.keys, containsAll(['PENDING', 'ACCEPTED', 'CLOSED', 'EXPIRED']));
   });
+
+  test('una interconsulta expone whatsappRoutingUri seguro sólo para enlaces https (Épica 9)', () {
+    final withWa = Referral.fromJson({
+      'referralId': 'ref_1',
+      'whatsappRoutingUrl': 'https://wa.me/525512345678',
+    });
+    final unsafe = Referral.fromJson({
+      'referralId': 'ref_2',
+      'whatsappRoutingUrl': 'javascript:alert(1)',
+    });
+    final withoutWa = Referral.fromJson({'referralId': 'ref_3'});
+
+    expect(withWa.whatsappRoutingUri, Uri.parse('https://wa.me/525512345678'));
+    expect(unsafe.whatsappRoutingUri, isNull);
+    expect(withoutWa.whatsappRoutingUri, isNull);
+  });
 }

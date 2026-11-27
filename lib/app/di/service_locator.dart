@@ -17,6 +17,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/repositories/password_repository.dart';
 import '../../features/auth/infrastructure/datasources/secure_token_storage.dart';
 import '../../features/auth/infrastructure/repositories/api_auth_repository.dart';
+import '../../features/auth/infrastructure/repositories/mfa_repository.dart';
 import '../../features/auth/infrastructure/federated/google_sign_in_service.dart';
 import '../../features/auth/infrastructure/repositories/api_password_repository.dart';
 import '../../features/auth/presentation/cubits/auth_cubit.dart';
@@ -29,6 +30,8 @@ import '../../features/prescriptions/di/register_dependencies.dart';
 import '../../features/panic/di/register_dependencies.dart';
 import '../../features/telemedicine/di/register_dependencies.dart';
 import '../../features/administration/di/register_dependencies.dart';
+import '../../features/notifications/di/register_dependencies.dart';
+import '../../features/payments/di/register_dependencies.dart';
 import '../../features/doctors/di/register_dependencies.dart';
 import '../../features/home/di/register_dependencies.dart';
 import '../../features/invitations/di/register_dependencies.dart';
@@ -60,6 +63,8 @@ Future<void> configureDependencies() async {
   configurePanicDependencies(serviceLocator);
   configureTelemedicineDependencies(serviceLocator);
   configureAdministrationDependencies(serviceLocator);
+  configureNotificationsDependencies(serviceLocator);
+  configurePaymentsDependencies(serviceLocator);
 
   final prefs = await SharedPreferences.getInstance();
   serviceLocator.registerLazySingleton<SharedPreferences>(() => prefs);
@@ -89,9 +94,23 @@ Future<void> configureDependencies() async {
     instanceName: 'onboarding_pending_controller',
   );
 
+  final mfaRequiredController = StreamController<void>.broadcast();
+  serviceLocator.registerLazySingleton<StreamController<void>>(
+    () => mfaRequiredController,
+    instanceName: 'mfa_required_controller',
+  );
+
   serviceLocator.registerLazySingleton<AuthRepository>(
     () => ApiAuthRepository(
       client: serviceLocator<Dio>(instanceName: 'public'),
+      storage: serviceLocator<SecureTokenStorage>(),
+    ),
+  );
+
+  serviceLocator.registerLazySingleton<MfaRepository>(
+    () => MfaRepository(
+      authenticatedClient: serviceLocator<Dio>(instanceName: 'authenticated'),
+      publicClient: serviceLocator<Dio>(instanceName: 'public'),
       storage: serviceLocator<SecureTokenStorage>(),
     ),
   );
@@ -143,6 +162,8 @@ Future<void> configureDependencies() async {
           instanceName: 'privacy_pending_controller'),
       onboardingPendingController: serviceLocator<StreamController<void>>(
           instanceName: 'onboarding_pending_controller'),
+      mfaRequiredController: serviceLocator<StreamController<void>>(
+          instanceName: 'mfa_required_controller'),
     ),
   );
 
@@ -156,6 +177,7 @@ Future<void> configureDependencies() async {
       signInUseCase: serviceLocator<SignIn>(),
       signOutUseCase: serviceLocator<SignOut>(),
       getMyProfileUseCase: serviceLocator<GetMyProfile>(),
+      mfaRepository: serviceLocator<MfaRepository>(),
       logoutStream: serviceLocator<StreamController<void>>(
               instanceName: 'logout_controller')
           .stream,

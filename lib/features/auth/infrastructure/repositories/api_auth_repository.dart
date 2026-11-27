@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/mfa_models.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/errors/auth_failure.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -23,7 +24,7 @@ class ApiAuthRepository implements AuthRepository {
   final SecureTokenStorage _storage;
 
   @override
-  Future<AppResult<AuthSession>> signIn({
+  Future<AppResult<SignInOutcome>> signIn({
     required Email email,
     required Password password,
   }) async {
@@ -39,6 +40,15 @@ class ApiAuthRepository implements AuthRepository {
       final data = response.data;
       if (data == null) {
         return const FailureResult(ServerFailure());
+      }
+
+      // HU-002d: desafío MFA TOTP cuando el usuario tiene 2FA activo.
+      if (data['mfaRequired'] == true) {
+        final challenge = MfaChallenge.fromJson(data, email: email.value);
+        if (challenge.challengeSession.isEmpty) {
+          return const FailureResult(ServerFailure());
+        }
+        return Success(SignInMfaChallenge(challenge));
       }
 
       final userData = data['user'] as Map<String, dynamic>;
@@ -63,7 +73,7 @@ class ApiAuthRepository implements AuthRepository {
 
       await _storage.saveSession(session);
 
-      return Success(session);
+      return Success(SignInAuthenticated(session));
     } on DioException catch (e) {
       log('DioException en signIn: ${e.message}',
           name: 'ApiAuthRepository', error: e);

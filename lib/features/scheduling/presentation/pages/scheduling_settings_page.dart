@@ -314,7 +314,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
             onChanged: (v) => setState(() => _paid = v),
             label: const Text('Exige pago'),
             sublabel: const Text(
-              'La cita nace con pago pendiente; el cobro llega con la Épica 11.',
+              'La cita nace con pago pendiente y se confirma automáticamente al aprobarse el cobro electrónico.',
             ),
           ),
           if (_paid) ...[

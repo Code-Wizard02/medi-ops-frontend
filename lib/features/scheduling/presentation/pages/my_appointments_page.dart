@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
@@ -12,8 +13,11 @@ import '../../../patients/presentation/components/patient_dialogs.dart' show ask
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 import '../components/scheduling_widgets.dart';
+import '../../../payments/presentation/components/payment_widgets.dart'
+    show SubjectPayAppointmentButton;
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show SubjectVideoRoomButton, isJoinableVideo;
+import '../../../notifications/presentation/components/appointment_notifications_timeline.dart';
 
 /// Mis citas y las de mis representados (HU-025..HU-027, HU-030..HU-032).
 ///
@@ -139,28 +143,95 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     if (notifyAppointment(context, result, 'Cita reprogramada.')) setState(_reload);
   }
 
-  Widget _actions(Appointment a, {String? patientId}) =>
-      _past || !(a.isOpen || isJoinableVideo(a))
-      ? const SizedBox.shrink()
-      : Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Épica 6: entrar a la videoconsulta dentro de su ventana (HU-035).
-            if (isJoinableVideo(a)) SubjectVideoRoomButton(appointment: a, patientId: patientId),
-            if (a.isOpen) ...[
-              ShadButton.ghost(
-                size: ShadButtonSize.sm,
-                onPressed: () => _reschedule(a, patientId: patientId),
-                child: const Text('Cambiar'),
-              ),
-              ShadButton.ghost(
-                size: ShadButtonSize.sm,
-                onPressed: () => _cancel(a, patientId: patientId),
-                child: const Text('Cancelar'),
-              ),
-            ],
-          ],
-        );
+  Future<void> _openDetail(Appointment a, {String? patientId}) => showShadDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final colors = AppColors.of(dialogContext);
+      final muted = AppTypography.bodySmall(dialogContext).copyWith(color: colors.textMuted);
+      return ShadDialog(
+        title: Text(a.serviceName.isNotEmpty ? a.serviceName : 'Detalle de cita'),
+        description: Text('${formatDay(a.date)} · ${a.time} a ${a.endTime}'),
+        constraints: const BoxConstraints(maxWidth: 520),
+        actions: [
+          ShadButton.outline(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 420),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    AppointmentStatusBadge(a.status),
+                    AppDimensions.hGap8,
+                    Expanded(
+                      child: Text(
+                        [
+                          modalityLabels[a.modality] ?? a.modality,
+                          a.doctorLabel,
+                          if ((a.organizationName ?? '').isNotEmpty) a.organizationName!,
+                        ].join(' · '),
+                        style: muted,
+                      ),
+                    ),
+                  ],
+                ),
+                if ((a.reason ?? '').isNotEmpty) ...[
+                  AppDimensions.gap12,
+                  Text('Motivo', style: AppTypography.labelMedium(dialogContext)),
+                  Text(a.reason!),
+                ],
+                AppDimensions.gap16,
+                AppointmentNotificationsTimeline.subject(
+                  appointmentId: a.appointmentId,
+                  patientId: patientId,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _actions(Appointment a, {String? patientId, bool canManage = true}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ShadButton.ghost(
+        size: ShadButtonSize.sm,
+        leading: const Icon(LucideIcons.bell, size: 14),
+        onPressed: () => _openDetail(a, patientId: patientId),
+        child: const Text('Avisos'),
+      ),
+      if (!_past && canManage && (a.isOpen || isJoinableVideo(a))) ...[
+        // Épica 11: iniciar pago electrónico para citas PENDING_PAYMENT (HU-055, HU-056).
+        if (a.status == 'PENDING_PAYMENT')
+          SubjectPayAppointmentButton(
+            appointment: a,
+            patientId: patientId,
+            onRefresh: () => setState(_reload),
+          ),
+        // Épica 6: entrar a la videoconsulta dentro de su ventana (HU-035).
+        if (isJoinableVideo(a)) SubjectVideoRoomButton(appointment: a, patientId: patientId),
+        if (a.isOpen) ...[
+          ShadButton.ghost(
+            size: ShadButtonSize.sm,
+            onPressed: () => _reschedule(a, patientId: patientId),
+            child: const Text('Cambiar'),
+          ),
+          ShadButton.ghost(
+            size: ShadButtonSize.sm,
+            onPressed: () => _cancel(a, patientId: patientId),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ],
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +242,17 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Citas', style: AppTypography.heading2(context)),
+          Row(
+            children: [
+              Expanded(child: Text('Citas', style: AppTypography.heading2(context))),
+              ShadButton.outline(
+                size: ShadButtonSize.sm,
+                leading: const Icon(LucideIcons.receiptText, size: 14),
+                onPressed: () => context.push('/mis-pagos'),
+                child: const Text('Mis pagos'),
+              ),
+            ],
+          ),
           AppDimensions.gap4,
           Text('Tus citas y las de quienes representas, en cada clínica.', style: muted),
           AppDimensions.gap16,
@@ -229,6 +310,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                               AppointmentTile(
                                 appointment: a,
                                 showOrganization: true,
+                                onTap: () => _openDetail(a),
                                 trailing: _actions(a),
                               ),
                         ],
@@ -283,7 +365,12 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                           AppointmentTile(
                             appointment: a,
                             showOrganization: true,
-                            trailing: g.canManage ? _actions(a, patientId: g.patientId) : null,
+                            onTap: () => _openDetail(a, patientId: g.patientId),
+                            trailing: _actions(
+                              a,
+                              patientId: g.patientId,
+                              canManage: g.canManage,
+                            ),
                           ),
                       AppDimensions.gap12,
                     ],
