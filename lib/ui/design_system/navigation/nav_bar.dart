@@ -213,7 +213,9 @@ class _UiNavBarState extends State<UiNavBar> {
                         dragLeft: drag == null ? null : drag - _itemW / 2,
                         width: _itemW,
                         duration: ui.motion.navPill,
-                        color: c.text.withValues(alpha: ui.isDark ? 0.1 : 0.07),
+                        // Igual que el riel: fondo suave de la marca bajo el seleccionado.
+                        // primarySoft ya es translúcido: se usa tal cual sobre el vidrio.
+                        color: c.primarySoft,
                       ),
                     ),
                     Positioned(
@@ -320,7 +322,7 @@ class _NavItemState extends State<_NavItem> {
     final ui = context.ui;
     final c = ui.colors;
     final item = widget.item;
-    final color = widget.selected ? c.text : (widget.unselectedColor ?? c.textTertiary);
+    final color = widget.selected ? c.primary : (widget.unselectedColor ?? c.textTertiary);
     const dur = Duration(milliseconds: 300);
 
     Widget icon = TweenAnimationBuilder<Color?>(
@@ -404,18 +406,20 @@ class _NavItemState extends State<_NavItem> {
                   children: [
                     icon,
                     const SizedBox(height: 3),
+                    // Etiquetas largas («Mis pacientes») un punto más chicas y apretadas en
+                    // lugar de encogerse enteras; FittedBox queda sólo como último recurso.
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: AnimatedDefaultTextStyle(
                           duration: dur,
                           curve: Curves.easeOut,
-                          style: ui.typography.body(
-                            10,
-                            weight: FontWeight.w600,
+                          style: ui.typography.strong(
+                            item.label.length > 10 ? 11 : 11.5,
+                            weight: widget.selected ? FontWeight.w800 : FontWeight.w600,
                             color: color,
-                            letterSpacing: 0.2,
+                            letterSpacing: item.label.length > 10 ? -0.2 : 0,
                           ),
                           child: Text(item.label, maxLines: 1, softWrap: false),
                         ),

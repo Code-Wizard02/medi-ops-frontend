@@ -194,32 +194,20 @@ class _MainLayoutState extends State<MainLayout> {
     showUiSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: uiSheetPadding(sheetContext),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.86),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const UiSheetHandle(),
-              const UiSheetTitle('Más'),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: _MoreMenu(
-                    more: more,
-                    onGo: (path) {
-                      Navigator.of(sheetContext).pop();
-                      context.go(path);
-                    },
-                    onSignOut: () {
-                      Navigator.of(sheetContext).pop();
-                      _confirmSignOut(context);
-                    },
-                  ),
-                ),
-              ),
-            ],
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.88),
+        child: UiSheet(
+          title: 'Más',
+          child: _MoreMenu(
+            more: more,
+            onGo: (path) {
+              Navigator.of(sheetContext).pop();
+              context.go(path);
+            },
+            onSignOut: () {
+              Navigator.of(sheetContext).pop();
+              _confirmSignOut(context);
+            },
           ),
         ),
       ),
@@ -242,7 +230,7 @@ class _MainLayoutState extends State<MainLayout> {
               left: 108,
               top: 12,
               bottom: 12,
-              width: 340,
+              width: 360,
               child: Material(
                 color: ui.colors.surface,
                 elevation: 0,
@@ -254,18 +242,11 @@ class _MainLayoutState extends State<MainLayout> {
                     border: Border.all(color: ui.colors.border),
                   ),
                   child: ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
-                        child: Text(
-                          'Más',
-                          style: ui.typography.strong(
-                            17,
-                            weight: FontWeight.w800,
-                            color: ui.colors.text,
-                          ),
-                        ),
+                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
+                        child: Text('Más', style: ui.text.section.copyWith(fontSize: 20)),
                       ),
                       _MoreMenu(
                         more: more,
@@ -959,10 +940,12 @@ class _WideTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 14, 32, 6),
       child: SizedBox(
         height: 44,
+        // Sin Spacer: junto a un Flexible flojo se reparten el sobrante a medias y la
+        // campana no llega al borde derecho.
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (showSelector) const Flexible(child: _OrganizationSelector()),
-            const Spacer(),
+            if (showSelector) const Flexible(child: _OrganizationSelector()) else const SizedBox(),
             const _AlertsButton(),
           ],
         ),
@@ -981,49 +964,132 @@ class _MoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ui = context.ui;
     final (_, email) = _account(context);
-    Widget title(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-      child: Text(
-        t.toUpperCase(),
-        style: ui.typography.strong(
-          11.5,
-          weight: FontWeight.w800,
-          color: ui.colors.textSecondary,
-          letterSpacing: 0.9,
-        ),
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final g in const ['Clínica', 'Gestión'])
           if (more.any((d) => d.group == g)) ...[
-            title(g),
-            UiOptionGroup([
+            _GroupTitle(g),
+            _MoreGroup([
               for (final d in more.where((d) => d.group == g))
-                UiOption(d.label, detail: d.description, icon: d.icon, onTap: () => onGo(d.path)),
+                _MoreRow(d.label, detail: d.description, icon: d.icon, onTap: () => onGo(d.path)),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
           ],
-        title('Cuenta'),
-        UiOptionGroup([
-          UiOption(
+        const _GroupTitle('Cuenta'),
+        _MoreGroup([
+          _MoreRow(
             'Mi perfil',
             detail: email.isEmpty ? null : email,
             icon: Icons.person_outline_rounded,
             onTap: () => onGo('/profile'),
           ),
-          UiOption(
+          _MoreRow(
             'Apariencia',
             detail: 'Tema y color',
             icon: Icons.palette_outlined,
             onTap: () => onGo('/profile/appearance-settings'),
           ),
-          UiOption('Cerrar sesión', icon: Icons.logout_rounded, danger: true, onTap: onSignOut),
+          _MoreRow('Cerrar sesión', icon: Icons.logout_rounded, danger: true, onTap: onSignOut),
         ]),
       ],
+    );
+  }
+}
+
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.fromLTRB(6, 2, 6, 10), child: UiGroupLabel(label));
+}
+
+/// Grupo de «Más»: filas sobre el fondo alterno, separadas por una línea fina.
+class _MoreGroup extends StatelessWidget {
+  const _MoreGroup(this.rows);
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui.colors;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: c.surfaceAlt, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Container(height: 1, color: uiSubtleBorder(c)),
+            rows[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Fila de «Más»: ícono en caja, título, detalle y flecha (sin flecha si es peligrosa).
+class _MoreRow extends StatelessWidget {
+  const _MoreRow(
+    this.label, {
+    required this.icon,
+    required this.onTap,
+    this.detail,
+    this.danger = false,
+  });
+
+  final String label;
+  final String? detail;
+  final IconData icon;
+  final bool danger;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return UiPressable(
+      onTap: onTap,
+      scale: 0.99,
+      focusRadius: BorderRadius.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          children: [
+            UiIconBox(icon: icon, tone: danger ? UiTone.error : UiTone.brand, size: 40),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.text.item.copyWith(color: danger ? ui.colors.danger : null),
+                  ),
+                  if (detail != null) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      detail!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui.text.support,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (!danger) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, size: 22, color: ui.colors.textTertiary),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
