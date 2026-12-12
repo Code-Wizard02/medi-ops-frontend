@@ -37,16 +37,36 @@ class _AuditPageState extends State<AuditTrailPage> {
   _Mode _mode = _Mode.day;
   DateTime _day = DateTime.now();
   String? _result;
-  final _action = TextEditingController();
   String _appliedAction = '';
   String? _actorId;
   String _actorLabel = '';
   int _days = 30;
 
-  @override
-  void dispose() {
-    _action.dispose();
-    super.dispose();
+  /// Lo que ve la página sin el filtro de acción: de aquí sale la lista de acciones.
+  AuditFilters get _resultOnly => AuditFilters(result: _result);
+
+  Future<AppResult<AuditPage>> _loadDay(
+    AdministrationRepository repo,
+    String org,
+    AuditFilters filters,
+    String? token,
+  ) => repo.byDay(org, day: _day, filters: filters, nextToken: token);
+
+  Future<AppResult<AuditPage>> _loadActor(
+    AdministrationRepository repo,
+    String org,
+    AuditFilters filters,
+    String? token,
+  ) {
+    final now = DateTime.now();
+    return repo.byActor(
+      org,
+      _actorId!,
+      from: now.subtract(Duration(days: _days - 1)),
+      to: now,
+      filters: filters,
+      nextToken: token,
+    );
   }
 
   AuditFilters get _filters => AuditFilters(
@@ -136,27 +156,21 @@ class _AuditPageState extends State<AuditTrailPage> {
                 ],
               ),
               AppDimensions.gap12,
-              Row(
-                children: [
-                  Expanded(
-                    child: ShadInput(
-                      controller: _action,
-                      placeholder: const Text(
-                        'Acción exacta (p. ej. ClinicalRecordViewed)',
-                      ),
-                      onSubmitted: (_) =>
-                          setState(() => _appliedAction = _action.text.trim()),
-                    ),
+              // HU-052: sólo las acciones que hay en lo que se está viendo, en español.
+              // Elegir una (o «Todas») recarga la lista al momento.
+              if (_mode == _Mode.day || _actorId != null)
+                _ActionPicker(
+                  key: ValueKey(
+                    _mode == _Mode.day
+                        ? 'day/$org/$_result/${isoDay(_day)}'
+                        : 'actor/$org/$_result/$_actorId/$_days',
                   ),
-                  AppDimensions.hGap8,
-                  ShadButton.outline(
-                    size: ShadButtonSize.sm,
-                    onPressed: () =>
-                        setState(() => _appliedAction = _action.text.trim()),
-                    child: const Text('Filtrar'),
-                  ),
-                ],
-              ),
+                  load: (repo, token) => _mode == _Mode.day
+                      ? _loadDay(repo, org, _resultOnly, token)
+                      : _loadActor(repo, org, _resultOnly, token),
+                  selected: _appliedAction,
+                  onSelected: (a) => setState(() => _appliedAction = a),
+                ),
               AppDimensions.gap16,
               if (_mode == _Mode.day) ...[
                 Wrap(
@@ -199,12 +213,7 @@ class _AuditPageState extends State<AuditTrailPage> {
                 AppDimensions.gap12,
                 _RecordList(
                   key: ValueKey('day/$filtersKey/${isoDay(_day)}'),
-                  load: (repo, token) => repo.byDay(
-                    org,
-                    day: _day,
-                    filters: _filters,
-                    nextToken: token,
-                  ),
+                  load: (repo, token) => _loadDay(repo, org, _filters, token),
                   onActor: _openActor,
                 ),
               ] else ...[
@@ -243,17 +252,7 @@ class _AuditPageState extends State<AuditTrailPage> {
                 else
                   _RecordList(
                     key: ValueKey('actor/$filtersKey/$_actorId/$_days'),
-                    load: (repo, token) {
-                      final now = DateTime.now();
-                      return repo.byActor(
-                        org,
-                        _actorId!,
-                        from: now.subtract(Duration(days: _days - 1)),
-                        to: now,
-                        filters: _filters,
-                        nextToken: token,
-                      );
-                    },
+                    load: (repo, token) => _loadActor(repo, org, _filters, token),
                     onActor: _openActor,
                   ),
               ],
@@ -312,10 +311,14 @@ class _ExportButtonState extends State<_ExportButton> {
         final name = _part == 1
             ? e.filename
             : e.filename.replaceFirst('.csv', '-parte$_part.csv');
-        if (!saveTextFile(name, e.content, e.contentType)) {
+        // Web: descarga. App: menú de compartir del sistema (guardar, Drive, correo…).
+        final saved = await saveTextFile(name, e.content, e.contentType);
+        if (!mounted) return;
+        if (!saved) {
+          // Último recurso si el sistema no pudo entregar el archivo.
           await Clipboard.setData(ClipboardData(text: e.content));
           if (mounted) {
-            toast(context, 'CSV copiado al portapapeles (${e.rows} filas).');
+            toast(context, 'No se pudo guardar el archivo; el CSV se copió al portapapeles.');
           }
         } else {
           toast(
@@ -323,6 +326,7 @@ class _ExportButtonState extends State<_ExportButton> {
             'Exportadas ${e.rows} filas. La exportación quedó registrada.',
           );
         }
+        if (!mounted) return;
         setState(() {
           _next = e.nextToken;
           _part = e.nextToken == null ? 1 : _part + 1;
@@ -432,6 +436,117 @@ typedef _Loader =
       String? nextToken,
     );
 
+/// Páginas que se recorren como mucho de una vez: para armar la lista de acciones y
+/// para no dejar una página vacía cuando el filtro no coincide en las primeras.
+const _maxScanPages = 10;
+
+/// Selector de acción (HU-052): recorre lo que se está viendo (sin filtro de acción) y
+/// ofrece sólo las acciones que aparecen, con su nombre en español y cuántas hay.
+class _ActionPicker extends StatefulWidget {
+  const _ActionPicker({
+    super.key,
+    required this.load,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final _Loader load;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<_ActionPicker> createState() => _ActionPickerState();
+}
+
+class _ActionPickerState extends State<_ActionPicker> {
+  static const _all = '';
+  final _repo = serviceLocator<AdministrationRepository>();
+  Map<String, int>? _counts;
+  bool _partial = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scan();
+  }
+
+  Future<void> _scan() async {
+    final counts = <String, int>{};
+    String? token;
+    var pages = 0;
+    do {
+      final result = await widget.load(_repo, token);
+      if (!mounted) return;
+      if (result case Success(value: final page)) {
+        for (final r in page.records) {
+          counts[r.action] = (counts[r.action] ?? 0) + 1;
+        }
+        token = page.nextToken;
+      } else {
+        token = null;
+      }
+      pages++;
+    } while (token != null && pages < _maxScanPages);
+    setState(() {
+      _counts = counts;
+      _partial = token != null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppTypography.bodySmall(
+      context,
+    ).copyWith(color: AppColors.of(context).textMuted);
+    final counts = _counts;
+    if (counts == null) {
+      return Text('Buscando las acciones de este periodo…', style: muted);
+    }
+    final actions = counts.keys.toList()
+      ..sort((a, b) => auditActionLabel(a).compareTo(auditActionLabel(b)));
+    // Lo elegido sigue visible aunque en este periodo no haya registros de esa acción.
+    if (widget.selected.isNotEmpty && !counts.containsKey(widget.selected)) {
+      actions.insert(0, widget.selected);
+    }
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    String label(String a) => a == _all
+        ? 'Todas las acciones${_partial ? '' : ' ($total)'}'
+        : '${auditActionLabel(a)} (${counts[a] ?? 0}${_partial ? '+' : ''})';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShadSelect<String>(
+          key: ValueKey(widget.selected),
+          initialValue: widget.selected,
+          minWidth: 280,
+          placeholder: const Text('Acción'),
+          options: [
+            ShadOption(value: _all, child: Text(label(_all))),
+            for (final a in actions) ShadOption(value: a, child: Text(label(a))),
+          ],
+          selectedOptionBuilder: (context, v) => Text(label(v)),
+          onChanged: (v) {
+            if (v != null && v != widget.selected) widget.onSelected(v);
+          },
+        ),
+        if (actions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppDimensions.space4),
+            child: Text('No hay acciones registradas en este periodo.', style: muted),
+          )
+        else if (_partial)
+          Padding(
+            padding: const EdgeInsets.only(top: AppDimensions.space4),
+            child: Text(
+              'Hay muchos registros: la lista sale de los más recientes.',
+              style: muted,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _RecordList extends StatefulWidget {
   const _RecordList({super.key, required this.load, required this.onActor});
 
@@ -455,11 +570,16 @@ class _RecordListState extends State<_RecordList> {
     _load();
   }
 
+  /// Trae la siguiente página. El servidor filtra página por página, así que si una
+  /// llega vacía sigue con la próxima (hasta [_maxScanPages]) en lugar de mostrar
+  /// «Ver más» sin resultados.
   Future<void> _load() async {
-    final result = await widget.load(_repo, _next);
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
+    var pages = 0;
+    final before = _items.length;
+    while (true) {
+      final result = await widget.load(_repo, _next);
+      if (!mounted) return;
+      pages++;
       switch (result) {
         case Success(value: final page):
           _items.addAll(page.records);
@@ -467,7 +587,11 @@ class _RecordListState extends State<_RecordList> {
         case FailureResult(failure: final f):
           _error = f.message;
       }
-    });
+      if (_error != null || _next == null || _items.length > before || pages >= _maxScanPages) {
+        break;
+      }
+    }
+    setState(() => _loading = false);
   }
 
   @override

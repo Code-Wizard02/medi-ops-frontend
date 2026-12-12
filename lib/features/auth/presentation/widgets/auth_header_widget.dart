@@ -21,7 +21,9 @@ class AuthHeaderWidget extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
+        // Flexible: en pantallas angostas el nombre se recorta en vez de desbordar.
+        Flexible(
+          child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(AppDimensions.space6),
@@ -36,13 +38,18 @@ class AuthHeaderWidget extends StatelessWidget {
               ),
             ),
             AppDimensions.hGap8,
-            Text(
-              l10n.appName,
-              style: AppTypography.heading3(context).copyWith(
-                color: colors.primary,
+            Flexible(
+              child: Text(
+                l10n.appName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.heading3(context).copyWith(
+                  color: colors.primary,
+                ),
               ),
             ),
           ],
+        ),
         ),
 
         // ── Actions ──

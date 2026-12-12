@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -31,18 +32,26 @@ class _AuthCallbackPageState extends State<AuthCallbackPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _handle());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handle(widget.query));
   }
 
-  Future<void> _handle() async {
-    final errorDescription = widget.query['error_description'];
-    final error = widget.query['error'];
-    final code = widget.query['code'];
+  Future<void> _handle(Map<String, String> query) async {
+    final errorDescription = query['error_description'];
+    final error = query['error'];
+    final code = query['code'];
 
     if (_service.shouldRetryAfterLink(errorDescription)) {
       final retry = await _service.start();
-      if (retry is FailureResult && mounted) {
-        setState(() => _error = _genericError);
+      if (!mounted) return;
+      switch (retry) {
+        case FailureResult():
+          setState(() => _error = _genericError);
+        // En el móvil el segundo regreso llega aquí mismo.
+        case Success(value: final retryQuery?):
+          await _handle(retryQuery);
+        case Success():
+          // Cerró la pestaña de Google en el móvil; en la web el navegador ya salió.
+          if (!kIsWeb) context.go('/');
       }
       return;
     }
@@ -57,7 +66,7 @@ class _AuthCallbackPageState extends State<AuthCallbackPage> {
 
     final result = await _service.complete(
       code: code,
-      state: widget.query['state'],
+      state: query['state'],
     );
     if (!mounted) return;
     await result.fold(

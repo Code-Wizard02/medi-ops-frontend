@@ -23,7 +23,7 @@ import '../components/scheduling_widgets.dart';
 import '../../../payments/presentation/components/payment_widgets.dart'
     show StaffAppointmentPaymentPanel;
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
-    show StaffVideoRoomPanel;
+    show StaffVideoRoomPanel, VideoLinkAgendaTag;
 import '../../../notifications/presentation/components/appointment_notifications_timeline.dart';
 
 /// Quién soy en la organización activa, para la agenda (§9.14).
@@ -180,6 +180,7 @@ class _AgendaPageState extends State<AgendaPage> {
   DateTime _day = DateTime.now();
   int _span = 1;
   Future<AppResult<Agenda>>? _agenda;
+  int _roomsRevision = 0;
 
   Future<void> _init(String org) async {
     _org = org;
@@ -274,7 +275,13 @@ class _AgendaPageState extends State<AgendaPage> {
       scope: scope,
       catalog: _catalog,
     );
-    if (changed && mounted) setState(_loadAgenda);
+    if (!mounted) return;
+    if (changed) {
+      setState(_loadAgenda);
+    } else if (a.modality == 'VIDEOCONSULTA') {
+      // Pudo registrarse el enlace de Meet sin cambiar la cita.
+      setState(() => _roomsRevision++);
+    }
   }
 
   @override
@@ -424,7 +431,13 @@ class _AgendaPageState extends State<AgendaPage> {
                         children: [
                           for (final day in agenda.days)
                             if (_span == 1 || day.appointments.isNotEmpty || day.blocks.isNotEmpty)
-                              _DayView(day: day, onOpen: _open, showDate: _span > 1),
+                              _DayView(
+                                day: day,
+                                onOpen: _open,
+                                showDate: _span > 1,
+                                org: org,
+                                roomsRevision: _roomsRevision,
+                              ),
                           if (_span > 1 &&
                               agenda.days.every((d) => d.appointments.isEmpty && d.blocks.isEmpty))
                             Text('Sin citas esta semana.', style: muted),
@@ -442,11 +455,21 @@ class _AgendaPageState extends State<AgendaPage> {
 }
 
 class _DayView extends StatelessWidget {
-  const _DayView({required this.day, required this.onOpen, required this.showDate});
+  const _DayView({
+    required this.day,
+    required this.onOpen,
+    required this.showDate,
+    required this.org,
+    required this.roomsRevision,
+  });
 
   final AgendaDay day;
   final ValueChanged<Appointment> onOpen;
   final bool showDate;
+  final String org;
+
+  /// Cambia al cerrar una videoconsulta para volver a consultar si ya tiene enlace.
+  final int roomsRevision;
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +510,14 @@ class _DayView extends StatelessWidget {
                   showPatient: true,
                   showDoctor: false,
                   onTap: () => onOpen(a),
+                  // Épica 6: avisa si a la videoconsulta le falta el enlace de Meet.
+                  trailing: VideoLinkAgendaTag.applies(a)
+                      ? VideoLinkAgendaTag(
+                          key: ValueKey('${a.appointmentId}#$roomsRevision'),
+                          organizationId: org,
+                          appointment: a,
+                        )
+                      : null,
                 ),
           ],
         ),

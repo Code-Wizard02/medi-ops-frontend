@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../../../../core/errors/dio_exception_extension.dart';
 import '../../../../core/result/app_result.dart';
@@ -36,12 +39,23 @@ class GoogleSignInService {
   final SecureTokenStorage _storage;
   final Random _random;
 
-  /// Cognito regresa a la raíz del sitio (siempre sirve la app); `main` lleva
-  /// de ahí a `#/auth/callback`.
-  String get redirectUri => '${browser.currentOrigin()}/';
+  /// Esquema con el que Cognito regresa a la app móvil (registrado en el cliente
+  /// del pool y en el AndroidManifest).
+  static const mobileCallbackScheme = 'mediops';
+  static const mobileRedirectUri = '$mobileCallbackScheme://callback';
+
+  /// En la web Cognito regresa a la raíz del sitio (siempre sirve la app); `main`
+  /// lleva de ahí a `#/auth/callback`. En el móvil regresa a `mediops://callback`.
+  String get redirectUri =>
+      kIsWeb ? '${browser.currentOrigin()}/' : mobileRedirectUri;
 
   /// Manda a Google. Si falla antes de salir de la app, devuelve el error.
-  Future<AppResult<void>> start() async {
+  ///
+  /// En la web el navegador sale de la app y el resultado llega por la ruta de
+  /// regreso, así que devuelve `null`. En el móvil abre una pestaña del navegador y
+  /// devuelve los parámetros del regreso (`code`, `state` o `error`) para que los
+  /// procese [AuthCallbackPage]; también `null` si el usuario cerró la pestaña.
+  Future<AppResult<Map<String, String>?>> start() async {
     try {
       final response =
           await _client.get<Map<String, dynamic>>('auth/federated/config');
@@ -70,8 +84,21 @@ class GoogleSignInService {
           'code_challenge_method': 'S256',
         },
       );
-      browser.redirectTo(url.toString());
-      return const Success(null);
+      if (kIsWeb) {
+        browser.redirectTo(url.toString());
+        return const Success(null);
+      }
+      try {
+        final result = await FlutterWebAuth2.authenticate(
+          url: url.toString(),
+          callbackUrlScheme: mobileCallbackScheme,
+        );
+        return Success(Uri.parse(result).queryParameters);
+      } on PlatformException catch (e) {
+        _clearPending();
+        if (e.code == 'CANCELED') return const Success(null);
+        rethrow;
+      }
     } on DioException catch (_) {
       return const FailureResult(ServerFailure());
     } catch (_) {

@@ -260,8 +260,62 @@ class AuditFilters {
   };
 }
 
-/// Nombres en español de las acciones que más se consultan; el resto se muestra tal cual.
+/// Nombres en español de las acciones auditadas (eventos de dominio del backend sin el
+/// sufijo `DomainEvent`, más las negativas que se auditan aparte). Una acción nueva que
+/// no esté aquí se muestra tal cual.
 const auditActionLabels = {
+  // Cuenta y organización
+  'UserRegistered': 'Cuenta creada',
+  'EmailVerified': 'Correo verificado',
+  'UserSessionsRevoked': 'Sesiones cerradas en todos los dispositivos',
+  'MfaEnabled': 'Verificación en dos pasos activada',
+  'MfaDisabled': 'Verificación en dos pasos desactivada',
+  'PrivacyConsentAccepted': 'Aviso de privacidad aceptado',
+  'OnboardingRouteSelected': 'Tipo de uso elegido',
+  'OnboardingStepAdvanced': 'Paso de bienvenida completado',
+  'OnboardingCompleted': 'Bienvenida terminada',
+  'OrganizationRegistered': 'Clínica registrada',
+  'IndependentDoctorRegistered': 'Médico independiente registrado',
+  'OrganizationDirectoryUpdated': 'Directorio de la clínica actualizado',
+  'OrganizationMfaPolicyUpdated': 'Política de dos pasos actualizada',
+  'ActiveOrganizationSet': 'Cambio de clínica activa',
+  // Pacientes
+  'PatientAccountLinked': 'Cuenta de paciente vinculada',
+  'PatientAccountUnlinked': 'Cuenta de paciente desvinculada',
+  'PatientContactVerified': 'Contacto del paciente verificado',
+  'EnrollmentStatusChanged': 'Asociación desactivada o reactivada',
+  'PatientJoinRequested': 'Solicitud de alta de paciente',
+  'PatientJoinApproved': 'Solicitud de alta aprobada',
+  'PatientJoinRejected': 'Solicitud de alta rechazada',
+  'PatientJoinCancelled': 'Solicitud de alta cancelada',
+  // Agenda
+  'AvailabilityChanged': 'Disponibilidad modificada',
+  'ServiceSaved': 'Servicio guardado',
+  'SchedulingPolicyChanged': 'Política de confirmación modificada',
+  // Telemedicina
+  'VideoRoomSet': 'Enlace de videoconsulta registrado',
+  'VideoRoomJoined': 'Entrada a la videoconsulta',
+  'VideoRoomJoinDenied': 'Entrada a la videoconsulta denegada',
+  'ReferralRequested': 'Interconsulta solicitada',
+  'ReferralResolved': 'Interconsulta respondida o cerrada',
+  'ReferralsViewed': 'Interconsultas consultadas',
+  // Recetas
+  'PrescriptionsViewed': 'Recetas consultadas',
+  // Pánico
+  'PanicAlertRaised': 'Alerta de pánico enviada',
+  'PanicAlertRetried': 'Alerta de pánico reintentada',
+  'PanicAlertAcknowledged': 'Alerta de pánico reconocida',
+  'PanicAlertClosed': 'Alerta de pánico cerrada',
+  'PanicRecipientsUpdated': 'Destinatarios de alertas actualizados',
+  // Notificaciones
+  'NotificationPreferencesUpdated': 'Preferencias de avisos actualizadas',
+  'WhatsAppConsentUpdated': 'Consentimiento de WhatsApp actualizado',
+  'WhatsAppBotAction': 'Acción por WhatsApp',
+  // Pagos
+  'PaymentOrderCreated': 'Cobro generado',
+  'PaymentStatusChanged': 'Estado de pago actualizado',
+  'PaymentReconciliationMismatch': 'Diferencia en conciliación de pagos',
+
   'ClinicalRecordViewed': 'Consulta de expediente',
   'ClinicalRecordAccessDenied': 'Acceso a expediente denegado',
   'ClinicalNoteCreated': 'Nota clínica creada',

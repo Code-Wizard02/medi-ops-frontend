@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
@@ -55,7 +56,16 @@ class _AuthView extends HookWidget {
 
     Future<void> onGooglePressed() async {
       final result = await serviceLocator<GoogleSignInService>().start();
-      if (result is FailureResult && context.mounted) {
+      if (!context.mounted) return;
+      // En el móvil el regreso llega aquí mismo; se procesa en la ruta de regreso.
+      if (result case Success(value: final query?)) {
+        context.go(
+          Uri(path: GoogleSignInService.callbackPath, queryParameters: query)
+              .toString(),
+        );
+        return;
+      }
+      if (result is FailureResult) {
         ShadToaster.of(context).show(
           const ShadToast.destructive(
             title: Text('No se pudo iniciar con Google'),
