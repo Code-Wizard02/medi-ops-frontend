@@ -2,25 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/theme/app_dimensions.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../onboarding/presentation/cubits/onboarding_cubit.dart';
 import '../../../privacy/presentation/cubits/privacy_config_cubit.dart';
 import '../../infrastructure/federated/google_sign_in_service.dart';
 import '../cubits/auth_cubit.dart';
 import '../cubits/auth_state.dart';
 import '../cubits/register_cubit.dart';
-import '../widgets/auth_header_widget.dart';
-import '../widgets/auth_page_layout.dart';
-import '../widgets/auth_tab_selector.dart';
 import '../widgets/login_form_widget.dart';
+import '../widgets/mfa_challenge_form.dart';
 import '../widgets/register_form_widget.dart';
-import '../widgets/social_sign_in_footer.dart';
+import '../widgets/sign_in_layout.dart';
 
+/// Ingresar (propuesta M01, aprobada el 12-dic).
+///
+/// Registrarse ya no es una pestaña: es un enlace abajo («¿Primera vez en MediOps?») que
+/// cambia el formulario en la misma pantalla. Cuando el servidor pide el segundo paso, la
+/// pantalla muestra la verificación con la flecha para usar otra cuenta.
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
@@ -30,94 +32,80 @@ class LoginPage extends StatelessWidget {
       providers: [
         BlocProvider(create: (_) => serviceLocator<RegisterCubit>()),
         BlocProvider(create: (_) => serviceLocator<OnboardingCubit>()),
-        BlocProvider(
-          create: (_) =>
-              serviceLocator<PrivacyConfigCubit>()..fetchCurrentConfig(),
-        ),
+        BlocProvider(create: (_) => serviceLocator<PrivacyConfigCubit>()..fetchCurrentConfig()),
       ],
-      child: const _AuthView(),
+      child: const _SignInView(),
     );
   }
 }
 
-class _AuthView extends HookWidget {
-  const _AuthView();
+class _SignInView extends HookWidget {
+  const _SignInView();
 
   @override
   Widget build(BuildContext context) {
-    final selectedTabIndex = useState(0);
+    final registering = useState(false);
     final l10n = AppLocalizations.of(context)!;
 
-    final tabSelector = AuthTabSelector(
-      selectedIndex: selectedTabIndex.value,
-      onChanged: (index) => selectedTabIndex.value = index,
-      labels: [l10n.signInTab, l10n.signUpTab],
-    );
-
-    Future<void> onGooglePressed() async {
+    Future<void> onGoogle() async {
       final result = await serviceLocator<GoogleSignInService>().start();
       if (!context.mounted) return;
       // En el móvil el regreso llega aquí mismo; se procesa en la ruta de regreso.
       if (result case Success(value: final query?)) {
-        context.go(
-          Uri(path: GoogleSignInService.callbackPath, queryParameters: query)
-              .toString(),
-        );
+        context.go(Uri(path: GoogleSignInService.callbackPath, queryParameters: query).toString());
         return;
       }
       if (result is FailureResult) {
-        ShadToaster.of(context).show(
-          const ShadToast.destructive(
-            title: Text('No se pudo iniciar con Google'),
-            description: Text('Revisa tu conexión y vuelve a intentarlo.'),
-          ),
+        showUiToast(
+          context,
+          l10n.googleSignInFailedTitle,
+          subtitle: l10n.googleSignInFailedBody,
+          icon: Icons.error_outline_rounded,
+          tone: UiTone.error,
         );
       }
     }
 
-    return AuthPageLayout(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const AuthHeaderWidget(),
-          AppDimensions.gap32,
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOutCubicEmphasized,
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              layoutBuilder: (currentChild, previousChildren) {
-                return Stack(
-                  alignment: Alignment.topCenter,
-                  children: <Widget>[
-                    ...previousChildren,
-                    ?currentChild,
-                  ],
-                );
-              },
-              child: selectedTabIndex.value == 0
-                  ? KeyedSubtree(
-                      key: const ValueKey('login'),
-                      child: LoginFormWidget(tabSelector: tabSelector),
-                    )
-                  : KeyedSubtree(
-                      key: const ValueKey('register'),
-                      child: RegisterFormWidget(tabSelector: tabSelector),
-                    ),
-            ),
+    return BlocBuilder<AuthCubit, AuthState>(
+      buildWhen: (a, b) =>
+          (a is MfaChallengeRequired) != (b is MfaChallengeRequired) || b is MfaChallengeRequired,
+      builder: (context, state) {
+        if (state is MfaChallengeRequired) {
+          return SignInLayout(
+            onBack: state.isSubmitting ? null : context.read<AuthCubit>().cancelMfaChallenge,
+            backLabel: l10n.mfaUseAnotherAccount,
+            child: MfaChallengeForm(state: state),
+          );
+        }
+        return SignInLayout(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: registering.value
+                ? Column(
+                    key: const ValueKey('registro'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!context.uiWide) ...[
+                        const Center(child: UiBrandMark(size: 56)),
+                        const SizedBox(height: 18),
+                      ],
+                      const RegisterFormWidget(),
+                      SignInAlternatives(
+                        onGoogle: onGoogle,
+                        prompt: l10n.haveAccountPrompt,
+                        linkLabel: l10n.signInTab,
+                        onLink: () => registering.value = false,
+                      ),
+                    ],
+                  )
+                : LoginFormWidget(
+                    key: const ValueKey('ingreso'),
+                    onGoogle: onGoogle,
+                    onCreateAccount: () => registering.value = true,
+                  ),
           ),
-          BlocBuilder<AuthCubit, AuthState>(
-            builder: (context, authState) {
-              if (authState is MfaChallengeRequired) {
-                return const SizedBox.shrink();
-              }
-              return SocialSignInFooter(onGooglePressed: onGooglePressed);
-            },
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

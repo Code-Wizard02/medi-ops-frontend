@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'Mediops'**
+  /// **'MediOps'**
   String get appName;
 
   /// No description provided for @signInTitle.
@@ -331,6 +331,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You must accept the privacy notice to continue'**
   String get privacyNoticeRequired;
+
+  /// No description provided for @signInHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to your account'**
+  String get signInHeading;
+
+  /// No description provided for @signInHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the email you signed up with.'**
+  String get signInHelp;
+
+  /// No description provided for @signInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInButton;
+
+  /// No description provided for @signInErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t sign you in'**
+  String get signInErrorTitle;
+
+  /// No description provided for @emailPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'name@email.com'**
+  String get emailPlaceholder;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hidePassword;
+
+  /// No description provided for @orSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get orSeparator;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @googleSignInFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign in with Google'**
+  String get googleSignInFailedTitle;
+
+  /// No description provided for @googleSignInFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get googleSignInFailedBody;
+
+  /// No description provided for @firstTimePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'New to MediOps?'**
+  String get firstTimePrompt;
+
+  /// No description provided for @createAccountLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account'**
+  String get createAccountLink;
+
+  /// No description provided for @haveAccountPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get haveAccountPrompt;
+
+  /// No description provided for @themeDarkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark theme'**
+  String get themeDarkAction;
+
+  /// No description provided for @themeLightAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Light theme'**
+  String get themeLightAction;
+
+  /// No description provided for @languageName.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageName;
+
+  /// No description provided for @mfaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification'**
+  String get mfaTitle;
+
+  /// No description provided for @mfaCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get mfaCodeLabel;
+
+  /// No description provided for @mfaCodeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It changes every 30 seconds. You can paste it whole.'**
+  String get mfaCodeHelp;
+
+  /// No description provided for @mfaVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get mfaVerify;
+
+  /// No description provided for @mfaUseAnotherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another account'**
+  String get mfaUseAnotherAccount;
+
+  /// No description provided for @mfaErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn\'t work'**
+  String get mfaErrorTitle;
+
+  /// No description provided for @brandHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your practice, your patients and your team in one place.'**
+  String get brandHeadline;
+
+  /// No description provided for @brandAgendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule and appointments'**
+  String get brandAgendaTitle;
+
+  /// No description provided for @brandAgendaText.
+  ///
+  /// In en, this message translates to:
+  /// **'In person and by video, with reminders.'**
+  String get brandAgendaText;
+
+  /// No description provided for @brandRecordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared medical record'**
+  String get brandRecordTitle;
+
+  /// No description provided for @brandRecordText.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes, vital signs and prescriptions with controlled access.'**
+  String get brandRecordText;
+
+  /// No description provided for @brandSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected data'**
+  String get brandSecurityTitle;
+
+  /// No description provided for @brandSecurityText.
+  ///
+  /// In en, this message translates to:
+  /// **'Every access is recorded in the audit log.'**
+  String get brandSecurityText;
+
+  /// No description provided for @brandDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'MediOps does not replace emergency services.'**
+  String get brandDisclaimer;
+
+  /// No description provided for @mfaHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code from your authenticator app for {email}.'**
+  String mfaHelp(String email);
+
+  /// No description provided for @mfaMissingDigits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 digit missing} other{{count} digits missing}}'**
+  String mfaMissingDigits(int count);
 }
 
 class _AppLocalizationsDelegate

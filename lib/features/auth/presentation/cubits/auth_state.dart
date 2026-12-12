@@ -19,6 +19,13 @@ final class AuthLoading extends AuthState {
   const AuthLoading();
 }
 
+/// El usuario pulsó «Ingresar» y se espera al servidor. A diferencia de [AuthLoading]
+/// (revisión de la sesión al abrir la app), el router no lo manda a `/splash`: la pantalla
+/// de ingreso se queda con lo escrito para mostrar el error encima si falla.
+final class AuthSigningIn extends AuthState {
+  const AuthSigningIn();
+}
+
 final class Unauthenticated extends AuthState {
   const Unauthenticated();
 }

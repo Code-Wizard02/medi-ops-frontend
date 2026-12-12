@@ -1,6 +1,6 @@
 {
     "@@locale": "es",
-    "appName": "Mediops",
+    "appName": "MediOps",
     "signInTitle": "Bienvenido de nuevo",
     "signUpTitle": "Crear Cuenta",
     "signInSubtitle": "Bienvenido de nuevo, por favor ingresa tus datos",
@@ -20,7 +20,7 @@
     "privacyNoticeCheckbox": "He leído y acepto el",
     "privacyNoticeLink": "Aviso de Privacidad",
     "privacyNoticeRequired": "Debes aceptar el aviso de privacidad para continuar",
-    "emailLabel": "Correo Electrónico",
+    "emailLabel": "Correo electrónico",
     "emailHint": "nombre@empresa.com",
     "emailErrorEmpty": "Ingresa un correo electrónico válido",
     "fullNameLabel": "Nombre completo",
@@ -45,5 +45,52 @@
     "codeErrorEmpty": "Ingresa el código",
     "newPasswordLabel": "Nueva Contraseña",
     "resetButton": "Restablecer Contraseña",
-    "resetSuccess": "Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña."
+    "resetSuccess": "Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña.",
+    "signInHeading": "Ingresa a tu cuenta",
+    "signInHelp": "Usa el correo con el que te registraste.",
+    "signInButton": "Ingresar",
+    "signInErrorTitle": "No pudimos ingresar",
+    "emailPlaceholder": "nombre@correo.com",
+    "showPassword": "Mostrar",
+    "hidePassword": "Ocultar",
+    "orSeparator": "o",
+    "continueWithGoogle": "Continuar con Google",
+    "googleSignInFailedTitle": "No se pudo iniciar con Google",
+    "googleSignInFailedBody": "Revisa tu conexión y vuelve a intentarlo.",
+    "firstTimePrompt": "¿Primera vez en MediOps?",
+    "createAccountLink": "Crear una cuenta",
+    "haveAccountPrompt": "¿Ya tienes cuenta?",
+    "themeDarkAction": "Tema oscuro",
+    "themeLightAction": "Tema claro",
+    "languageName": "Español",
+    "mfaTitle": "Verificación en dos pasos",
+    "mfaCodeLabel": "Código",
+    "mfaCodeHelp": "Cambia cada 30 segundos. Puedes pegarlo completo.",
+    "mfaVerify": "Verificar",
+    "mfaUseAnotherAccount": "Usar otra cuenta",
+    "mfaErrorTitle": "El código no funcionó",
+    "brandHeadline": "Tu consulta, tus pacientes y tu equipo en un solo lugar.",
+    "brandAgendaTitle": "Agenda y citas",
+    "brandAgendaText": "Presenciales y por videoconsulta, con recordatorios.",
+    "brandRecordTitle": "Expediente compartido",
+    "brandRecordText": "Notas, signos vitales y recetas con acceso controlado.",
+    "brandSecurityTitle": "Datos protegidos",
+    "brandSecurityText": "Cada acceso queda registrado en la auditoría.",
+    "brandDisclaimer": "MediOps no sustituye a los servicios de emergencia.",
+    "mfaHelp": "Escribe el código de 6 dígitos de tu app de autenticación para {email}.",
+    "@mfaHelp": {
+        "placeholders": {
+            "email": {
+                "type": "String"
+            }
+        }
+    },
+    "mfaMissingDigits": "{count, plural, =1{Falta 1 dígito} other{Faltan {count} dígitos}}",
+    "@mfaMissingDigits": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }

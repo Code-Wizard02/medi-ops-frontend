@@ -1,6 +1,6 @@
 {
     "@@locale": "en",
-    "appName": "Mediops",
+    "appName": "MediOps",
     "signInTitle": "Welcome Back",
     "signUpTitle": "Create Account",
     "signInSubtitle": "Welcome Back, Please enter Your details",
@@ -45,5 +45,52 @@
     "privacyNoticeTitle": "Privacy Notice",
     "privacyNoticeCheckbox": "I have read and accept the",
     "privacyNoticeLink": "Privacy Notice",
-    "privacyNoticeRequired": "You must accept the privacy notice to continue"
+    "privacyNoticeRequired": "You must accept the privacy notice to continue",
+    "signInHeading": "Sign in to your account",
+    "signInHelp": "Use the email you signed up with.",
+    "signInButton": "Sign in",
+    "signInErrorTitle": "We couldn't sign you in",
+    "emailPlaceholder": "name@email.com",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
+    "orSeparator": "or",
+    "continueWithGoogle": "Continue with Google",
+    "googleSignInFailedTitle": "Couldn't sign in with Google",
+    "googleSignInFailedBody": "Check your connection and try again.",
+    "firstTimePrompt": "New to MediOps?",
+    "createAccountLink": "Create an account",
+    "haveAccountPrompt": "Already have an account?",
+    "themeDarkAction": "Dark theme",
+    "themeLightAction": "Light theme",
+    "languageName": "English",
+    "mfaTitle": "Two-step verification",
+    "mfaCodeLabel": "Code",
+    "mfaCodeHelp": "It changes every 30 seconds. You can paste it whole.",
+    "mfaVerify": "Verify",
+    "mfaUseAnotherAccount": "Use another account",
+    "mfaErrorTitle": "That code didn't work",
+    "brandHeadline": "Your practice, your patients and your team in one place.",
+    "brandAgendaTitle": "Schedule and appointments",
+    "brandAgendaText": "In person and by video, with reminders.",
+    "brandRecordTitle": "Shared medical record",
+    "brandRecordText": "Notes, vital signs and prescriptions with controlled access.",
+    "brandSecurityTitle": "Protected data",
+    "brandSecurityText": "Every access is recorded in the audit log.",
+    "brandDisclaimer": "MediOps does not replace emergency services.",
+    "mfaHelp": "Enter the 6-digit code from your authenticator app for {email}.",
+    "@mfaHelp": {
+        "placeholders": {
+            "email": {
+                "type": "String"
+            }
+        }
+    },
+    "mfaMissingDigits": "{count, plural, =1{1 digit missing} other{{count} digits missing}}",
+    "@mfaMissingDigits": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }

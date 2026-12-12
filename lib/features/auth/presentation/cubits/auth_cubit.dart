@@ -83,7 +83,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> signIn({required String email, required String password}) async {
-    emit(const AuthLoading());
+    emit(const AuthSigningIn());
 
     final emailVo = Email(email);
     final passwordVo = Password(password);

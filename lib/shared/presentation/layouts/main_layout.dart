@@ -117,7 +117,7 @@ class _MainLayoutState extends State<MainLayout> {
         items: [for (final d in items) d.item],
         selectedIndex: selected < 0 ? 0 : selected,
         onSelected: onSelected,
-        railLeading: const _Logo(size: 44),
+        railLeading: const UiBrandMark(size: 44),
         railTrailing: const Center(child: _AccountAvatar(size: 40)),
         sidebar: UiNavSidebar(
           sections: [
@@ -582,33 +582,6 @@ String? _activeOrganizationId(OrganizationsState state) => switch (state) {
 /* ───────────── Piezas del marco ───────────── */
 
 /// Logo: cuadro con degradado de marca.
-class _Logo extends StatelessWidget {
-  const _Logo({this.size = 40});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = context.ui;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [ui.colors.primary, ui.colors.accentAlt],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        boxShadow: [
-          BoxShadow(color: ui.colors.primaryShadow, blurRadius: 14, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Icon(Icons.monitor_heart_rounded, color: ui.colors.onPrimary, size: size * 0.55),
-    );
-  }
-}
-
 class _SidebarHeader extends StatelessWidget {
   const _SidebarHeader();
 
@@ -619,7 +592,7 @@ class _SidebarHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
-          const _Logo(size: 38),
+          const UiBrandMark(size: 38),
           const SizedBox(width: 10),
           Text(
             'MediOps',

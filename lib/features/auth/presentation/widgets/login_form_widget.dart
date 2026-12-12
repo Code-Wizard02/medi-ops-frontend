@@ -3,267 +3,241 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_loading.dart';
-import '../../domain/entities/mfa_models.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/password.dart';
 import '../cubits/auth_cubit.dart';
 import '../cubits/auth_state.dart';
-import 'auth_text_field.dart';
+import 'sign_in_layout.dart';
 
+/// Formulario de ingreso (propuesta M01): un título, campos con etiqueta, «Ingresar»,
+/// Google y el enlace para crear cuenta. El error del servidor va en un aviso arriba de
+/// los campos, que conservan lo escrito.
 class LoginFormWidget extends HookWidget {
-  const LoginFormWidget({super.key, this.tabSelector});
+  const LoginFormWidget({super.key, required this.onGoogle, required this.onCreateAccount});
 
-  final Widget? tabSelector;
+  final VoidCallback onGoogle;
+  final VoidCallback onCreateAccount;
 
   @override
   Widget build(BuildContext context) {
-    final formKey = useMemoized(() => GlobalKey<FormState>());
-    final mfaFormKey = useMemoized(() => GlobalKey<FormState>());
-    final emailController = useTextEditingController();
-    final passwordController = useTextEditingController();
-    final totpController = useTextEditingController();
-
-    final colors = AppColors.of(context);
+    final email = useTextEditingController();
+    final password = useTextEditingController();
+    final hidden = useState(true);
+    final emailError = useState<String?>(null);
+    final passwordError = useState<String?>(null);
+    // Tras «No pudimos ingresar» la contraseña queda en rojo hasta que se corrige.
+    final passwordEdited = useState(false);
     final l10n = AppLocalizations.of(context)!;
 
     void submit() {
-      if (!formKey.currentState!.validate()) return;
-      context.read<AuthCubit>().signIn(
-            email: emailController.text.trim(),
-            password: passwordController.text,
-          );
+      final e = Email(email.text).validate();
+      final p = Password(password.text).validateNotEmpty();
+      emailError.value = e;
+      passwordError.value = p;
+      if (e != null || p != null) return;
+      passwordEdited.value = false;
+      TextInput.finishAutofillContext();
+      context.read<AuthCubit>().signIn(email: email.text.trim(), password: password.text);
     }
 
-    void submitMfa() {
-      if (!mfaFormKey.currentState!.validate()) return;
-      context.read<AuthCubit>().verifyMfaChallenge(code: totpController.text);
-    }
-
-    return BlocListener<AuthCubit, AuthState>(
+    return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AccountNotVerified) {
-          context.go('/verify-email', extra: state.email);
-        } else if (state is MfaChallengeRequired &&
-            !state.isSubmitting &&
-            state.errorMessage == null) {
-          totpController.clear();
-        }
+        if (state is AccountNotVerified) context.go('/verify-email', extra: state.email);
       },
-      child: BlocBuilder<AuthCubit, AuthState>(
-        builder: (context, state) {
-          if (state is MfaChallengeRequired) {
-            return _buildMfaChallengeForm(
-              context: context,
-              colors: colors,
-              formKey: mfaFormKey,
-              codeController: totpController,
-              state: state,
-              onSubmit: submitMfa,
-              onCancel: () {
-                totpController.clear();
-                context.read<AuthCubit>().cancelMfaChallenge();
-              },
-            );
-          }
-
-          final isLoading = state is AuthLoading || state is Authenticated;
-          final errorMessage = state is AuthFailureState ? state.message : null;
-
-          return Form(
-            key: formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.signInTab,
-                  style: AppTypography.heading1(context),
-                ),
-                AppDimensions.gap8,
-                Text(
-                  l10n.signInSubtitle,
-                  style: AppTypography.bodyMedium(context).copyWith(
-                    color: colors.textMuted,
-                  ),
-                ),
-                if (tabSelector != null) ...[
-                  AppDimensions.gap24,
-                  tabSelector!,
-                ],
-                AppDimensions.gap32,
-                AuthTextField(
-                  controller: emailController,
-                  label: l10n.emailLabel,
-                  hintText: l10n.emailHint,
-                  prefixIcon: LucideIcons.mail,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (value) => Email(value).validate(),
-                ),
-                AppDimensions.gap16,
-                AuthTextField(
-                  controller: passwordController,
-                  label: l10n.passwordLabel,
-                  hintText: l10n.passwordHint,
-                  prefixIcon: LucideIcons.lock,
-                  isPassword: true,
-                  validator: (value) => Password(value).validateNotEmpty(),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ShadButton.ghost(
-                    onPressed: () => context.push('/forgot-password'),
-                    child: Text(l10n.forgotPasswordLink),
-                  ),
-                ),
-                if (errorMessage != null) ...[
-                  AppDimensions.gap16,
-                  _ErrorBanner(message: errorMessage),
-                ],
-                AppDimensions.gap32,
-                isLoading
-                    ? const AppLoading()
-                    : ShadButton(
-                        onPressed: submit,
-                        width: double.infinity,
-                        child: Text(l10n.continueButton),
-                      ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildMfaChallengeForm({
-    required BuildContext context,
-    required AppColors colors,
-    required GlobalKey<FormState> formKey,
-    required TextEditingController codeController,
-    required MfaChallengeRequired state,
-    required VoidCallback onSubmit,
-    required VoidCallback onCancel,
-  }) {
-    return Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      builder: (context, state) {
+        final loading = state is AuthSigningIn || state is Authenticated;
+        final serverError = state is AuthFailureState ? state.message : null;
+        return AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.all(AppDimensions.space10),
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: AppDimensions.borderRadiusMd,
+              SignInHeading(title: l10n.signInHeading, help: Text(l10n.signInHelp)),
+              if (serverError != null) ...[
+                UiNotice(
+                  tone: UiTone.error,
+                  icon: Icons.warning_amber_rounded,
+                  title: l10n.signInErrorTitle,
+                  body: serverError,
                 ),
-                child: Icon(
-                  LucideIcons.shieldCheck,
-                  color: colors.primary,
-                  size: 22,
+                const SizedBox(height: 18),
+              ],
+              UiField(
+                label: l10n.emailLabel,
+                controller: email,
+                hint: l10n.emailPlaceholder,
+                prefixIcon: Icons.mail_outline_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email, AutofillHints.username],
+                error: emailError.value,
+                onChanged: (_) => emailError.value = null,
+              ),
+              const SizedBox(height: 16),
+              UiField(
+                label: l10n.passwordLabel,
+                controller: password,
+                prefixIcon: Icons.lock_outline_rounded,
+                obscureText: hidden.value,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                error:
+                    passwordError.value ??
+                    (serverError != null && !passwordEdited.value ? '' : null),
+                onChanged: (_) {
+                  passwordError.value = null;
+                  passwordEdited.value = true;
+                },
+                onSubmitted: (_) => loading ? null : submit(),
+                suffix: UiButton(
+                  label: hidden.value ? l10n.showPassword : l10n.hidePassword,
+                  variant: UiButtonVariant.text,
+                  size: UiButtonSize.sm,
+                  onPressed: () => hidden.value = !hidden.value,
                 ),
               ),
-              AppDimensions.hGap12,
-              Expanded(
-                child: Text(
-                  'Verificación en dos pasos',
-                  style: AppTypography.heading2(context),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: UiButton(
+                    label: l10n.forgotPasswordLink,
+                    variant: UiButtonVariant.text,
+                    size: UiButtonSize.sm,
+                    onPressed: () => context.push('/forgot-password'),
+                  ),
                 ),
+              ),
+              const SizedBox(height: 12),
+              UiButton(
+                label: l10n.signInButton,
+                expand: true,
+                loading: loading,
+                onPressed: loading ? null : submit,
+              ),
+              SignInAlternatives(
+                onGoogle: onGoogle,
+                prompt: l10n.firstTimePrompt,
+                linkLabel: l10n.createAccountLink,
+                onLink: onCreateAccount,
               ),
             ],
           ),
-          AppDimensions.gap12,
-          Text(
-            'Ingresa el código de 6 dígitos de tu aplicación autenticadora para ${state.challenge.email}.',
-            style: AppTypography.bodyMedium(context).copyWith(
-              color: colors.textMuted,
-            ),
-          ),
-          AppDimensions.gap24,
-          Text(
-            'CÓDIGO DE VERIFICACIÓN',
-            style: AppTypography.overline(context),
-          ),
-          AppDimensions.gap8,
-          ShadInputFormField(
-            controller: codeController,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            placeholder: const Text('000000'),
-            leading: Padding(
-              padding: const EdgeInsets.only(right: AppDimensions.space8),
-              child: Icon(
-                LucideIcons.keyRound,
-                color: colors.textMuted,
-                size: AppDimensions.iconMd,
-              ),
-            ),
-            onSubmitted: (_) => onSubmit(),
-            validator: (value) => isValidTotpCode(value)
-                ? null
-                : 'Ingresa un código numérico de 6 dígitos.',
-          ),
-          if (state.errorMessage != null) ...[
-            AppDimensions.gap16,
-            _ErrorBanner(message: state.errorMessage!),
-          ],
-          AppDimensions.gap24,
-          state.isSubmitting
-              ? const AppLoading()
-              : ShadButton(
-                  onPressed: onSubmit,
-                  width: double.infinity,
-                  child: const Text('Verificar e iniciar sesión'),
-                ),
-          AppDimensions.gap12,
-          ShadButton.ghost(
-            onPressed: state.isSubmitting ? null : onCancel,
-            child: const Text('Volver al inicio de sesión'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
+/// «o» · Continuar con Google · y el enlace para cambiar entre ingresar y crear cuenta.
+class SignInAlternatives extends StatelessWidget {
+  const SignInAlternatives({
+    super.key,
+    required this.onGoogle,
+    required this.prompt,
+    required this.linkLabel,
+    required this.onLink,
+  });
 
-  final String message;
+  final VoidCallback onGoogle;
+  final String prompt;
+  final String linkLabel;
+  final VoidCallback onLink;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: AppDimensions.paddingCardCompact,
-      decoration: BoxDecoration(
-        color: colors.errorContainer,
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            LucideIcons.alertCircle,
-            size: AppDimensions.iconSm,
-            color: colors.error,
+    final ui = context.ui;
+    final l10n = AppLocalizations.of(context)!;
+    final line = Expanded(child: Container(height: 1, color: ui.colors.border));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          child: Row(
+            children: [
+              line,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(l10n.orSeparator, style: ui.text.meta),
+              ),
+              line,
+            ],
           ),
-          AppDimensions.hGap8,
-          Expanded(
-            child: Text(
-              message,
-              style: AppTypography.bodySmall(context).copyWith(
-                color: colors.onError,
+        ),
+        _GoogleButton(onTap: onGoogle, label: l10n.continueWithGoogle),
+        const SizedBox(height: 24),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('$prompt ', style: ui.text.support),
+            UiPressable(
+              onTap: onLink,
+              semanticLabel: linkLabel,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  linkLabel,
+                  style: ui.text.support.copyWith(
+                    color: ui.colors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Botón secundario de ancho completo con el logo de Google.
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.onTap, required this.label});
+
+  final VoidCallback onTap;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return UiPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      focusRadius: ui.shape.pillRadius,
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: ui.colors.surface,
+          borderRadius: ui.shape.pillRadius,
+          border: Border.all(color: ui.colors.border),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/images/google_logo.png',
+              width: 20,
+              height: 20,
+              errorBuilder: (_, _, _) =>
+                  Icon(Icons.language_rounded, size: 20, color: ui.colors.text),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui.typography.strong(15, weight: FontWeight.w700, color: ui.colors.text),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

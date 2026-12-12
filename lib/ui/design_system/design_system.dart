@@ -26,6 +26,7 @@ export 'transitions/rise.dart';
 export 'transitions/screen_switcher.dart';
 
 // Widgets
+export 'widgets/brand.dart';
 export 'widgets/buttons.dart';
 export 'widgets/inputs.dart';
 export 'widgets/layout.dart';

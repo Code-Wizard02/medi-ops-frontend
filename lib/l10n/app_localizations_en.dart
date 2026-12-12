@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Mediops';
+  String get appName => 'MediOps';
 
   @override
   String get signInTitle => 'Welcome Back';
@@ -131,4 +131,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get privacyNoticeRequired =>
       'You must accept the privacy notice to continue';
+
+  @override
+  String get signInHeading => 'Sign in to your account';
+
+  @override
+  String get signInHelp => 'Use the email you signed up with.';
+
+  @override
+  String get signInButton => 'Sign in';
+
+  @override
+  String get signInErrorTitle => 'We couldn\'t sign you in';
+
+  @override
+  String get emailPlaceholder => 'name@email.com';
+
+  @override
+  String get showPassword => 'Show';
+
+  @override
+  String get hidePassword => 'Hide';
+
+  @override
+  String get orSeparator => 'or';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get googleSignInFailedTitle => 'Couldn\'t sign in with Google';
+
+  @override
+  String get googleSignInFailedBody => 'Check your connection and try again.';
+
+  @override
+  String get firstTimePrompt => 'New to MediOps?';
+
+  @override
+  String get createAccountLink => 'Create an account';
+
+  @override
+  String get haveAccountPrompt => 'Already have an account?';
+
+  @override
+  String get themeDarkAction => 'Dark theme';
+
+  @override
+  String get themeLightAction => 'Light theme';
+
+  @override
+  String get languageName => 'English';
+
+  @override
+  String get mfaTitle => 'Two-step verification';
+
+  @override
+  String get mfaCodeLabel => 'Code';
+
+  @override
+  String get mfaCodeHelp =>
+      'It changes every 30 seconds. You can paste it whole.';
+
+  @override
+  String get mfaVerify => 'Verify';
+
+  @override
+  String get mfaUseAnotherAccount => 'Use another account';
+
+  @override
+  String get mfaErrorTitle => 'That code didn\'t work';
+
+  @override
+  String get brandHeadline =>
+      'Your practice, your patients and your team in one place.';
+
+  @override
+  String get brandAgendaTitle => 'Schedule and appointments';
+
+  @override
+  String get brandAgendaText => 'In person and by video, with reminders.';
+
+  @override
+  String get brandRecordTitle => 'Shared medical record';
+
+  @override
+  String get brandRecordText =>
+      'Notes, vital signs and prescriptions with controlled access.';
+
+  @override
+  String get brandSecurityTitle => 'Protected data';
+
+  @override
+  String get brandSecurityText => 'Every access is recorded in the audit log.';
+
+  @override
+  String get brandDisclaimer => 'MediOps does not replace emergency services.';
+
+  @override
+  String mfaHelp(String email) {
+    return 'Enter the 6-digit code from your authenticator app for $email.';
+  }
+
+  @override
+  String mfaMissingDigits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count digits missing',
+      one: '1 digit missing',
+    );
+    return '$_temp0';
+  }
 }

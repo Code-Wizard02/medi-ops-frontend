@@ -234,6 +234,7 @@ class UiField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.inputFormatters,
+    this.autofillHints,
     this.autofocus = false,
   });
 
@@ -246,6 +247,9 @@ class UiField extends StatefulWidget {
 
   /// Quiet text under the field. Replaced by [error] when there is one.
   final String? help;
+
+  /// Error del campo. Una cadena vacía marca el borde en rojo sin texto debajo: sirve
+  /// cuando el motivo ya lo explica un aviso (p. ej. «No pudimos ingresar»).
   final String? error;
   final IconData? prefixIcon;
 
@@ -263,6 +267,10 @@ class UiField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final List<TextInputFormatter>? inputFormatters;
+
+  /// Pistas para el autocompletado del sistema (correo, contraseña…); van dentro de un
+  /// `AutofillGroup` para que el gestor de contraseñas ofrezca guardar y rellenar.
+  final Iterable<String>? autofillHints;
   final bool autofocus;
 
   @override
@@ -306,9 +314,11 @@ class _UiFieldState extends State<UiField> {
     final ui = context.ui;
     final c = ui.colors;
     final multi = widget.lines > 1;
-    final hasError = widget.error != null && widget.error!.isNotEmpty;
+    final hasError = widget.error != null;
     final border = hasError ? c.danger : (_focused ? c.primary : c.border);
-    final footer = hasError ? widget.error : widget.help;
+    final footer = hasError && widget.error!.isNotEmpty
+        ? widget.error
+        : (hasError ? null : widget.help);
     final valueStyle = ui.typography.strong(
       15,
       weight: FontWeight.w500,
@@ -362,6 +372,7 @@ class _UiFieldState extends State<UiField> {
                   keyboardType: multi ? TextInputType.multiline : widget.keyboardType,
                   textInputAction: widget.textInputAction,
                   inputFormatters: widget.inputFormatters,
+                  autofillHints: widget.autofillHints,
                   onChanged: widget.onChanged,
                   onSubmitted: widget.onSubmitted,
                   minLines: widget.lines,
@@ -370,6 +381,8 @@ class _UiFieldState extends State<UiField> {
                   cursorColor: c.accent,
                   decoration: InputDecoration(
                     isCollapsed: true,
+                    // El tema global trae relleno lateral; aquí lo pone el contenedor.
+                    contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,

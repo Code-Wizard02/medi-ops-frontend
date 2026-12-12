@@ -76,7 +76,7 @@ void main() {
 
   group('signIn', () {
     blocTest<AuthCubit, AuthState>(
-      'should emit [AuthLoading, Authenticated] when sign in is successful and profile active',
+      'should emit [AuthSigningIn, Authenticated] when sign in is successful and profile active',
       build: () {
         when(() => mockSignIn(any()))
             .thenAnswer((_) async => Success(tAuthSession));
@@ -86,7 +86,7 @@ void main() {
       },
       act: (cubit) => cubit.signIn(email: tEmail, password: tPassword),
       expect: () =>
-          [const AuthLoading(), Authenticated(tAuthSession, tProfile)],
+          [const AuthSigningIn(), Authenticated(tAuthSession, tProfile)],
       verify: (_) {
         verify(() => mockSignIn(any())).called(1);
         verify(() => mockGetMyProfile(any())).called(1);
@@ -94,7 +94,7 @@ void main() {
     );
 
     blocTest<AuthCubit, AuthState>(
-      'should emit [AuthLoading, AuthFailureState] when sign in fails',
+      'should emit [AuthSigningIn, AuthFailureState] when sign in fails',
       build: () {
         when(() => mockSignIn(any())).thenAnswer(
           (_) async =>
@@ -104,7 +104,7 @@ void main() {
       },
       act: (cubit) => cubit.signIn(email: tEmail, password: tPassword),
       expect: () => [
-        const AuthLoading(),
+        const AuthSigningIn(),
         const AuthFailureState('invalid_credentials'),
       ],
       verify: (_) {
