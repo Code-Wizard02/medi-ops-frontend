@@ -97,20 +97,24 @@ class UiGlassSurface extends StatelessWidget {
             borderRadius: shape,
             color: tint ?? ui.colors.surface.withValues(alpha: dark ? 0.66 : 0.74),
           ),
+          // En oscuro no lleva brillo blanco: sólo el filo del color de los bordes,
+          // para que el vidrio no se vea gris lavado ni contraste de más.
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: shape,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: dark ? 0.07 : 0.3),
-                  Colors.white.withValues(alpha: 0),
-                ],
-                stops: const [0, 0.6],
-              ),
+              gradient: dark
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.3),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.6],
+                    ),
               border: Border.all(
-                color: Colors.white.withValues(alpha: dark ? 0.08 : 0.5),
+                color: dark ? ui.colors.border : Colors.white.withValues(alpha: 0.5),
                 width: 0.8,
               ),
             ),

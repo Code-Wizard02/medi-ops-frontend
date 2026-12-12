@@ -40,6 +40,8 @@ class UiShell extends StatelessWidget {
     this.actionIndex,
     this.railLeading,
     this.railTrailing,
+    this.sidebar,
+    this.showNav = true,
     this.railBreakpoint = kUiShellRailBreakpoint,
     this.extendedBreakpoint = kUiShellExtendedBreakpoint,
     this.blurEdges = true,
@@ -55,6 +57,14 @@ class UiShell extends StatelessWidget {
   /// Widgets placed at the top/bottom of the side rail (wide layout only).
   final Widget? railLeading;
   final Widget? railTrailing;
+
+  /// Barra lateral completa (p. ej. [UiNavSidebar]) para ventanas de
+  /// [extendedBreakpoint] o más. Sin ella, el riel sólo muestra las etiquetas al lado.
+  final Widget? sidebar;
+
+  /// En ventanas angostas, `false` oculta la barra flotante: la pantalla ocupa todo
+  /// (subpantallas de detalle). En ventanas anchas el riel se queda siempre.
+  final bool showNav;
 
   final double railBreakpoint;
   final double extendedBreakpoint;
@@ -74,21 +84,25 @@ class UiShell extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: UiNavRail(
-                    items: items,
-                    selectedIndex: selectedIndex,
-                    onSelected: onSelected,
-                    action: action,
-                    extended: box.maxWidth >= extendedBreakpoint,
-                    leading: railLeading,
-                    trailing: railTrailing,
-                  ),
+                  child: sidebar != null && box.maxWidth >= extendedBreakpoint
+                      ? sidebar!
+                      : UiNavRail(
+                          items: items,
+                          selectedIndex: selectedIndex,
+                          onSelected: onSelected,
+                          action: action,
+                          extended: box.maxWidth >= extendedBreakpoint,
+                          leading: railLeading,
+                          trailing: railTrailing,
+                        ),
                 ),
                 Expanded(child: body),
               ],
             ),
           );
         }
+
+        if (!showNav) return body;
 
         final media = MediaQuery.of(context);
         final keyboardOpen = media.viewInsets.bottom > 60;

@@ -4,7 +4,9 @@ import 'dart:ui' as ui_;
 
 import 'package:flutter/material.dart';
 
+import '../tokens/ui_layout.dart';
 import '../tokens/ui_theme.dart';
+import '../tokens/ui_tone.dart';
 
 enum UiToastPosition { top, bottom }
 
@@ -16,14 +18,16 @@ final _sessions = Expando<_ToastSession>('ui toasts');
 /// A new toast replaces the one on screen. The returned future completes when
 /// the toast is gone. Tapping it dismisses it and calls [onTap].
 ///
-/// Pass [accent] to color the icon and the [actionLabel]; it defaults to
-/// `UiColors.success`.
+/// Pass [tone] (or a raw [accent]) to color the icon and the [actionLabel]; it
+/// defaults to success. On phones the toast spans the width; on wide windows
+/// ([kUiWideBreakpoint]) it sits at the top (or bottom) right, 400 wide.
 Future<void> showUiToast(
   BuildContext context,
   String title, {
   String? subtitle,
   IconData? icon = Icons.check_rounded,
   Color? accent,
+  UiTone? tone,
   String? actionLabel,
   VoidCallback? onTap,
   Duration? duration,
@@ -37,7 +41,7 @@ Future<void> showUiToast(
     title: title,
     subtitle: subtitle,
     icon: icon,
-    accent: accent ?? ui.colors.success,
+    accent: accent ?? (tone ?? UiTone.success).foreground(ui.colors),
     actionLabel: actionLabel,
     onTap: onTap,
     duration: duration ?? Duration(milliseconds: math.max(2200, 900 + words * 330)),
@@ -165,9 +169,11 @@ class _ToastHostState extends State<_ToastHost> with SingleTickerProviderStateMi
     final media = MediaQuery.of(context);
     final reduce = media.disableAnimations;
     final pad = media.viewPadding;
+    final wide = media.size.width >= kUiWideBreakpoint;
 
     final pill = _ToastPill(
       request: r,
+      wide: wide,
       onTap: () {
         unawaited(_dismiss());
         r.onTap?.call();
@@ -179,13 +185,15 @@ class _ToastHostState extends State<_ToastHost> with SingleTickerProviderStateMi
         IgnorePointer(
           ignoring: _leaving,
           child: Align(
-            alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
+            alignment: wide
+                ? (top ? Alignment.topRight : Alignment.bottomRight)
+                : (top ? Alignment.topCenter : Alignment.bottomCenter),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                (top ? pad.top : 0) + 14,
-                16,
-                (top ? 0 : pad.bottom) + 14,
+                (top ? pad.top : 0) + (wide ? 20 : 12),
+                wide ? 24 : 16,
+                (top ? 0 : pad.bottom) + (wide ? 20 : 12),
               ),
               child: AnimatedBuilder(
                 animation: _c,
@@ -222,9 +230,10 @@ class _ToastHostState extends State<_ToastHost> with SingleTickerProviderStateMi
 }
 
 class _ToastPill extends StatelessWidget {
-  const _ToastPill({required this.request, required this.onTap});
+  const _ToastPill({required this.request, required this.onTap, required this.wide});
 
   final _ToastRequest request;
+  final bool wide;
   final VoidCallback onTap;
 
   @override
@@ -240,48 +249,45 @@ class _ToastPill extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360, minHeight: 53),
+            constraints: wide
+                ? const BoxConstraints(minWidth: 400, maxWidth: 400)
+                : const BoxConstraints(),
             child: Material(
               type: MaterialType.transparency,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: ui.effects.toastBackground,
-                  borderRadius: BorderRadius.circular(r.subtitle == null ? 28 : 26),
-                  boxShadow: [ui.effects.navShadow],
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 0.8),
+                  color: ui.colors.text,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x40000000), blurRadius: 32, offset: Offset(0, 12)),
+                  ],
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 9, 16, 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
                       if (r.icon != null) ...[
                         Container(
-                          width: 35,
-                          height: 35,
-                          decoration: BoxDecoration(
-                            color: r.accent.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(r.icon, size: 18, color: r.accent),
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(color: r.accent, shape: BoxShape.circle),
+                          child: Icon(r.icon, size: 16, color: Colors.white),
                         ),
-                        const SizedBox(width: 11),
-                      ] else
-                        const SizedBox(width: 6),
-                      Flexible(
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               r.title,
-                              maxLines: 2,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: ui.typography.strong(
                                 14,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                                height: 1.15,
+                                color: ui.colors.background,
+                                height: 1.35,
                               ),
                             ),
                             if (r.subtitle != null && r.subtitle!.isNotEmpty) ...[
@@ -291,10 +297,10 @@ class _ToastPill extends StatelessWidget {
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: ui.typography.strong(
-                                  11.5,
+                                  12,
                                   weight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  height: 1.25,
+                                  color: ui.colors.background.withValues(alpha: 0.7),
+                                  height: 1.3,
                                 ),
                               ),
                             ],

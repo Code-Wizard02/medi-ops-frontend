@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/ui_text_scale.dart';
 import '../tokens/ui_theme.dart';
+import '../tokens/ui_tone.dart';
+import '../widgets/buttons.dart';
+import '../widgets/status.dart';
 import 'glass_routes.dart';
 
 /// Themed [AlertDialog] with the package's rounded, roomy layout. Use it inside
@@ -52,9 +56,99 @@ Widget uiDialogAction(
   );
 }
 
+/// Body of a decision dialog: optional icon box, title, text and two stacked
+/// full-width buttons, the confirming one first.
+///
+/// The buttons say the whole verb ("Keep prescription" / "Cancel prescription"):
+/// never two "Cancel" with opposite meanings. Max 440 wide, 26 radius.
+class UiConfirmDialog extends StatelessWidget {
+  const UiConfirmDialog({
+    super.key,
+    required this.title,
+    required this.confirmLabel,
+    required this.keepLabel,
+    required this.onConfirm,
+    required this.onKeep,
+    this.body,
+    this.icon,
+    this.danger = false,
+  });
+
+  final String title;
+  final String? body;
+  final String confirmLabel;
+  final String keepLabel;
+  final VoidCallback onConfirm;
+  final VoidCallback onKeep;
+  final IconData? icon;
+
+  /// Red confirm button and error-tinted icon box.
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Material(
+            color: ui.colors.surface,
+            shape: RoundedRectangleBorder(borderRadius: ui.shape.dialogRadius),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (icon != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: UiIconBox(
+                            icon: icon!,
+                            tone: danger ? UiTone.error : UiTone.brand,
+                            size: 44,
+                          ),
+                        ),
+                      ),
+                    Text(title, style: ui.text.section.copyWith(fontSize: 19)),
+                    if (body != null) ...[
+                      const SizedBox(height: 8),
+                      Text(body!, style: ui.text.body),
+                    ],
+                    const SizedBox(height: 20),
+                    UiButton(
+                      label: confirmLabel,
+                      onPressed: onConfirm,
+                      variant: danger ? UiButtonVariant.danger : UiButtonVariant.primary,
+                      expand: true,
+                    ),
+                    const SizedBox(height: 8),
+                    UiButton(
+                      label: keepLabel,
+                      onPressed: onKeep,
+                      variant: UiButtonVariant.secondary,
+                      expand: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Two-button confirmation. Resolves to `true` only if the user confirmed;
 /// dismissing the dialog counts as `false`. [danger] colors the confirm action
-/// red (for deletions).
+/// red (for deletions). [cancelLabel] should name what is kept ("Keep prescription").
 Future<bool> showUiConfirm(
   BuildContext context, {
   required String title,
@@ -62,39 +156,19 @@ Future<bool> showUiConfirm(
   required String confirmLabel,
   String? cancelLabel,
   bool danger = false,
+  IconData? icon,
 }) async {
-  final ui = context.ui;
   final ok = await showUiDialog<bool>(
     context: context,
-    builder: (dctx) => uiAlertDialog(
-      dctx,
-      title: Text(
-        title,
-        style: ui.typography.strong(19, weight: FontWeight.w800, color: ui.colors.text),
-      ),
-      content: Text(
-        body,
-        style: ui.typography.strong(
-          13.5,
-          weight: FontWeight.w500,
-          color: ui.colors.textSecondary,
-          height: 1.45,
-        ),
-      ),
-      actions: [
-        uiDialogAction(
-          dctx,
-          cancelLabel ?? MaterialLocalizations.of(dctx).cancelButtonLabel,
-          () => Navigator.of(dctx).pop(false),
-          strong: false,
-        ),
-        uiDialogAction(
-          dctx,
-          confirmLabel,
-          () => Navigator.of(dctx).pop(true),
-          color: danger ? ui.colors.danger : ui.colors.accent,
-        ),
-      ],
+    builder: (dctx) => UiConfirmDialog(
+      title: title,
+      body: body,
+      confirmLabel: confirmLabel,
+      keepLabel: cancelLabel ?? MaterialLocalizations.of(dctx).cancelButtonLabel,
+      icon: icon,
+      danger: danger,
+      onConfirm: () => Navigator.of(dctx).pop(true),
+      onKeep: () => Navigator.of(dctx).pop(false),
     ),
   );
   return ok ?? false;

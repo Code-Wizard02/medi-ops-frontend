@@ -3,6 +3,7 @@ import 'dart:ui' as ui_;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../tokens/ui_layout.dart';
 import '../tokens/ui_theme.dart';
 
 final _open = ValueNotifier<int>(0);
@@ -67,12 +68,27 @@ mixin _GlassCount<T> on ModalRoute<T> {
   }
 }
 
+/// Where [showUiSheet] puts the sheet on a wide window.
+enum UiSheetPlacement {
+  /// Centered panel (max `desktopMaxWidth`) from [kUiSheetDesktopBreakpoint].
+  centered,
+
+  /// Side panel pinned to the right edge, 480 wide, from [kUiWideBreakpoint]:
+  /// the page stays visible on the left. Pair it with `UiSheet`.
+  side,
+}
+
+/// Width of the right side panel of [UiSheetPlacement.side].
+const double kUiSidePanelWidth = 480;
+
 /// Modal sheet over a blurred, dimmed backdrop. Pull down past the top of a
 /// scrollable body to dismiss.
 ///
-/// On wide windows ([kUiSheetDesktopBreakpoint]) with [adaptive] true it shows
-/// as a centered panel (max [desktopMaxWidth]) rather than a bottom sheet, which
-/// is the right pattern on desktop.
+/// On wide windows with [adaptive] true it is not a bottom sheet but a panel,
+/// which is the right pattern on desktop: a centered one from
+/// [kUiSheetDesktopBreakpoint] (max [desktopMaxWidth]), or with
+/// [desktopPlacement] [UiSheetPlacement.side] a right side panel from
+/// [kUiWideBreakpoint].
 Future<T?> showUiSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -84,8 +100,25 @@ Future<T?> showUiSheet<T>({
   bool useSafeArea = false,
   bool adaptive = true,
   double desktopMaxWidth = 520,
+  UiSheetPlacement desktopPlacement = UiSheetPlacement.centered,
 }) {
   final size = MediaQuery.sizeOf(context);
+  if (adaptive && desktopPlacement == UiSheetPlacement.side && size.width >= kUiWideBreakpoint) {
+    final nav = Navigator.of(context);
+    final ui = context.ui;
+    return nav.push(
+      _GlassPanelRoute<T>(
+        context: context,
+        builder: builder,
+        blurSigma: ui.effects.sheetBlur * 0.25,
+        backgroundColor: backgroundColor,
+        barrierDismissible: isDismissible,
+        barrierColor: Colors.black.withValues(alpha: ui.effects.sheetBarrierAlpha * 0.9),
+        themes: InheritedTheme.capture(from: context, to: nav.context),
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      ),
+    );
+  }
   if (adaptive && size.width >= kUiSheetDesktopBreakpoint) {
     return showUiDialog<T>(
       context: context,
@@ -278,6 +311,82 @@ class _GlassDialogRoute<T> extends DialogRoute<T> with _GlassCount<T> {
         scale: Tween<double>(begin: scaleFrom, end: 1).animate(curved),
         child: child,
       ),
+    );
+  }
+}
+
+/// Right side panel: slides in from the edge, 12 px from the window, 26 radius.
+class _GlassPanelRoute<T> extends DialogRoute<T> with _GlassCount<T> {
+  _GlassPanelRoute({
+    required super.context,
+    required WidgetBuilder builder,
+    required this.blurSigma,
+    required Color? backgroundColor,
+    super.barrierDismissible,
+    super.barrierColor,
+    super.themes,
+    super.barrierLabel,
+  }) : super(
+         builder: (c) {
+           final ui = c.ui;
+           return Align(
+             alignment: Alignment.centerRight,
+             child: Padding(
+               padding: const EdgeInsets.all(12),
+               child: SizedBox(
+                 width: kUiSidePanelWidth,
+                 height: double.infinity,
+                 child: DecoratedBox(
+                   decoration: BoxDecoration(
+                     borderRadius: ui.shape.dialogRadius,
+                     boxShadow: const [
+                       BoxShadow(color: Color(0x38000000), blurRadius: 48, offset: Offset(0, 16)),
+                     ],
+                   ),
+                   child: Material(
+                     color: backgroundColor ?? ui.colors.surface,
+                     shape: RoundedRectangleBorder(borderRadius: ui.shape.dialogRadius),
+                     clipBehavior: Clip.antiAlias,
+                     child: builder(c),
+                   ),
+                 ),
+               ),
+             ),
+           );
+         },
+       );
+
+  final double blurSigma;
+
+  @override
+  Widget buildModalBarrier() => _BlurBarrier(
+    route: this,
+    sigma: blurSigma,
+    animation: animation!,
+    child: super.buildModalBarrier(),
+  );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondary,
+    Widget child,
+  ) {
+    final fade = FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    );
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return fade;
+    return SlideTransition(
+      position: Tween<Offset>(begin: const Offset(0.3, 0), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        ),
+      ),
+      child: fade,
     );
   }
 }

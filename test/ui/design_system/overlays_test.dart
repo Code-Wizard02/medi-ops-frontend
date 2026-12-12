@@ -210,6 +210,8 @@ void main() {
         ),
       );
       await tester.tap(find.text('open'));
+      // Dos cuadros: el primero arranca el ticker de la animación de entrada.
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Tap me'));
       await tester.pumpAndSettle();

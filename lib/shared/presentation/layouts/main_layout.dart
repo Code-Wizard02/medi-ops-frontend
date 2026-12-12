@@ -9,13 +9,19 @@ import '../../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../../features/auth/presentation/cubits/auth_state.dart';
 import '../../../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../features/organizations/presentation/cubits/organizations_state.dart';
-import '../../../features/payments/domain/payments_models.dart'
-    show hasAnyPaymentCapability;
+import '../../../features/payments/domain/payments_models.dart' show hasAnyPaymentCapability;
 import '../../../features/profile/domain/entities/organization_context.dart';
 import '../../../ui/design_system/design_system.dart';
 
-/// Marco de la app con `UiShell` del sistema de diseño: barra flotante de vidrio en
-/// teléfonos y riel lateral en pantallas anchas (≥ 840 px), con las mismas entradas.
+/// Marco de la app con `UiShell` del sistema de diseño (refacto aprobado el 12-dic-2026):
+///
+/// * Teléfono: barra flotante con las 4 entradas principales del rol + «Más» (hoja
+///   agrupada: Clínica · Gestión · Cuenta). Con 5 o menos entradas van todas. Perfil
+///   es el avatar de la barra superior, junto a la organización con el rol y la campana
+///   de alertas de pánico.
+/// * 840–1279 px: riel compacto con las mismas entradas + «Más» (panel junto al riel).
+/// * 1280 px o más: barra lateral con todo el menú agrupado, el selector de
+///   organización arriba y la cuenta abajo.
 ///
 /// Cada entrada depende del rol en la organización activa. Lo clínico usa la
 /// membresía sin el atajo de OWNER/ADMIN: gobernar no lo abre (D-03). La interfaz sólo
@@ -74,22 +80,68 @@ class _MainLayoutState extends State<MainLayout> {
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
-    final destinations = _destinations(context);
-    final selected = destinations.lastIndexWhere((d) => d.matches(location));
-    final wide = MediaQuery.sizeOf(context).width >= kUiShellRailBreakpoint;
+    final nav = _NavPlan.of(_destinations(context));
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= kUiShellRailBreakpoint;
+    final extended = width >= kUiShellExtendedBreakpoint;
 
-    return Scaffold(
+    // Barra y riel compacto: las 4 principales + «Más» (si hay más de 5).
+    final items = [...nav.bar, if (nav.more.isNotEmpty) _Destination.more];
+    var selected = items.lastIndexWhere((d) => d.matches(location));
+    if (selected < 0 && nav.more.any((d) => d.matches(location))) selected = items.length - 1;
+
+    // Barra lateral completa: todo, agrupado.
+    final sections = nav.sections;
+    final flat = [for (final s in sections) ...s.$2];
+    final sidebarSelected = flat.lastIndexWhere((d) => d.matches(location));
+
+    // Pantalla completa en el teléfono: todo lo que no es una entrada del menú del rol
+    // (ni Perfil) va sin barras, y se sale con la flecha o el retroceso nativo.
+    final menuRoute = location == '/profile' || nav.all.any((d) => d.path == location);
+    final fullScreen = !wide && !menuRoute;
+    final parent = menuRoute ? null : _parentOf(location);
+
+    void onSelected(int i) {
+      final d = items[i];
+      if (identical(d, _Destination.more)) {
+        wide ? _openMoreFlyout(context, nav.more) : _openMoreSheet(context, nav.more);
+      } else {
+        context.go(d.path);
+      }
+    }
+
+    final scaffold = Scaffold(
       backgroundColor: context.ui.colors.background,
       body: UiShell(
-        items: [for (final d in destinations) d.item],
+        showNav: !fullScreen,
+        items: [for (final d in items) d.item],
         selectedIndex: selected < 0 ? 0 : selected,
-        onSelected: (i) => context.go(destinations[i].path),
-        railLeading: const _RailLogo(),
+        onSelected: onSelected,
+        railLeading: const _Logo(size: 44),
+        railTrailing: const Center(child: _AccountAvatar(size: 40)),
+        sidebar: UiNavSidebar(
+          sections: [
+            for (final s in sections)
+              UiNavSection(title: s.$1, items: [for (final d in s.$2) d.item]),
+          ],
+          selectedIndex: sidebarSelected,
+          onSelected: (i) => context.go(flat[i].path),
+          header: const _SidebarHeader(),
+          top: const _OrganizationSelector(block: true),
+          footer: const _AccountRow(),
+        ),
         body: SafeArea(
           bottom: false,
           child: Column(
             children: [
-              _OrganizationBar(showLogo: !wide),
+              if (wide)
+                _WideTopBar(showSelector: !extended)
+              else if (!fullScreen)
+                const _PhoneTopBar()
+              // Las subpantallas ya traen su flecha; las de primer nivel que no son del
+              // menú (p. ej. el resultado de un pago) la reciben aquí.
+              else if (_topLevelRoutes.contains(location))
+                _BackRow(onBack: () => _goBack(context, parent!)),
               // Las páginas fijan su propio padding, así que el espacio de la barra
               // flotante (que UiShell reserva en MediaQuery) se deja aquí.
               Expanded(
@@ -103,7 +155,7 @@ class _MainLayoutState extends State<MainLayout> {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1100),
+                          constraints: const BoxConstraints(maxWidth: 1180),
                           child: widget.child,
                         ),
                       ),
@@ -116,6 +168,145 @@ class _MainLayoutState extends State<MainLayout> {
         ),
       ),
     );
+
+    // El retroceso nativo vuelve a la pantalla de arriba aunque no haya historial
+    // (se llegó con `go`), en lugar de cerrar la app.
+    if (parent == null || GoRouter.of(context).canPop()) return scaffold;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(parent);
+      },
+      child: scaffold,
+    );
+  }
+
+  void _goBack(BuildContext context, String parent) {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      context.go(parent);
+    }
+  }
+
+  void _openMoreSheet(BuildContext context, List<_Destination> more) {
+    showUiSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: uiSheetPadding(sheetContext),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.86),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const UiSheetHandle(),
+              const UiSheetTitle('Más'),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: _MoreMenu(
+                    more: more,
+                    onGo: (path) {
+                      Navigator.of(sheetContext).pop();
+                      context.go(path);
+                    },
+                    onSignOut: () {
+                      Navigator.of(sheetContext).pop();
+                      _confirmSignOut(context);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// En el riel compacto, «Más» abre un panel junto al riel en lugar de una hoja.
+  void _openMoreFlyout(BuildContext context, List<_Destination> more) {
+    final ui = context.ui;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Cerrar menú',
+      barrierColor: const Color(0x38061418),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, _, _) => SafeArea(
+        child: Stack(
+          children: [
+            Positioned(
+              left: 108,
+              top: 12,
+              bottom: 12,
+              width: 340,
+              child: Material(
+                color: ui.colors.surface,
+                elevation: 0,
+                borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: ui.colors.border),
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
+                        child: Text(
+                          'Más',
+                          style: ui.typography.strong(
+                            17,
+                            weight: FontWeight.w800,
+                            color: ui.colors.text,
+                          ),
+                        ),
+                      ),
+                      _MoreMenu(
+                        more: more,
+                        onGo: (path) {
+                          Navigator.of(dialogContext).pop();
+                          context.go(path);
+                        },
+                        onSignOut: () {
+                          Navigator.of(dialogContext).pop();
+                          _confirmSignOut(context);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: SlideTransition(
+          position: Tween(begin: const Offset(-0.02, 0), end: Offset.zero).animate(animation),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final authCubit = context.read<AuthCubit>();
+    final ok = await showUiConfirm(
+      context,
+      title: 'Cerrar sesión',
+      body: 'Se cerrará tu sesión en este dispositivo.',
+      confirmLabel: 'Cerrar sesión',
+      cancelLabel: 'Cancelar',
+      danger: true,
+    );
+    if (ok) authCubit.signOut(allDevices: false);
   }
 
   List<_Destination> _destinations(BuildContext context) {
@@ -222,20 +413,10 @@ class _MainLayoutState extends State<MainLayout> {
           Icons.insights_rounded,
         ),
       if (caps.contains('audit.read'))
-        const _Destination(
-          '/auditoria',
-          'Auditoría',
-          Icons.policy_outlined,
-          Icons.policy_rounded,
-        ),
+        const _Destination('/auditoria', 'Auditoría', Icons.policy_outlined, Icons.policy_rounded),
       // Épica 11: pagos electrónicos de la organización (HU-054..HU-061, D-03/D-07).
       if (hasAnyPaymentCapability(caps))
-        const _Destination(
-          '/pagos',
-          'Pagos',
-          Icons.payments_outlined,
-          Icons.payments_rounded,
-        ),
+        const _Destination('/pagos', 'Pagos', Icons.payments_outlined, Icons.payments_rounded),
       const _Destination('/profile', 'Perfil', Icons.person_outline_rounded, Icons.person_rounded),
     ];
   }
@@ -249,9 +430,140 @@ class _Destination {
   final IconData icon;
   final IconData activeIcon;
 
+  /// La entrada «Más» de la barra y del riel compacto: no es una ruta.
+  static const more = _Destination(
+    '#more',
+    'Más',
+    Icons.more_horiz_rounded,
+    Icons.more_horiz_rounded,
+  );
+
   UiNavItem get item => UiNavItem(icon: icon, activeIcon: activeIcon, label: label);
 
   bool matches(String location) => location == path || location.startsWith('$path/');
+
+  /// Grupo en el menú «Más» y en la barra lateral.
+  String get group => _groups[path] ?? 'Clínica';
+
+  /// Línea que explica la entrada en el menú «Más».
+  String? get description => _descriptions[path];
+}
+
+/// Orden de importancia: las primeras 4 del rol van a la barra.
+const _priority = [
+  '/home',
+  '/agenda',
+  '/citas',
+  '/patients',
+  '/clinical/my-patients',
+  '/mis-pagos',
+  '/directorio',
+  '/interconsultas',
+  '/recetas',
+  '/memberships',
+  '/alertas',
+  '/clinical/access-requests',
+  '/indicadores',
+  '/auditoria',
+  '/pagos',
+  '/notificaciones',
+];
+
+const _groups = {
+  '/clinical/my-patients': 'Clínica',
+  '/recetas': 'Clínica',
+  '/interconsultas': 'Clínica',
+  '/clinical/access-requests': 'Clínica',
+  '/directorio': 'Clínica',
+  '/memberships': 'Gestión',
+  '/alertas': 'Gestión',
+  '/indicadores': 'Gestión',
+  '/auditoria': 'Gestión',
+  '/pagos': 'Gestión',
+  '/notificaciones': 'Gestión',
+};
+
+const _descriptions = {
+  '/clinical/my-patients': 'Pacientes con acceso clínico vigente',
+  '/recetas': 'Recetas que emitiste',
+  '/interconsultas': 'Solicitudes de segunda opinión',
+  '/clinical/access-requests': 'Solicitudes de acceso al expediente',
+  '/memberships': 'Integrantes, roles e invitaciones',
+  '/alertas': 'Botón de pánico de tus pacientes',
+  '/indicadores': 'Citas, ocupación y pagos',
+  '/auditoria': 'Quién hizo qué y cuándo',
+  '/pagos': 'Cobros y conciliación',
+  '/notificaciones': 'Avisos y recordatorios enviados',
+  '/directorio': 'Clínicas a las que puedes unirte',
+};
+
+/// Reparto de las entradas del rol: hasta 5 caben en la barra; con más, las 4
+/// principales van a la barra y el resto a «Más». Perfil no entra: es el avatar.
+class _NavPlan {
+  const _NavPlan(this.bar, this.more);
+
+  factory _NavPlan.of(List<_Destination> all) {
+    int rank(_Destination d) {
+      final i = _priority.indexOf(d.path);
+      return i < 0 ? _priority.length : i;
+    }
+
+    final sorted = all.where((d) => d.path != '/profile').toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    if (sorted.length <= 5) return _NavPlan(sorted, const []);
+    return _NavPlan(sorted.sublist(0, 4), sorted.sublist(4));
+  }
+
+  List<_Destination> get all => [...bar, ...more];
+
+  final List<_Destination> bar;
+  final List<_Destination> more;
+
+  /// Barra lateral: las principales sin título y el resto por grupo.
+  List<(String?, List<_Destination>)> get sections => [
+    (null, bar),
+    for (final g in const ['Clínica', 'Gestión'])
+      (
+        g,
+        [
+          for (final d in more)
+            if (d.group == g) d,
+        ],
+      ),
+  ];
+}
+
+/// Rutas de primer nivel del marco (las de `ShellRoute` en app_router.dart). Sus
+/// páginas no dibujan flecha de regreso; las subrutas (`/patients/:id`,
+/// `/profile/seguridad`…) sí.
+const _topLevelRoutes = {
+  '/home',
+  '/profile',
+  '/patients',
+  '/directorio',
+  '/agenda',
+  '/citas',
+  '/recetas',
+  '/indicadores',
+  '/auditoria',
+  '/pagos',
+  '/pagos/resultado',
+  '/pagos/mock-checkout',
+  '/mis-pagos',
+  '/clinical/my-patients',
+  '/clinical/access-requests',
+  '/memberships',
+  '/alertas',
+  '/interconsultas',
+  '/notificaciones',
+};
+
+/// A dónde regresa una pantalla completa sin historial: la ruta de arriba
+/// (`/patients/123` → `/patients`); las de primer nivel, al inicio.
+String _parentOf(String location) {
+  if (_topLevelRoutes.contains(location)) return '/home';
+  final cut = location.lastIndexOf('/');
+  return cut <= 0 ? '/home' : location.substring(0, cut);
 }
 
 OrganizationContext? _activeMembership(BuildContext context) {
@@ -274,37 +586,208 @@ String? _activeOrganizationId(OrganizationsState state) => switch (state) {
   _ => null,
 };
 
-class _RailLogo extends StatelessWidget {
-  const _RailLogo();
+/// Nombre y correo de la cuenta, para el avatar y la fila de cuenta.
+(String, String) _account(BuildContext context) {
+  final auth = context.watch<AuthCubit>().state;
+  if (auth is! Authenticated) return ('MediOps', '');
+  final p = auth.profile;
+  final full = [p.firstName, p.lastName].whereType<String>().join(' ').trim();
+  final name = (p.displayName?.trim().isNotEmpty ?? false)
+      ? p.displayName!.trim()
+      : (full.isNotEmpty ? full : p.email);
+  return (name, p.email);
+}
+
+/* ───────────── Piezas del marco ───────────── */
+
+/// Logo: cuadro con degradado de marca.
+class _Logo extends StatelessWidget {
+  const _Logo({this.size = 40});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [ui.colors.primary, ui.colors.accentAlt],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.32),
+        boxShadow: [
+          BoxShadow(color: ui.colors.primaryShadow, blurRadius: 14, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Icon(Icons.monitor_heart_rounded, color: ui.colors.onPrimary, size: size * 0.55),
+    );
+  }
+}
+
+class _SidebarHeader extends StatelessWidget {
+  const _SidebarHeader();
 
   @override
   Widget build(BuildContext context) {
     final ui = context.ui;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [ui.colors.primary, ui.colors.accentAlt],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        children: [
+          const _Logo(size: 38),
+          const SizedBox(width: 10),
+          Text(
+            'MediOps',
+            style: ui.typography.strong(
+              19,
+              weight: FontWeight.w800,
+              color: ui.colors.primary,
+              letterSpacing: -0.2,
+            ),
           ),
-          borderRadius: ui.shape.groupRadius,
-          boxShadow: [BoxShadow(color: ui.colors.primaryShadow, blurRadius: 16)],
-        ),
-        child: Icon(Icons.monitor_heart_rounded, color: ui.colors.onPrimary, size: 26),
+        ],
       ),
     );
   }
 }
 
-/// Organización activa: se toca para cambiarla (HU-006b).
-class _OrganizationBar extends StatelessWidget {
-  const _OrganizationBar({required this.showLogo});
+/// Avatar con las iniciales de la cuenta; lleva a Perfil.
+class _AccountAvatar extends StatelessWidget {
+  const _AccountAvatar({this.size = 36});
 
-  final bool showLogo;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (name, _) = _account(context);
+    return UiPressable(
+      onTap: () => context.go('/profile'),
+      semanticLabel: 'Mi perfil',
+      focusRadius: BorderRadius.circular(size),
+      child: _Initials(name: name, size: size),
+    );
+  }
+}
+
+class _Initials extends StatelessWidget {
+  const _Initials({required this.name, required this.size});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Color.alphaBlend(ui.colors.primarySoft, ui.colors.surface),
+      ),
+      child: Text(
+        iniciales(name),
+        style: ui.typography.strong(
+          size * 0.36,
+          weight: FontWeight.w800,
+          color: ui.colors.primary,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Pie de la barra lateral: la cuenta.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final (name, email) = _account(context);
+    return UiPressable(
+      onTap: () => context.go('/profile'),
+      semanticLabel: 'Mi perfil',
+      scale: 0.98,
+      focusRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            _Initials(name: name, size: 36),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.typography.strong(14, weight: FontWeight.w800, color: ui.colors.text),
+                  ),
+                  if (email.isNotEmpty)
+                    Text(
+                      email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui.typography.strong(
+                        12.5,
+                        weight: FontWeight.w600,
+                        color: ui.colors.textTertiary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Icon(Icons.more_horiz_rounded, size: 20, color: ui.colors.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Campana de alertas de pánico (sólo con panicAlerts.manage).
+class _AlertsButton extends StatelessWidget {
+  const _AlertsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final caps = _activeMembership(context)?.effectiveCapabilities ?? const <String>[];
+    if (!caps.contains('panicAlerts.manage')) return const SizedBox.shrink();
+    return UiPressable(
+      onTap: () => context.go('/alertas'),
+      semanticLabel: 'Alertas de pánico',
+      focusRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: ui.colors.surface,
+          border: Border.all(color: ui.colors.border),
+        ),
+        child: Icon(Icons.notification_important_outlined, size: 20, color: ui.colors.text),
+      ),
+    );
+  }
+}
+
+/// Organización activa y el rol en ella; se toca para cambiarla (HU-006b).
+/// [block] es la versión de la barra lateral (a todo lo ancho, 52 de alto).
+class _OrganizationSelector extends StatelessWidget {
+  const _OrganizationSelector({this.block = false, this.height = 44});
+
+  final bool block;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -315,115 +798,290 @@ class _OrganizationBar extends StatelessWidget {
         ? auth.profile.memberships.where((m) => m.status == 'ACTIVE').toList()
         : const <OrganizationContext>[];
     final active = memberships.where((m) => m.organizationId == activeId).firstOrNull;
-    final name =
-        active?.name ??
-        (auth is Authenticated && auth.profile.doctorProfile != null
-            ? 'Práctica independiente'
-            : 'MediOps');
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Row(
-        children: [
-          if (showLogo) ...[
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: ui.colors.primarySoft,
-                borderRadius: ui.shape.smallRadius,
-              ),
-              child: Icon(Icons.monitor_heart_rounded, color: ui.colors.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-          ],
-          if (memberships.isEmpty)
-            // Paciente o tutor sin organización: no hay nada que elegir.
-            Text('MediOps', style: ui.typography.strong(18, color: ui.colors.primary))
-          else
-            Flexible(
-              child: UiPressable(
-                semanticLabel: 'Cambiar de organización',
-                onTap: () => _chooseOrganization(context, memberships, activeId),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: ui.colors.surface,
-                    borderRadius: ui.shape.pillRadius,
-                    border: Border.all(color: ui.colors.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.local_hospital_outlined, size: 18, color: ui.colors.primary),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ui.typography.strong(15, color: ui.colors.text),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(Icons.expand_more_rounded, size: 20, color: ui.colors.textSecondary),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+    if (memberships.isEmpty) {
+      // Paciente, tutor o práctica independiente: no hay organización que elegir.
+      if (block) return const SizedBox.shrink();
+      final independent = auth is Authenticated && auth.profile.doctorProfile != null;
+      return Text(
+        independent ? 'Práctica independiente' : 'MediOps',
+        style: ui.typography.strong(18, weight: FontWeight.w800, color: ui.colors.primary),
+      );
+    }
 
-  void _chooseOrganization(
-    BuildContext context,
-    List<OrganizationContext> memberships,
-    String? activeId,
-  ) {
-    const types = {
-      'SOLO_PRACTICE': 'Consultorio independiente',
-      'CLINIC': 'Clínica',
-      'MEDICAL_CENTER': 'Centro médico',
-    };
-    showUiSheet<void>(
-      context: context,
-      builder: (sheetContext) => Padding(
-        padding: uiSheetPadding(sheetContext),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final name = active?.name ?? 'Elige una organización';
+    final role = active == null ? null : rolLegible(active.governanceRole, active.operationalRole);
+    final radius = BorderRadius.circular(block ? 16 : 999);
+    return UiPressable(
+      semanticLabel: 'Cambiar de organización',
+      onTap: () => _chooseOrganization(context, memberships, activeId),
+      scale: 0.98,
+      focusRadius: radius,
+      child: Container(
+        height: block ? 52 : height,
+        constraints: block ? null : const BoxConstraints(maxWidth: 320),
+        padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+        decoration: BoxDecoration(
+          color: ui.colors.surface,
+          borderRadius: radius,
+          border: Border.all(color: ui.colors.border),
+        ),
+        child: Row(
+          mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            const UiSheetHandle(),
-            const UiSheetTitle('Mis organizaciones', subtitle: 'Elige con cuál trabajar ahora'),
-            UiOptionGroup([
-              for (final m in memberships)
-                UiOption(
-                  m.name,
-                  detail: types[m.type] ?? m.type,
-                  icon: Icons.local_hospital_outlined,
-                  selected: m.organizationId == activeId,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    if (m.organizationId != activeId) {
-                      context.read<OrganizationsCubit>().setActiveOrganization(m.organizationId);
-                    }
-                  },
-                ),
-              UiOption(
-                'Agregar un consultorio',
-                detail: 'Crea una clínica o tu práctica independiente',
-                icon: Icons.add_rounded,
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  context.push('/onboarding/route-selection');
-                },
+            Icon(Icons.local_hospital_outlined, size: 18, color: ui.colors.primary),
+            const SizedBox(width: 10),
+            Flexible(
+              fit: block ? FlexFit.tight : FlexFit.loose,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.typography.strong(14, weight: FontWeight.w800, color: ui.colors.text),
+                  ),
+                  if (role != null)
+                    Text(
+                      role,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui.typography.strong(
+                        block ? 12 : 11.5,
+                        weight: FontWeight.w600,
+                        color: ui.colors.textSecondary,
+                      ),
+                    ),
+                ],
               ),
-            ]),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              block ? Icons.unfold_more_rounded : Icons.expand_more_rounded,
+              size: block ? 18 : 20,
+              color: ui.colors.textSecondary,
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Fila con la flecha de regreso, arriba a la izquierda, para las pantallas completas
+/// del teléfono que no traen la suya.
+class _BackRow extends StatelessWidget {
+  const _BackRow({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: UiPressable(
+          onTap: onBack,
+          semanticLabel: 'Regresar',
+          focusRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(Icons.arrow_back_rounded, size: 24, color: ui.colors.text),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra superior en el teléfono: logo, organización y rol, alertas y avatar.
+class _PhoneTopBar extends StatelessWidget {
+  const _PhoneTopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: ui.colors.primary,
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: [
+                BoxShadow(
+                  color: ui.colors.primaryShadow,
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Icon(Icons.monitor_heart_rounded, color: ui.colors.onPrimary, size: 20),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: _OrganizationSelector(height: 40)),
+          ),
+          const SizedBox(width: 10),
+          const _AlertsButton(),
+          const SizedBox(width: 10),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ui.colors.border),
+            ),
+            child: const Padding(padding: EdgeInsets.all(2), child: _AccountAvatar(size: 34)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra superior en ventana ancha: la organización (si el riel es compacto) y las
+/// alertas. La cuenta vive en el riel o en la barra lateral.
+class _WideTopBar extends StatelessWidget {
+  const _WideTopBar({required this.showSelector});
+
+  final bool showSelector;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 14, 32, 6),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            if (showSelector) const Flexible(child: _OrganizationSelector()),
+            const Spacer(),
+            const _AlertsButton(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Menú agrupado de «Más» (hoja en el teléfono, panel junto al riel compacto).
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({required this.more, required this.onGo, required this.onSignOut});
+
+  final List<_Destination> more;
+  final ValueChanged<String> onGo;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final (_, email) = _account(context);
+    Widget title(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+      child: Text(
+        t.toUpperCase(),
+        style: ui.typography.strong(
+          11.5,
+          weight: FontWeight.w800,
+          color: ui.colors.textSecondary,
+          letterSpacing: 0.9,
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final g in const ['Clínica', 'Gestión'])
+          if (more.any((d) => d.group == g)) ...[
+            title(g),
+            UiOptionGroup([
+              for (final d in more.where((d) => d.group == g))
+                UiOption(d.label, detail: d.description, icon: d.icon, onTap: () => onGo(d.path)),
+            ]),
+            const SizedBox(height: 16),
+          ],
+        title('Cuenta'),
+        UiOptionGroup([
+          UiOption(
+            'Mi perfil',
+            detail: email.isEmpty ? null : email,
+            icon: Icons.person_outline_rounded,
+            onTap: () => onGo('/profile'),
+          ),
+          UiOption(
+            'Apariencia',
+            detail: 'Tema y color',
+            icon: Icons.palette_outlined,
+            onTap: () => onGo('/profile/appearance-settings'),
+          ),
+          UiOption('Cerrar sesión', icon: Icons.logout_rounded, danger: true, onTap: onSignOut),
+        ]),
+      ],
+    );
+  }
+}
+
+void _chooseOrganization(
+  BuildContext context,
+  List<OrganizationContext> memberships,
+  String? activeId,
+) {
+  const types = {
+    'SOLO_PRACTICE': 'Consultorio independiente',
+    'CLINIC': 'Clínica',
+    'MEDICAL_CENTER': 'Centro médico',
+  };
+  showUiSheet<void>(
+    context: context,
+    builder: (sheetContext) => Padding(
+      padding: uiSheetPadding(sheetContext),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const UiSheetHandle(),
+          const UiSheetTitle('Mis organizaciones', subtitle: 'Elige con cuál trabajar ahora'),
+          // Con muchas organizaciones la lista no cabe: se desplaza en vez de desbordar.
+          Flexible(
+            child: SingleChildScrollView(
+              child: UiOptionGroup([
+                for (final m in memberships)
+                  UiOption(
+                    m.name,
+                    detail: [
+                      types[m.type] ?? m.type,
+                      rolLegible(m.governanceRole, m.operationalRole),
+                    ].join(' · '),
+                    icon: Icons.local_hospital_outlined,
+                    selected: m.organizationId == activeId,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      if (m.organizationId != activeId) {
+                        context.read<OrganizationsCubit>().setActiveOrganization(m.organizationId);
+                      }
+                    },
+                  ),
+                UiOption(
+                  'Agregar un consultorio',
+                  detail: 'Crea una clínica o tu práctica independiente',
+                  icon: Icons.add_rounded,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/onboarding/route-selection');
+                  },
+                ),
+              ]),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

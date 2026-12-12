@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/ui_text_scale.dart';
 import '../tokens/ui_theme.dart';
+import '../tokens/ui_tone.dart';
 import 'pressable.dart';
+import 'surfaces.dart';
 import 'text_widgets.dart';
 
 /// One row of a [UiOptionGroup].
@@ -287,6 +290,190 @@ class UiStepper extends StatelessWidget {
         SizedBox(width: gap),
         btn(Icons.add_rounded, 'Increase', onIncrement),
       ],
+    );
+  }
+}
+
+/// Rich list row: [leading] (avatar or icon box), [title], [detail], [meta] and
+/// a [trailing] status or action on the right.
+///
+/// The title is never squeezed by buttons: put them in [footer], which wraps
+/// under the text. Stack rows in a [UiItemList].
+class UiListItem extends StatelessWidget {
+  const UiListItem({
+    super.key,
+    required this.title,
+    this.leading,
+    this.detail,
+    this.meta,
+    this.trailing,
+    this.footer = const [],
+    this.chevron = false,
+    this.onTap,
+  });
+
+  final String title;
+  final Widget? leading;
+  final String? detail;
+  final String? meta;
+
+  /// Usually a `UiStatusChip`.
+  final Widget? trailing;
+
+  /// Actions under the text, wrapped, aligned with the title.
+  final List<Widget> footer;
+  final bool chevron;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final text = ui.text;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text(title, style: text.item)),
+                        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                      ],
+                    ),
+                    if (detail != null) ...[
+                      const SizedBox(height: 2),
+                      Text(detail!, style: text.support),
+                    ],
+                    if (meta != null) ...[const SizedBox(height: 4), Text(meta!, style: text.meta)],
+                  ],
+                ),
+              ),
+              if (chevron) ...[
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Icons.chevron_right_rounded, size: 18, color: ui.colors.textTertiary),
+                ),
+              ],
+            ],
+          ),
+          if (footer.isNotEmpty)
+            Padding(
+              padding: EdgeInsetsDirectional.only(top: 12, start: leading != null ? 52 : 0),
+              child: Wrap(spacing: 8, runSpacing: 8, children: footer),
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return UiPressable(onTap: onTap, scale: 0.99, focusRadius: BorderRadius.zero, child: row);
+  }
+}
+
+/// Card holding [UiListItem]s separated by hairlines.
+class UiItemList extends StatelessWidget {
+  const UiItemList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final divider = Container(height: 1, color: uiSubtleBorder(context.ui.colors));
+    return UiCard(
+      padding: EdgeInsets.zero,
+      clip: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) divider, children[i]],
+        ],
+      ),
+    );
+  }
+}
+
+/// Stacked label / value pair. An empty [value] reads as [emptyLabel] in a
+/// quieter color. Put several in a [UiDataGrid].
+class UiDatum extends StatelessWidget {
+  const UiDatum({
+    super.key,
+    required this.label,
+    this.value,
+    this.extra,
+    this.wide = false,
+    this.emptyLabel = 'Sin registrar',
+  });
+
+  final String label;
+  final String? value;
+
+  /// Widget next to the value (a chip, a link).
+  final Widget? extra;
+
+  /// Take both columns of a [UiDataGrid].
+  final bool wide;
+  final String emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final has = value != null && value!.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: ui.text.meta),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              has ? value! : emptyLabel,
+              style: ui.text.body.copyWith(
+                fontWeight: FontWeight.w600,
+                color: has ? ui.colors.text : ui.colors.textTertiary,
+              ),
+            ),
+            ?extra,
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Two-column grid of [UiDatum]s (16 between columns, 14 between rows). Long
+/// values use `wide: true` to take the whole row, so nothing breaks in a
+/// narrow column.
+class UiDataGrid extends StatelessWidget {
+  const UiDataGrid({super.key, required this.children});
+
+  final List<UiDatum> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 16.0;
+        final full = box.maxWidth;
+        final half = (full - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: 14,
+          children: [for (final d in children) SizedBox(width: d.wide ? full : half, child: d)],
+        );
+      },
     );
   }
 }

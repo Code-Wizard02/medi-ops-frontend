@@ -90,7 +90,7 @@ class _RailItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = context.ui;
     final c = ui.colors;
-    final color = selected ? c.text : c.textSecondary;
+    final color = selected ? c.primary : c.textSecondary;
     final icon = Stack(
       clipBehavior: Clip.none,
       children: [
@@ -124,7 +124,7 @@ class _RailItem extends StatelessWidget {
       height: extended ? 50 : 62,
       padding: EdgeInsets.symmetric(horizontal: extended ? 16 : 4),
       decoration: BoxDecoration(
-        color: selected ? c.text.withValues(alpha: ui.isDark ? 0.1 : 0.07) : Colors.transparent,
+        color: selected ? Color.alphaBlend(c.primarySoft, c.surface) : Colors.transparent,
         borderRadius: radius,
       ),
       child: extended
@@ -156,11 +156,13 @@ class _RailItem extends StatelessWidget {
                   child: Text(
                     item.label,
                     maxLines: 1,
-                    style: ui.typography.body(
-                      10,
-                      weight: FontWeight.w600,
+                    // Etiquetas largas («Mis pacientes») bajan a 10 para no cortarse.
+                    style: ui.typography.strong(
+                      item.label.length > 10 ? 10 : 11,
+                      weight: selected ? FontWeight.w800 : FontWeight.w600,
                       color: color,
-                      letterSpacing: 0.2,
+                      letterSpacing: item.label.length > 10 ? -0.2 : 0,
+                      height: 1.1,
                     ),
                   ),
                 ),
