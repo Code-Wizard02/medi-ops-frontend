@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:medi_ops_frontend/core/result/app_result.dart';
 import 'package:medi_ops_frontend/features/auth/application/use_cases/sign_in.dart';
 import 'package:medi_ops_frontend/features/auth/domain/entities/auth_session.dart';
+import 'package:medi_ops_frontend/features/auth/domain/entities/mfa_models.dart';
 import 'package:medi_ops_frontend/features/auth/domain/entities/user.dart';
 import 'package:medi_ops_frontend/features/auth/domain/errors/auth_failure.dart';
 import 'package:medi_ops_frontend/features/auth/domain/repositories/auth_repository.dart';
@@ -34,39 +35,47 @@ void main() {
   );
 
   test(
-    'should return AuthSession from repository when sign in is successful',
+    'should return the authenticated session from repository when sign in is successful',
     () async {
-      when(() => mockRepository.signIn(email: tEmail, password: tPassword))
-          .thenAnswer((_) async => Success(tAuthSession));
+      when(
+        () => mockRepository.signIn(email: tEmail, password: tPassword),
+      ).thenAnswer((_) async => Success(SignInAuthenticated(tAuthSession)));
 
-      final result = await useCase(
-        SignInParams(email: tEmail, password: tPassword),
-      );
+      final result = await useCase(SignInParams(email: tEmail, password: tPassword));
 
-      expect(result, equals(Success(tAuthSession)));
-      verify(() => mockRepository.signIn(email: tEmail, password: tPassword))
-          .called(1);
+      expect(result, equals(Success<SignInOutcome>(SignInAuthenticated(tAuthSession))));
+      verify(() => mockRepository.signIn(email: tEmail, password: tPassword)).called(1);
       verifyNoMoreInteractions(mockRepository);
     },
   );
 
   test('should return InvalidCredentialsFailure from repository when sign in fails', () async {
-    when(() => mockRepository.signIn(email: tEmail, password: tPassword))
-        .thenAnswer(
-          (_) async =>
-              const FailureResult<AuthSession>(InvalidCredentialsFailure()),
-        );
+    when(
+      () => mockRepository.signIn(email: tEmail, password: tPassword),
+    ).thenAnswer((_) async => const FailureResult<SignInOutcome>(InvalidCredentialsFailure()));
 
-    final result = await useCase(
-      SignInParams(email: tEmail, password: tPassword),
-    );
+    final result = await useCase(SignInParams(email: tEmail, password: tPassword));
 
-    expect(
-      result,
-      equals(const FailureResult<AuthSession>(InvalidCredentialsFailure())),
-    );
-    verify(() => mockRepository.signIn(email: tEmail, password: tPassword))
-        .called(1);
+    expect(result, equals(const FailureResult<SignInOutcome>(InvalidCredentialsFailure())));
+    verify(() => mockRepository.signIn(email: tEmail, password: tPassword)).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
+
+  test(
+    'should pass the MFA challenge through when the account has two-step verification',
+    () async {
+      const challenge = MfaChallenge(
+        email: tEmailStr,
+        challengeName: 'SOFTWARE_TOKEN_MFA',
+        challengeSession: 'session',
+      );
+      when(
+        () => mockRepository.signIn(email: tEmail, password: tPassword),
+      ).thenAnswer((_) async => const Success(SignInMfaChallenge(challenge)));
+
+      final result = await useCase(SignInParams(email: tEmail, password: tPassword));
+
+      expect(result, equals(const Success<SignInOutcome>(SignInMfaChallenge(challenge))));
+    },
+  );
 }

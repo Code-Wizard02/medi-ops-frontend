@@ -15,14 +15,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInTitle => 'Bienvenido de nuevo';
 
   @override
-  String get signUpTitle => 'Crear Cuenta';
+  String get signUpTitle => 'Crea tu cuenta';
 
   @override
   String get signInSubtitle =>
       'Bienvenido de nuevo, por favor ingresa tus datos';
 
   @override
-  String get signUpSubtitle => 'Regístrate para comenzar con Mediops';
+  String get signUpSubtitle => 'Regístrate para empezar a usar MediOps.';
 
   @override
   String get signInTab => 'Ingresar';
@@ -65,7 +65,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get continueButton => 'Continuar';
 
   @override
-  String get signUpButton => 'Registrarse';
+  String get signUpButton => 'Crear cuenta';
 
   @override
   String get registrationSuccess =>
@@ -248,4 +248,21 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get passwordRulesHelp =>
+      'Al menos 8 caracteres, con mayúscula, minúscula y número.';
+
+  @override
+  String get signUpErrorTitle => 'No pudimos crear tu cuenta';
+
+  @override
+  String get privacyLoadErrorTitle =>
+      'No se pudo cargar el aviso de privacidad';
+
+  @override
+  String get privacyLoadingReason => 'Cargando el aviso de privacidad…';
+
+  @override
+  String get retry => 'Reintentar';
 }

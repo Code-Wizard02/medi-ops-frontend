@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @signUpTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create Account'**
+  /// **'Create your account'**
   String get signUpTitle;
 
   /// No description provided for @signInSubtitle.
@@ -125,7 +125,7 @@ abstract class AppLocalizations {
   /// No description provided for @signUpSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign up to get started with Mediops'**
+  /// **'Sign up to start using MediOps.'**
   String get signUpSubtitle;
 
   /// No description provided for @signInTab.
@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @signUpButton.
   ///
   /// In en, this message translates to:
-  /// **'Sign Up'**
+  /// **'Create account'**
   String get signUpButton;
 
   /// No description provided for @registrationSuccess.
@@ -529,6 +529,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 digit missing} other{{count} digits missing}}'**
   String mfaMissingDigits(int count);
+
+  /// No description provided for @passwordRulesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters, with uppercase, lowercase and a number.'**
+  String get passwordRulesHelp;
+
+  /// No description provided for @signUpErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t create your account'**
+  String get signUpErrorTitle;
+
+  /// No description provided for @privacyLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the privacy notice'**
+  String get privacyLoadErrorTitle;
+
+  /// No description provided for @privacyLoadingReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the privacy notice…'**
+  String get privacyLoadingReason;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
 }
 
 class _AppLocalizationsDelegate

@@ -9,6 +9,12 @@ import 'package:medi_ops_frontend/app/cubits/settings_state.dart';
 import 'package:medi_ops_frontend/features/auth/domain/entities/mfa_models.dart';
 import 'package:medi_ops_frontend/features/auth/presentation/cubits/auth_cubit.dart';
 import 'package:medi_ops_frontend/features/auth/presentation/cubits/auth_state.dart';
+import 'package:medi_ops_frontend/features/auth/presentation/cubits/register_cubit.dart';
+import 'package:medi_ops_frontend/features/auth/presentation/cubits/register_state.dart';
+import 'package:medi_ops_frontend/features/auth/presentation/widgets/register_form_widget.dart';
+import 'package:medi_ops_frontend/features/privacy/domain/entities/privacy_config.dart';
+import 'package:medi_ops_frontend/features/privacy/presentation/cubits/privacy_config_cubit.dart';
+import 'package:medi_ops_frontend/features/privacy/presentation/cubits/privacy_config_state.dart';
 import 'package:medi_ops_frontend/features/auth/presentation/widgets/login_form_widget.dart';
 import 'package:medi_ops_frontend/features/auth/presentation/widgets/mfa_challenge_form.dart';
 import 'package:medi_ops_frontend/features/auth/presentation/widgets/sign_in_layout.dart';
@@ -18,6 +24,27 @@ import 'package:medi_ops_frontend/ui/design_system/design_system.dart';
 class _Auth extends MockCubit<AuthState> implements AuthCubit {}
 
 class _Settings extends MockCubit<SettingsState> implements SettingsCubit {}
+
+class _Register extends MockCubit<RegisterState> implements RegisterCubit {}
+
+class _Privacy extends MockCubit<PrivacyConfigState> implements PrivacyConfigCubit {}
+
+/// Estado del formulario de registro que se pinta en lugar del ingreso.
+class _Registro {
+  const _Registro(this.state, {this.privacy});
+
+  final RegisterState state;
+  final PrivacyConfigState? privacy;
+}
+
+final _privacyLoaded = PrivacyConfigLoaded(
+  PrivacyConfig(
+    version: '1',
+    vigenteDesde: DateTime(2026),
+    exigeRenovacion: false,
+    titulo: 'Aviso',
+  ),
+);
 
 const _phone = Size(412, 915);
 const _small = Size(360, 640);
@@ -31,7 +58,7 @@ const _mfa = MfaChallengeRequired(
   ),
 );
 
-Future<void> _pump(WidgetTester tester, AuthState state, Size size, {bool dark = false}) async {
+Future<void> _pump(WidgetTester tester, Object state, Size size, {bool dark = false}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   // Barra de estado y de gestos de un teléfono: el contenido debe quedar dentro.
@@ -39,7 +66,13 @@ Future<void> _pump(WidgetTester tester, AuthState state, Size size, {bool dark =
   addTearDown(tester.view.reset);
   final auth = _Auth();
   final settings = _Settings();
-  when(() => auth.state).thenReturn(state);
+  final register = _Register();
+  final privacy = _Privacy();
+  when(() => auth.state).thenReturn(state is AuthState ? state : const Unauthenticated());
+  when(() => register.state).thenReturn(state is _Registro ? state.state : const RegisterInitial());
+  when(
+    () => privacy.state,
+  ).thenReturn(state is _Registro ? (state.privacy ?? _privacyLoaded) : _privacyLoaded);
   when(() => settings.state).thenReturn(
     SettingsState(
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
@@ -47,19 +80,23 @@ Future<void> _pump(WidgetTester tester, AuthState state, Size size, {bool dark =
       colorPalette: ColorPalette.clinic,
     ),
   );
-  final child = state is MfaChallengeRequired
-      ? SignInLayout(
-          onBack: () {},
-          child: MfaChallengeForm(state: state),
-        )
-      : SignInLayout(
-          child: LoginFormWidget(onGoogle: () {}, onCreateAccount: () {}),
-        );
+  final child = switch (state) {
+    MfaChallengeRequired() => SignInLayout(
+      onBack: () {},
+      child: MfaChallengeForm(state: state),
+    ),
+    _Registro() => const SignInLayout(child: RegisterFormWidget()),
+    _ => SignInLayout(
+      child: LoginFormWidget(onGoogle: () {}, onCreateAccount: () {}),
+    ),
+  };
   await tester.pumpWidget(
     MultiBlocProvider(
       providers: [
         BlocProvider<AuthCubit>.value(value: auth),
         BlocProvider<SettingsCubit>.value(value: settings),
+        BlocProvider<RegisterCubit>.value(value: register),
+        BlocProvider<PrivacyConfigCubit>.value(value: privacy),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -108,6 +145,28 @@ void main() {
         expect(find.text('No pudimos ingresar'), findsOneWidget);
       });
 
+      testWidgets('registro $name sin desbordes', (tester) async {
+        await _pump(tester, const _Registro(RegisterInitial()), size, dark: dark);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Crea tu cuenta'), findsOneWidget);
+        expect(find.text('Crear cuenta'), findsOneWidget);
+      });
+
+      testWidgets('registro con error $name', (tester) async {
+        await _pump(
+          tester,
+          const _Registro(
+            RegisterFailed('Ese correo ya tiene una cuenta.'),
+            privacy: PrivacyConfigFailure('Sin conexión'),
+          ),
+          size,
+          dark: dark,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('No pudimos crear tu cuenta'), findsOneWidget);
+        expect(find.text('No se pudo cargar el aviso de privacidad'), findsOneWidget);
+      });
+
       testWidgets('dos pasos $name', (tester) async {
         await _pump(tester, _mfa, size, dark: dark);
         expect(tester.takeException(), isNull);
@@ -141,5 +200,27 @@ void main() {
     await tester.pump();
     expect(find.text('Faltan 6 dígitos'), findsNothing);
     expect(find.text('6'), findsOneWidget);
+  });
+
+  testWidgets('en teléfono el registro queda centrado como el ingreso', (tester) async {
+    await _pump(tester, const _Registro(RegisterInitial()), _phone);
+    final top = tester.getRect(find.byType(UiBrandMark)).top;
+    final bottom = tester.getRect(find.text('Crear cuenta')).bottom;
+    final prefs = tester.getRect(find.byType(SignInPreferences));
+    final above = top - 32;
+    final below = prefs.top - bottom;
+    expect(top, greaterThan(32));
+    expect((above - below).abs(), lessThan(48), reason: 'arriba $above, abajo $below');
+  });
+
+  testWidgets('registro: sin aceptar el aviso no se envía y lo dice', (tester) async {
+    await _pump(tester, const _Registro(RegisterInitial()), _phone);
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.at(0), 'Laura López');
+    await tester.enterText(fields.at(1), 'laura@correo.com');
+    await tester.enterText(fields.at(2), 'Clave-Segura1');
+    await tester.tap(find.text('Crear cuenta'));
+    await tester.pump();
+    expect(find.text('Debes aceptar el aviso de privacidad para continuar'), findsOneWidget);
   });
 }

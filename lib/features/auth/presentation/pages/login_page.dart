@@ -85,10 +85,6 @@ class _SignInView extends HookWidget {
                     key: const ValueKey('registro'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!context.uiWide) ...[
-                        const Center(child: UiBrandMark(size: 56)),
-                        const SizedBox(height: 18),
-                      ],
                       const RegisterFormWidget(),
                       SignInAlternatives(
                         onGoogle: onGoogle,

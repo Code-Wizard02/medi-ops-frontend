@@ -2,9 +2,9 @@
     "@@locale": "es",
     "appName": "MediOps",
     "signInTitle": "Bienvenido de nuevo",
-    "signUpTitle": "Crear Cuenta",
+    "signUpTitle": "Crea tu cuenta",
     "signInSubtitle": "Bienvenido de nuevo, por favor ingresa tus datos",
-    "signUpSubtitle": "Regístrate para comenzar con Mediops",
+    "signUpSubtitle": "Regístrate para empezar a usar MediOps.",
     "signInTab": "Ingresar",
     "signUpTab": "Registrarse",
     "verifyEmailTitle": "Verifica tu correo electrónico",
@@ -31,7 +31,7 @@
     "passwordErrorEmpty": "Ingresa tu contraseña",
     "passwordErrorLength": "La contraseña debe tener al menos 6 caracteres",
     "continueButton": "Continuar",
-    "signUpButton": "Registrarse",
+    "signUpButton": "Crear cuenta",
     "registrationSuccess": "Registro exitoso. Revisa tu correo para verificar la cuenta.",
     "orContinueWith": "O CONTINUAR CON",
     "forgotPasswordLink": "¿Olvidaste tu contraseña?",
@@ -92,5 +92,10 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "passwordRulesHelp": "Al menos 8 caracteres, con mayúscula, minúscula y número.",
+    "signUpErrorTitle": "No pudimos crear tu cuenta",
+    "privacyLoadErrorTitle": "No se pudo cargar el aviso de privacidad",
+    "privacyLoadingReason": "Cargando el aviso de privacidad…",
+    "retry": "Reintentar"
 }

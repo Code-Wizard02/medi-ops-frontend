@@ -15,13 +15,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInTitle => 'Welcome Back';
 
   @override
-  String get signUpTitle => 'Create Account';
+  String get signUpTitle => 'Create your account';
 
   @override
   String get signInSubtitle => 'Welcome Back, Please enter Your details';
 
   @override
-  String get signUpSubtitle => 'Sign up to get started with Mediops';
+  String get signUpSubtitle => 'Sign up to start using MediOps.';
 
   @override
   String get signInTab => 'Sign In';
@@ -63,7 +63,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueButton => 'Continue';
 
   @override
-  String get signUpButton => 'Sign Up';
+  String get signUpButton => 'Create account';
 
   @override
   String get registrationSuccess =>
@@ -243,4 +243,20 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get passwordRulesHelp =>
+      'At least 8 characters, with uppercase, lowercase and a number.';
+
+  @override
+  String get signUpErrorTitle => 'We couldn\'t create your account';
+
+  @override
+  String get privacyLoadErrorTitle => 'Couldn\'t load the privacy notice';
+
+  @override
+  String get privacyLoadingReason => 'Loading the privacy notice…';
+
+  @override
+  String get retry => 'Retry';
 }

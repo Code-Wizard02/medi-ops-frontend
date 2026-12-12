@@ -2,9 +2,9 @@
     "@@locale": "en",
     "appName": "MediOps",
     "signInTitle": "Welcome Back",
-    "signUpTitle": "Create Account",
+    "signUpTitle": "Create your account",
     "signInSubtitle": "Welcome Back, Please enter Your details",
-    "signUpSubtitle": "Sign up to get started with Mediops",
+    "signUpSubtitle": "Sign up to start using MediOps.",
     "signInTab": "Sign In",
     "signUpTab": "Signup",
     "emailLabel": "Email Address",
@@ -18,7 +18,7 @@
     "passwordErrorEmpty": "Enter your password",
     "passwordErrorLength": "Password must be at least 6 characters",
     "continueButton": "Continue",
-    "signUpButton": "Sign Up",
+    "signUpButton": "Create account",
     "registrationSuccess": "Registration successful. Check your email to verify your account.",
     "orContinueWith": "OR CONTINUE WITH",
     "forgotPasswordLink": "Forgot your password?",
@@ -92,5 +92,10 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "passwordRulesHelp": "At least 8 characters, with uppercase, lowercase and a number.",
+    "signUpErrorTitle": "We couldn't create your account",
+    "privacyLoadErrorTitle": "Couldn't load the privacy notice",
+    "privacyLoadingReason": "Loading the privacy notice…",
+    "retry": "Retry"
 }
