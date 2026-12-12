@@ -419,3 +419,99 @@ class _UiFieldState extends State<UiField> {
     );
   }
 }
+
+/// Campo que abre un selector (fecha, hora, lista) en lugar de recibir texto. Se ve igual
+/// que [UiField]: etiqueta arriba, icono, el valor elegido y una flecha que dice «se elige».
+class UiSelectField extends StatelessWidget {
+  const UiSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.icon,
+    this.placeholder,
+    this.help,
+    this.error,
+  });
+
+  final String label;
+
+  /// Lo elegido; `null` muestra [placeholder] en gris.
+  final String? value;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final String? placeholder;
+  final String? help;
+
+  /// Error del campo. Una cadena vacía marca el borde sin texto debajo.
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final hasError = error != null;
+    final footer = hasError && error!.isNotEmpty ? error : (hasError ? null : help);
+    final empty = value == null || value!.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(label, style: ui.typography.strong(13, color: c.text, height: 1.2)),
+        ),
+        UiPressable(
+          onTap: onTap,
+          scale: 0.99,
+          semanticLabel: '$label: ${empty ? (placeholder ?? '') : value}',
+          focusRadius: BorderRadius.circular(14),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: hasError ? c.danger : c.border, width: hasError ? 1.6 : 1),
+            ),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: c.textTertiary),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    empty ? (placeholder ?? '') : value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.typography.strong(
+                      15,
+                      weight: FontWeight.w500,
+                      color: empty ? c.textTertiary : c.text,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.expand_more_rounded, size: 20, color: c.textTertiary),
+              ],
+            ),
+          ),
+        ),
+        if (footer != null && footer.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              footer,
+              style: ui.typography.strong(
+                12.5,
+                weight: FontWeight.w600,
+                color: hasError ? c.danger : c.textTertiary,
+                height: 1.35,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

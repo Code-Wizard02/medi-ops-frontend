@@ -102,14 +102,18 @@ class UiSheet extends StatelessWidget {
             child: wide
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.end,
+                    // Arriba: un botón con su motivo debajo no descuadra a los demás.
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Flexible: con etiquetas largas se recortan en lugar de desbordar.
                       for (var i = 0; i < actions.length; i++) ...[
                         if (i > 0) const SizedBox(width: 10),
-                        actions[i],
+                        Flexible(child: actions[i]),
                       ],
                     ],
                   )
                 : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (var i = 0; i < actions.length; i++) ...[
                         if (i > 0) const SizedBox(width: 10),

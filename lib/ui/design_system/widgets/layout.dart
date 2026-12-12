@@ -282,3 +282,108 @@ class UiFilterBar<T> extends StatelessWidget {
     );
   }
 }
+
+/// Encabezado de una subpantalla de detalle (el horario, la ficha, una cita).
+///
+/// - Teléfono: la subpantalla va sin barras, así que la flecha de regreso queda sola
+///   arriba a la izquierda y el título debajo, con todo el ancho para no partirse.
+/// - Ventana ancha: «‹ [backLabel]» como enlace y las [actions] a la derecha del título.
+class UiSubpageHeader extends StatelessWidget {
+  const UiSubpageHeader({
+    super.key,
+    required this.title,
+    required this.backLabel,
+    required this.onBack,
+    this.subtitle,
+    this.actions = const [],
+  });
+
+  final String title;
+
+  /// Nombre de la pantalla a la que se regresa («Agenda»).
+  final String backLabel;
+  final VoidCallback onBack;
+  final String? subtitle;
+
+  /// Sólo en ventana ancha; en el teléfono las acciones van en cada sección.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final pad = context.uiPagePad;
+    final back = wide
+        ? Transform.translate(
+            offset: const Offset(-6, 0),
+            child: UiPressable(
+              onTap: onBack,
+              semanticLabel: backLabel,
+              focusRadius: ui.shape.pillRadius,
+              child: SizedBox(
+                height: 34,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.chevron_left_rounded, size: 22, color: ui.colors.primary),
+                    const SizedBox(width: 2),
+                    Text(
+                      backLabel,
+                      style: ui.text.support.copyWith(
+                        color: ui.colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : Transform.translate(
+            offset: const Offset(-10, 0),
+            child: UiPressable(
+              onTap: onBack,
+              scale: 0.9,
+              semanticLabel: '${MaterialLocalizations.of(context).backButtonTooltip}: $backLabel',
+              focusRadius: BorderRadius.circular(22),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(Icons.arrow_back_rounded, size: 24, color: ui.colors.text),
+              ),
+            ),
+          );
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: ui.text.screen.copyWith(fontSize: wide ? 28 : 24)),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(subtitle!, style: ui.text.support),
+        ],
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, wide ? 10 : 4, pad, wide ? 22 : 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          back,
+          const SizedBox(height: 8),
+          if (wide && actions.isNotEmpty)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: heading),
+                const SizedBox(width: 16),
+                for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+              ],
+            )
+          else
+            heading,
+        ],
+      ),
+    );
+  }
+}
