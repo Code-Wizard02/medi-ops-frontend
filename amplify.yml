@@ -16,7 +16,7 @@ frontend:
     build:
       commands:
         - export PATH="$PATH:$HOME/flutter/bin"
-        - test -n "$API_BASE_URL" || (echo "ERROR: API_BASE_URL no configurada en Amplify" && exit 1)
+        - 'test -n "$API_BASE_URL" || (echo "ERROR: API_BASE_URL no configurada en Amplify" && exit 1)'
         - flutter build web --release --dart-define=API_BASE_URL=$API_BASE_URL
   artifacts:
     baseDirectory: build/web
