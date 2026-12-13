@@ -728,10 +728,13 @@ class _BookingScreenState extends State<BookingScreen> {
       _hourStep(),
       _reasonStep(),
       if (_isVideo)
-        TelemedicineTermsNotice(
-          required: widget.requireTelemedicineConsent,
-          accepted: _termsAccepted,
-          onChanged: (v) => setState(() => _termsAccepted = v),
+        BookingStep(
+          title: 'Condiciones de la videoconsulta',
+          child: TelemedicineTermsNotice(
+            required: widget.requireTelemedicineConsent,
+            accepted: _termsAccepted,
+            onChanged: (v) => setState(() => _termsAccepted = v),
+          ),
         ),
     ];
   }
@@ -742,7 +745,7 @@ class _BookingScreenState extends State<BookingScreen> {
     final day = _day;
     final top = day == null
         ? 'Elige día y hora'
-        : '${shortDay(day)}${_time == null ? '' : ' · $_time'}';
+        : [shortDay(day), ?_time, if (_isVideo) 'Videoconsulta'].join(' · ');
     final doctor = _selectedDoctor?.label ?? _moving?.doctorLabel;
     final service = _selectedService;
     final price = service != null && service.requiresPayment ? priceLabel(service.price) : null;

@@ -560,3 +560,55 @@ class UiDataGrid extends StatelessWidget {
     );
   }
 }
+
+/// Square checkbox with its sentence; the whole row toggles it. For consents
+/// ("I read and accept…"), not for lists of options.
+class UiCheckRow extends StatelessWidget {
+  const UiCheckRow({super.key, required this.value, required this.onChanged, required this.label});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return Semantics(
+      checked: value,
+      label: label,
+      excludeSemantics: true,
+      child: UiPressable(
+        onTap: () => onChanged(!value),
+        scale: 1,
+        focusRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: value ? c.primary : c.surface,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: value ? c.primary : c.border, width: 1.6),
+                ),
+                child: value ? Icon(Icons.check_rounded, size: 16, color: c.onPrimary) : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: ui.text.support.copyWith(color: c.text, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

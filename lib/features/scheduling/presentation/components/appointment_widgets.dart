@@ -7,9 +7,8 @@ import '../../../../ui/design_system/design_system.dart';
 import '../../../notifications/presentation/components/appointment_notifications_timeline.dart';
 import '../../../payments/presentation/components/payment_widgets.dart'
     show startAppointmentPayment;
-import '../../../telemedicine/infrastructure/telemedicine_repository.dart';
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
-    show isJoinableVideo, joinVideoRoom;
+    show SubjectVideoRoomCard, isJoinableVideo;
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 
@@ -469,6 +468,9 @@ class _SubjectAppointmentDetailState extends State<SubjectAppointmentDetail> {
     if (mounted) setState(() => _price = prices[_a.appointmentId]);
   }
 
+  /// La ventana de la videoconsulta ya pasó.
+  bool _roomEnded = false;
+
   Future<void> _cancel() async {
     final reason = await askCancelReason(context, _a, forOther: _args.patientId != null);
     if (reason == null || !mounted) return;
@@ -519,10 +521,7 @@ class _SubjectAppointmentDetailState extends State<SubjectAppointmentDetail> {
   Widget build(BuildContext context) {
     final ui = context.ui;
     final a = _a;
-    final now = widget.now ?? DateTime.now();
-    final day = DateTime.tryParse(a.date);
-    final today = day != null && DateUtils.isSameDay(day, now);
-    final manage = _args.canManage && a.isOpen;
+    final manage = _args.canManage && a.isOpen && !_roomEnded;
     final org = a.organizationName ?? '';
     final children = <Widget>[
       if (a.status == 'PENDING_PAYMENT')
@@ -550,27 +549,13 @@ class _SubjectAppointmentDetailState extends State<SubjectAppointmentDetail> {
           body: 'Tu horario está apartado mientras tanto.',
         ),
       if (isJoinableVideo(a))
-        UiNotice(
-          tone: UiTone.info,
-          icon: Icons.videocam_outlined,
-          title: today ? 'Tu videoconsulta es hoy' : 'La sala se abre poco antes de la hora',
-          body: today
-              ? 'Entra desde aquí a las ${a.time}.'
-              : 'Entra desde aquí o desde el inicio el día de la cita.',
-          action: today
-              ? UiButton(
-                  label: 'Entrar a la sala',
-                  icon: Icons.videocam_outlined,
-                  size: UiButtonSize.sm,
-                  onPressed: () => joinVideoRoom(
-                    context,
-                    serviceLocator<TelemedicineRepository>().joinAsSubject(
-                      a.appointmentId,
-                      patientId: _args.patientId,
-                    ),
-                  ),
-                )
-              : null,
+        SubjectVideoRoomCard(
+          key: ValueKey('sala-${a.appointmentId}-${a.version}'),
+          appointment: a,
+          patientId: _args.patientId,
+          patientName: _args.patientName,
+          now: widget.now,
+          onEnded: () => setState(() => _roomEnded = true),
         ),
       UiCard(
         child: UiDataGrid(

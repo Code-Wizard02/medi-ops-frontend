@@ -156,14 +156,20 @@ class BookedPage extends StatelessWidget {
     }
     final a = args.appointment;
     void done() => context.go('/citas');
-    final card = AppointmentSummaryCard(appointment: a, showStatus: a.status != 'PENDING_PAYMENT');
+    final video = a.modality == 'VIDEOCONSULTA';
+    final what = video ? 'Videoconsulta' : 'Cita';
+    final icon = video ? Icons.videocam_outlined : Icons.event_available_outlined;
+    final details = [
+      AppointmentSummaryCard(appointment: a, showStatus: a.status != 'PENDING_PAYMENT'),
+      if (video) _HowToJoin(appointment: a),
+    ];
     return switch (a.status) {
       'PENDING_PAYMENT' => UiResultView(
-        icon: Icons.event_available_outlined,
+        icon: icon,
         tone: UiTone.success,
-        title: 'Cita agendada',
+        title: '$what agendada',
         message: 'Falta pagar para confirmarla. Tu horario queda apartado mientras tanto.',
-        details: [card],
+        details: details,
         actions: [
           UiButton(
             label: payLabel(args.price),
@@ -180,21 +186,96 @@ class BookedPage extends StatelessWidget {
         ],
       ),
       'SCHEDULED' => UiResultView(
-        icon: Icons.event_available_outlined,
+        icon: icon,
         tone: UiTone.success,
-        title: 'Cita agendada',
+        title: '$what agendada',
         message: 'Falta que la clínica la confirme. Tu horario queda apartado mientras tanto.',
-        details: [card],
+        details: details,
         actions: [UiButton(label: 'Listo', expand: true, onPressed: done)],
       ),
       _ => UiResultView(
-        icon: Icons.check_circle_outline_rounded,
+        icon: video ? Icons.videocam_outlined : Icons.check_circle_outline_rounded,
         tone: UiTone.success,
-        title: 'Cita confirmada',
+        title: '$what confirmada',
         message: 'Ya quedó en tus citas.',
-        details: [card],
+        details: details,
         actions: [UiButton(label: 'Listo', expand: true, onPressed: done)],
       ),
     };
+  }
+}
+
+/// Cómo se entra a una videoconsulta recién agendada: cuándo, dónde y qué tener listo.
+class _HowToJoin extends StatelessWidget {
+  const _HowToJoin({required this.appointment});
+
+  final Appointment appointment;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final a = appointment;
+    final start = DateTime.tryParse('${a.date}T${a.time}');
+    final opens = start?.subtract(const Duration(minutes: 15));
+    String two(int n) => n.toString().padLeft(2, '0');
+    final when = opens == null
+        ? 'El día de la cita'
+        : DateUtils.isSameDay(opens, DateTime.now())
+        ? 'Hoy desde las ${two(opens.hour)}:${two(opens.minute)}'
+        : 'El ${longDay(a.date).split(' ').first.toLowerCase()} desde las '
+              '${two(opens.hour)}:${two(opens.minute)}';
+    final body = ui.text.support.copyWith(color: uiBodyText(c));
+    final steps = <InlineSpan>[
+      TextSpan(text: '$when, abre la cita en Citas o en el inicio.'),
+      TextSpan(
+        children: [
+          const TextSpan(text: 'Toca '),
+          TextSpan(
+            text: 'Entrar a la sala',
+            style: TextStyle(color: c.text, fontWeight: FontWeight.w800),
+          ),
+          const TextSpan(text: ': se abre Google Meet.'),
+        ],
+      ),
+      const TextSpan(text: 'Ten listos cámara y micrófono, en un lugar tranquilo.'),
+    ];
+    return UiCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Cómo entrar', style: ui.text.item.copyWith(fontSize: 15)),
+          const SizedBox(height: 12),
+          for (final (i, step) in steps.indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: UiTone.brand.container(c),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: ui.typography.strong(13, weight: FontWeight.w800, color: c.primary),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text.rich(step, style: body),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

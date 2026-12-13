@@ -178,7 +178,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       return UiButton(
         label: 'Entrar a la sala',
         icon: Icons.videocam_outlined,
-        variant: UiButtonVariant.soft,
+        variant: UiButtonVariant.primary,
         size: UiButtonSize.sm,
         onPressed: () => joinVideoRoom(
           context,

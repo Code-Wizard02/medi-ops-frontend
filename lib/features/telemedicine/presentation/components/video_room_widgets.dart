@@ -8,8 +8,9 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
-import '../../../scheduling/domain/scheduling_models.dart' show Appointment, formatDay;
+import '../../../scheduling/domain/scheduling_models.dart' show Appointment;
 import '../../domain/telemedicine_models.dart';
 import '../../infrastructure/telemedicine_repository.dart';
 
@@ -44,8 +45,7 @@ bool _windowPassed(VideoRoom r) => r.closesAt != null && DateTime.now().isAfter(
 /// La cita terminó sin que nadie registrara el enlace de Meet: no hubo videoconsulta.
 bool _missedWithoutLink(VideoRoom r) => !r.hasLink && _windowPassed(r);
 
-const _missedText =
-    'La videoconsulta no se realizó: nunca se registró el enlace de Google Meet.';
+const _missedText = 'La videoconsulta no se realizó: nunca se registró el enlace de Google Meet.';
 
 String _whyClosed(VideoRoom r) {
   if (!r.hasLink) {
@@ -250,121 +250,276 @@ class _StaffVideoRoomPanelState extends State<StaffVideoRoomPanel> {
   }
 }
 
-/// Botón «Videoconsulta» de una cita del paciente o del representado (HU-035).
-class SubjectVideoRoomButton extends StatelessWidget {
-  const SubjectVideoRoomButton({super.key, required this.appointment, this.patientId});
+/// Sala de la videoconsulta en el detalle de la cita del paciente o del tutor que gestiona
+/// sus citas (HU-035): si se puede entrar y, si no, por qué y cuándo. Las condiciones ya
+/// se aceptaron al agendar; aquí sólo se pueden volver a ver.
+class SubjectVideoRoomCard extends StatefulWidget {
+  const SubjectVideoRoomCard({
+    super.key,
+    required this.appointment,
+    this.patientId,
+    this.patientName,
+    this.now,
+    this.onEnded,
+  });
 
   final Appointment appointment;
+
+  /// Se llama si la ventana de la sala ya pasó: ya no tiene caso cambiarla ni cancelarla.
+  final VoidCallback? onEnded;
+
+  /// El representado, si quien entra es su tutor.
   final String? patientId;
+  final String? patientName;
+
+  /// Para pruebas: la hora actual.
+  final DateTime? now;
 
   @override
-  Widget build(BuildContext context) => ShadButton.ghost(
-    size: ShadButtonSize.sm,
-    leading: const Icon(LucideIcons.video, size: 14),
-    onPressed: () => SubjectVideoRoomDialog.show(context, appointment, patientId: patientId),
-    child: const Text('Videoconsulta'),
-  );
+  State<SubjectVideoRoomCard> createState() => _SubjectVideoRoomCardState();
 }
 
-/// Estado de la sala y entrada para el paciente o el tutor con `manageAppointments`.
-class SubjectVideoRoomDialog extends StatefulWidget {
-  const SubjectVideoRoomDialog({super.key, required this.appointment, this.patientId});
+enum _Room { loading, failed, open, before, noLink, missed, ended, noPermission }
 
-  final Appointment appointment;
-  final String? patientId;
-
-  static Future<void> show(BuildContext context, Appointment appointment, {String? patientId}) =>
-      showShadDialog<void>(
-        context: context,
-        builder: (_) => SubjectVideoRoomDialog(appointment: appointment, patientId: patientId),
-      );
-
-  @override
-  State<SubjectVideoRoomDialog> createState() => _SubjectVideoRoomDialogState();
-}
-
-class _SubjectVideoRoomDialogState extends State<SubjectVideoRoomDialog> {
+class _SubjectVideoRoomCardState extends State<SubjectVideoRoomCard> {
   final _repo = serviceLocator<TelemedicineRepository>();
-  late Future<AppResult<VideoRoom>> _future;
+  AppResult<VideoRoom>? _result;
 
   @override
   void initState() {
     super.initState();
-    _future = _repo.subjectRoom(widget.appointment.appointmentId, patientId: widget.patientId);
+    _load();
   }
+
+  Future<void> _load() async {
+    if (_result != null) setState(() => _result = null);
+    final r = await _repo.subjectRoom(
+      widget.appointment.appointmentId,
+      patientId: widget.patientId,
+    );
+    if (!mounted) return;
+    setState(() => _result = r);
+    if (r case Success(value: final room)) {
+      final state = _state(room);
+      if (state == _Room.missed || state == _Room.ended) widget.onEnded?.call();
+    }
+  }
+
+  DateTime get _now => widget.now ?? DateTime.now();
+
+  _Room _state(VideoRoom? room) {
+    if (_result == null) return _Room.loading;
+    if (room == null) return _Room.failed;
+    if (!room.participant) return _Room.noPermission;
+    if (room.canJoin) return _Room.open;
+    final opens = room.opensAt;
+    if (opens != null && _now.isBefore(opens)) return _Room.before;
+    final closes = room.closesAt;
+    final passed = closes != null && _now.isAfter(closes);
+    if (!room.hasLink) return passed ? _Room.missed : _Room.noLink;
+    return passed ? _Room.ended : _Room.before;
+  }
+
+  /// «2 h 10 min», «45 min».
+  static String _wait(Duration d) {
+    final m = (d.inSeconds / 60).ceil();
+    if (m < 60) return '$m min';
+    final h = m ~/ 60;
+    final rest = m % 60;
+    return rest == 0 ? '$h h' : '$h h $rest min';
+  }
+
+  void _join() => joinVideoRoom(
+    context,
+    _repo.joinAsSubject(widget.appointment.appointmentId, patientId: widget.patientId),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    final a = widget.appointment;
-    return ShadDialog(
-      title: const Text('Videoconsulta'),
-      description: Text('${formatDay(a.date)} · ${a.time} con ${a.doctorLabel}'),
-      constraints: const BoxConstraints(maxWidth: 480),
-      actions: [
-        ShadButton.outline(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cerrar'),
+    final ui = context.ui;
+    final c = ui.colors;
+    final room = switch (_result) {
+      Success(value: final r) => r,
+      _ => null,
+    };
+    final state = _state(room);
+    final first = widget.patientName?.split(' ').first;
+    final opens = room?.opensAt;
+    final opensToday = opens != null && DateUtils.isSameDay(opens, _now);
+    final joinButton = UiButton(
+      label: 'Entrar a la sala',
+      icon: Icons.videocam_outlined,
+      expand: true,
+      onPressed: state == _Room.open ? _join : null,
+    );
+    final (UiTone tone, IconData icon, String title, String body, Widget? action) = switch (state) {
+      _Room.loading => (
+        UiTone.neutral,
+        Icons.videocam_outlined,
+        'Revisando la sala…',
+        'Un momento.',
+        null,
+      ),
+      _Room.failed => (
+        UiTone.neutral,
+        Icons.videocam_off_outlined,
+        'No pudimos revisar la sala',
+        'Revisa tu conexión e inténtalo de nuevo.',
+        UiButton(
+          label: 'Volver a revisar',
+          icon: Icons.refresh_rounded,
+          variant: UiButtonVariant.secondary,
+          expand: true,
+          onPressed: _load,
         ),
-        FutureBuilder<AppResult<VideoRoom>>(
-          future: _future,
-          builder: (context, snapshot) {
-            final room = switch (snapshot.data) {
-              Success(value: final r) => r,
-              _ => null,
-            };
-            // Sin enlace no hay sala a la cual unirse.
-            if (room != null && !room.hasLink) return const SizedBox.shrink();
-            return ShadButton(
-              leading: const Icon(LucideIcons.video, size: 14),
-              onPressed: room != null && room.canJoin
-                  ? () => joinVideoRoom(
-                      context,
-                      _repo.joinAsSubject(a.appointmentId, patientId: widget.patientId),
-                    )
-                  : null,
-              child: const Text('Unirse a la videoconsulta'),
-            );
-          },
+      ),
+      _Room.open => (
+        UiTone.brand,
+        Icons.videocam_outlined,
+        'La sala está abierta',
+        first == null
+            ? 'Tu médico te espera en Google Meet.'
+            : 'Entras con $first; su médico los espera en Google Meet.',
+        joinButton,
+      ),
+      _Room.before => (
+        UiTone.info,
+        Icons.schedule_rounded,
+        opens == null
+            ? 'La sala abre 15 minutos antes'
+            : opensToday
+            ? 'La sala abre a las ${formatClock(opens)}'
+            : 'La sala abre el ${_weekday(opens)} a las ${formatClock(opens)}',
+        opens != null && opensToday
+            ? 'Faltan ${_wait(opens.difference(_now))}. Entra desde aquí o desde el inicio.'
+            : '15 minutos antes de la hora. Entra desde aquí o desde el inicio.',
+        opensToday ? joinButton : null,
+      ),
+      _Room.noLink => (
+        UiTone.warning,
+        Icons.schedule_rounded,
+        first == null ? 'Tu médico aún no abre la sala' : 'El médico aún no abre la sala',
+        'Cuando comparta el enlace de Google Meet podrás entrar desde aquí. Si ya es la hora, '
+            'espera unos minutos.',
+        UiButton(
+          label: 'Volver a revisar',
+          icon: Icons.refresh_rounded,
+          variant: UiButtonVariant.secondary,
+          expand: true,
+          onPressed: _load,
         ),
-      ],
-      child: FutureBuilder<AppResult<VideoRoom>>(
-        future: _future,
-        builder: (context, snapshot) => switch (snapshot.connectionState == ConnectionState.done
-            ? snapshot.data
-            : null) {
-          null => const Padding(
-            padding: EdgeInsets.all(AppDimensions.space16),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          FailureResult(failure: final f) => Text(f.message, style: muted),
-          Success(value: final room) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+      ),
+      _Room.missed => (
+        UiTone.error,
+        Icons.videocam_off_outlined,
+        'La videoconsulta no se realizó',
+        '${first == null ? 'Tu médico' : 'El médico'} no compartió el enlace de la sala. '
+            'Comunícate con la clínica para agendarla de nuevo.',
+        null,
+      ),
+      _Room.ended => (
+        UiTone.neutral,
+        Icons.videocam_off_outlined,
+        'La videoconsulta terminó',
+        'La sala se cerró a las ${formatClock(room?.closesAt)}.',
+        null,
+      ),
+      _Room.noPermission => (
+        UiTone.neutral,
+        Icons.lock_outline_rounded,
+        'No puedes entrar por ${first ?? 'esta persona'}',
+        'Para entrar a la sala necesitas el permiso de gestionar las citas de '
+            '${widget.patientName ?? 'tu representado'}.',
+        null,
+      ),
+    };
+    final showTerms = state == _Room.open || state == _Room.before;
+    final fg = tone.foreground(c);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: tone.container(c), borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_windowText(room).isNotEmpty) Text(_windowText(room)),
-              AppDimensions.gap8,
-              if (!room.participant)
-                Text(
-                  'Para entrar por tu representado necesitas el permiso de gestionar '
-                  'sus citas.',
-                  style: muted,
-                )
-              else if (_missedWithoutLink(room))
-                _MissedNotice(text: _missedText)
-              else if (!room.canJoin)
-                Text(_whyClosed(room), style: muted)
-              else
-                Text('La sala está abierta. Se abrirá Google Meet en otra pestaña.', style: muted),
-              AppDimensions.gap8,
-              Text(telemedicineTerms, style: muted),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: state == _Room.loading
+                    ? Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                      )
+                    : Icon(icon, size: 21, color: fg),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: ui.text.item.copyWith(
+                        fontSize: 16,
+                        color: tone == UiTone.neutral ? c.text : fg,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(body, style: ui.text.support.copyWith(color: uiBodyText(c))),
+                  ],
+                ),
+              ),
             ],
           ),
-        },
+          if (action != null) ...[const SizedBox(height: 14), action],
+          if (showTerms) ...[
+            const SizedBox(height: 10),
+            if (state == _Room.open)
+              Text(
+                [
+                  'Se abre en otra pestaña',
+                  if (room?.closesAt != null) 'Hasta las ${formatClock(room!.closesAt)}',
+                  'No se graba',
+                ].join(' · '),
+                textAlign: TextAlign.center,
+                style: ui.text.meta,
+              ),
+            Center(
+              child: UiPressable(
+                onTap: () => showTelemedicineTerms(context),
+                focusRadius: ui.shape.pillRadius,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Text(
+                    'Ver condiciones',
+                    style: ui.text.meta.copyWith(color: c.primary, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
+
+  static const _weekdays = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
+
+  static String _weekday(DateTime d) => _weekdays[d.weekday - 1];
 }
 
 /// Aviso destacado de una videoconsulta que no se realizó por falta de enlace.
@@ -388,7 +543,10 @@ class _MissedNotice extends StatelessWidget {
           Icon(LucideIcons.videoOff, size: 16, color: colors.error),
           AppDimensions.hGap8,
           Expanded(
-            child: Text(text, style: AppTypography.bodySmall(context).copyWith(color: colors.error)),
+            child: Text(
+              text,
+              style: AppTypography.bodySmall(context).copyWith(color: colors.error),
+            ),
           ),
         ],
       ),
@@ -444,8 +602,7 @@ class _VideoLinkAgendaTagState extends State<VideoLinkAgendaTag> {
     final room = _room;
     if (room == null || room.hasLink) return const SizedBox.shrink();
     final now = DateTime.now();
-    final opens = room.opensAt ??
-        widget.appointment.start?.subtract(const Duration(minutes: 15));
+    final opens = room.opensAt ?? widget.appointment.start?.subtract(const Duration(minutes: 15));
     final (label, type) = _windowPassed(room)
         ? ('No se realizó · sin enlace', StatusType.error)
         : (opens != null && !now.isBefore(opens))
@@ -455,8 +612,69 @@ class _VideoLinkAgendaTagState extends State<VideoLinkAgendaTag> {
   }
 }
 
-/// Condiciones de la videoconsulta antes de reservar (HU-034). Quien reserva para sí o
-/// para su representado tiene que aceptarlas; el personal las comunica.
+/// Las condiciones de la videoconsulta en renglones cortos con su icono (HU-034).
+List<(IconData, String)> telemedicineTermPoints({bool forPatient = true}) => [
+  (Icons.videocam_outlined, 'Es por Google Meet, fuera de MediOps, y no se graba.'),
+  (
+    Icons.medical_services_outlined,
+    forPatient
+        ? 'Es informativa: si tu médico lo indica, tendrás que ir a consulta presencial.'
+        : 'Es informativa: si el médico lo indica, el paciente tendrá que ir a consulta '
+              'presencial.',
+  ),
+  (Icons.wifi_rounded, 'Se necesita conexión estable, cámara y micrófono.'),
+  (Icons.schedule_rounded, 'La sala abre 15 minutos antes de la hora y sólo para la cita.'),
+];
+
+/// Los renglones de [telemedicineTermPoints].
+class TelemedicineTermsList extends StatelessWidget {
+  const TelemedicineTermsList({super.key, this.forPatient = true});
+
+  final bool forPatient;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final points = telemedicineTermPoints(forPatient: forPatient);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (icon, text)) in points.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              UiIconBox(icon: icon, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(text, style: ui.text.support.copyWith(color: uiBodyText(ui.colors))),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Las condiciones en un diálogo, para volver a leerlas desde la sala.
+Future<void> showTelemedicineTerms(BuildContext context) => showUiDialog<void>(
+  context: context,
+  useRootNavigator: true,
+  builder: (dialog) => uiAlertDialog(
+    dialog,
+    title: const Text('Condiciones de la videoconsulta'),
+    content: const SizedBox(width: 400, child: TelemedicineTermsList()),
+    actions: [uiDialogAction(dialog, 'Entendido', () => Navigator.of(dialog).pop())],
+  ),
+);
+
+/// Condiciones de la videoconsulta antes de reservar (HU-034), al final del formulario:
+/// quien reserva para sí o para su representado las acepta en la misma tarjeta; el
+/// personal se las comunica al paciente.
 class TelemedicineTermsNotice extends StatelessWidget {
   const TelemedicineTermsNotice({
     super.key,
@@ -471,35 +689,33 @@ class TelemedicineTermsNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
+    final ui = context.ui;
+    return UiCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(LucideIcons.video, size: 16, color: colors.primary),
-              AppDimensions.hGap8,
-              Text('Condiciones de la videoconsulta', style: AppTypography.labelMedium(context)),
-            ],
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TelemedicineTermsList(forPatient: required),
           ),
-          AppDimensions.gap4,
-          Text(telemedicineTerms, style: muted),
-          AppDimensions.gap8,
-          if (required)
-            ShadCheckbox(
-              value: accepted,
-              onChanged: onChanged,
-              label: const Text('Leí y acepto las condiciones y limitaciones de la videoconsulta'),
-            )
-          else
-            Text('Comunícale estas condiciones al paciente al agendar.', style: muted),
+          Divider(height: 1, thickness: 1, color: uiSubtleBorder(ui.colors)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: required
+                ? UiCheckRow(
+                    value: accepted,
+                    onChanged: onChanged,
+                    label: 'Leí y acepto las condiciones de la videoconsulta',
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Comunícale estas condiciones al paciente al agendar.',
+                      style: ui.text.support,
+                    ),
+                  ),
+          ),
         ],
       ),
     );

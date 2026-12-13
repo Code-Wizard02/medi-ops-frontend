@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,8 @@ import 'package:medi_ops_frontend/features/scheduling/presentation/components/bo
 import 'package:medi_ops_frontend/features/scheduling/presentation/pages/my_appointments_page.dart';
 import 'package:medi_ops_frontend/features/scheduling/presentation/pages/subject_appointment_page.dart';
 import 'package:medi_ops_frontend/features/scheduling/presentation/pages/subject_booking_page.dart';
+import 'package:medi_ops_frontend/features/telemedicine/domain/telemedicine_models.dart';
+import 'package:medi_ops_frontend/features/telemedicine/infrastructure/telemedicine_repository.dart';
 import 'package:medi_ops_frontend/l10n/app_localizations.dart';
 import 'package:medi_ops_frontend/ui/design_system/design_system.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,6 +30,8 @@ class _Payments extends Mock implements PaymentsRepository {}
 
 class _Notifications extends Mock implements NotificationsRepository {}
 
+class _Telemedicine extends Mock implements TelemedicineRepository {}
+
 const _phone = Size(412, 915);
 const _wide = Size(1440, 1000);
 
@@ -35,6 +41,43 @@ final _now = DateTime(2026, 11, 27, 9);
 late _Scheduling _repo;
 late _Payments _payments;
 late _Notifications _notifications;
+late _Telemedicine _tele;
+
+/// La sala de una videoconsulta. Por omisión, todavía no abre (es otro día).
+void _room({
+  bool hasLink = false,
+  bool openNow = false,
+  bool participant = true,
+  DateTime? opensAt,
+  DateTime? closesAt,
+}) {
+  when(() => _tele.subjectRoom(any(), patientId: any(named: 'patientId'))).thenAnswer(
+    (_) async => Success(
+      VideoRoom(
+        appointmentId: 'v',
+        hasLink: hasLink,
+        openNow: openNow,
+        participant: participant,
+        canEdit: false,
+        opensAt: opensAt ?? DateTime(2026, 12, 2, 15, 45),
+        closesAt: closesAt ?? DateTime(2026, 12, 2, 16, 45),
+        appointmentStatus: 'CONFIRMED',
+      ),
+    ),
+  );
+}
+
+/// La videoconsulta de hoy a las 15:30.
+final _today = _appt(
+  'v',
+  date: '2026-11-27',
+  time: '15:30',
+  status: 'CONFIRMED',
+  service: 'Videoconsulta',
+  serviceId: 's2',
+  modality: 'VIDEOCONSULTA',
+  doctor: 'QA Director',
+);
 
 Appointment _appt(
   String id, {
@@ -274,7 +317,10 @@ void main() {
     _repo = _Scheduling();
     _payments = _Payments();
     _notifications = _Notifications();
+    _tele = _Telemedicine();
+    _room();
     serviceLocator
+      ..registerSingleton<TelemedicineRepository>(_tele)
       ..registerSingleton<SchedulingRepository>(_repo)
       ..registerSingleton<PaymentsRepository>(_payments)
       ..registerSingleton<NotificationsRepository>(_notifications);
@@ -423,7 +469,7 @@ void main() {
       await tester.tap(find.text('16:00 · Videoconsulta'));
       await tester.pumpAndSettle();
       expect(find.text('16:00 a 16:30'), findsOneWidget);
-      expect(find.text('La sala se abre poco antes de la hora'), findsOneWidget);
+      expect(find.text('La sala abre el miércoles a las 15:45'), findsOneWidget);
       // La ruta no cambió: sigue la lista.
       expect(find.text('Historial'), findsOneWidget);
     });
@@ -600,6 +646,162 @@ void main() {
       expect(find.text('Elige un médico'), findsOneWidget);
       // El personal ve «por video», no «desde tu teléfono».
       expect(find.text('30 min · por video'), findsOneWidget);
+    });
+  });
+
+  group('Videoconsulta', () {
+    testWidgets('al agendar, las condiciones van al final y hay que aceptarlas', (tester) async {
+      _stub();
+      when(
+        () => _repo.bookAsSubject(
+          any(),
+          patientId: any(named: 'patientId'),
+          doctorUserId: any(named: 'doctorUserId'),
+          serviceId: any(named: 'serviceId'),
+          date: any(named: 'date'),
+          time: any(named: 'time'),
+          reason: any(named: 'reason'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+          modality: any(named: 'modality'),
+          telemedicineConsent: any(named: 'telemedicineConsent'),
+        ),
+      ).thenAnswer(
+        (_) async => Success(
+          _appt(
+            'n',
+            time: '16:00',
+            service: 'Videoconsulta',
+            serviceId: 's2',
+            modality: 'VIDEOCONSULTA',
+            doctor: 'QA Director',
+          ),
+        ),
+      );
+      await _pump(tester, initial: '/citas/agendar');
+      await tester.tap(find.text('QA Director'));
+      await tester.tap(find.text('Videoconsulta'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('16:00'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('16:00'));
+      await tester.enterText(find.byType(TextField).last, 'Seguimiento de laboratorio');
+      await tester.pump();
+
+      expect(find.text('Sáb 28 nov · 16:00 · Videoconsulta'), findsOneWidget);
+      expect(find.text('Condiciones de la videoconsulta'), findsOneWidget);
+      expect(find.text('Es por Google Meet, fuera de MediOps, y no se graba.'), findsOneWidget);
+      expect(find.text('Acepta las condiciones de la videoconsulta'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Leí y acepto las condiciones de la videoconsulta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leí y acepto las condiciones de la videoconsulta'));
+      await tester.pump();
+      expect(find.text('Acepta las condiciones de la videoconsulta'), findsNothing);
+
+      await tester.tap(find.widgetWithText(UiButton, 'Agendar cita'));
+      await tester.pumpAndSettle();
+      verify(
+        () => _repo.bookAsSubject(
+          'o1',
+          patientId: null,
+          doctorUserId: 'd2',
+          serviceId: 's2',
+          date: '2026-11-28',
+          time: '16:00',
+          reason: 'Seguimiento de laboratorio',
+          idempotencyKey: any(named: 'idempotencyKey'),
+          modality: any(named: 'modality'),
+          telemedicineConsent: true,
+        ),
+      ).called(1);
+
+      // P16: además de pagar, cómo se entra.
+      expect(find.text('Videoconsulta agendada'), findsOneWidget);
+      expect(find.text('Cómo entrar'), findsOneWidget);
+      expect(
+        find.textContaining('El sábado desde las 15:45, abre la cita en Citas o en el inicio.'),
+        findsOneWidget,
+      );
+      expect(find.text('Pagar \$500'), findsOneWidget);
+    });
+
+    Future<void> openToday(WidgetTester tester, {String? patientId, String? name}) => _pump(
+      tester,
+      initial: '/citas/cita/v',
+      extra: SubjectAppointmentArgs(appointment: _today, patientId: patientId, patientName: name),
+    );
+
+    testWidgets('con la sala abierta, entrar abre Meet y se pueden ver las condiciones', (
+      tester,
+    ) async {
+      _stub();
+      _room(
+        hasLink: true,
+        openNow: true,
+        opensAt: DateTime(2026, 11, 27, 8, 45),
+        closesAt: DateTime(2026, 11, 27, 16, 15),
+      );
+      when(
+        () => _tele.joinAsSubject(any(), patientId: any(named: 'patientId')),
+      ).thenAnswer((_) => Completer<AppResult<RoomJoin>>().future);
+      await openToday(tester);
+      expect(find.text('La sala está abierta'), findsOneWidget);
+      expect(find.text('Tu médico te espera en Google Meet.'), findsOneWidget);
+      expect(find.text('Se abre en otra pestaña · Hasta las 16:15 · No se graba'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(UiButton, 'Entrar a la sala'));
+      await tester.pump();
+      verify(() => _tele.joinAsSubject('v', patientId: null)).called(1);
+
+      await tester.tap(find.text('Ver condiciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Condiciones de la videoconsulta'), findsOneWidget);
+      expect(find.text('Se necesita conexión estable, cámara y micrófono.'), findsOneWidget);
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+      expect(find.text('Condiciones de la videoconsulta'), findsNothing);
+    });
+
+    testWidgets('antes de abrir dice a qué hora y cuánto falta', (tester) async {
+      _stub();
+      _room(
+        hasLink: true,
+        opensAt: DateTime(2026, 11, 27, 15, 15),
+        closesAt: DateTime(2026, 11, 27, 16, 15),
+      );
+      await openToday(tester);
+      expect(find.text('La sala abre a las 15:15'), findsOneWidget);
+      expect(find.text('Faltan 6 h 15 min. Entra desde aquí o desde el inicio.'), findsOneWidget);
+      final button = tester.widget<UiButton>(find.widgetWithText(UiButton, 'Entrar a la sala'));
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('sin enlace del médico deja volver a revisar', (tester) async {
+      _stub();
+      _room(opensAt: DateTime(2026, 11, 27, 8, 45), closesAt: DateTime(2026, 11, 27, 9, 45));
+      await openToday(tester);
+      expect(find.text('Tu médico aún no abre la sala'), findsOneWidget);
+      await tester.tap(find.text('Volver a revisar'));
+      await tester.pumpAndSettle();
+      verify(() => _tele.subjectRoom('v', patientId: null)).called(2);
+    });
+
+    testWidgets('si nunca hubo enlace, no se realizó', (tester) async {
+      _stub();
+      _room(opensAt: DateTime(2026, 11, 27, 7, 45), closesAt: DateTime(2026, 11, 27, 8, 45));
+      await openToday(tester);
+      expect(find.text('La videoconsulta no se realizó'), findsOneWidget);
+      expect(find.text('Entrar a la sala'), findsNothing);
+      expect(find.text('Cambiar fecha u hora'), findsNothing);
+      expect(find.text('Cancelar cita'), findsNothing);
+    });
+
+    testWidgets('el tutor sin permiso de gestionar citas no puede entrar', (tester) async {
+      _stub();
+      _room(participant: false);
+      await openToday(tester, patientId: 'p2', name: 'Ana Expediente');
+      expect(find.text('No puedes entrar por Ana'), findsOneWidget);
+      verify(() => _tele.subjectRoom('v', patientId: 'p2')).called(1);
     });
   });
 
