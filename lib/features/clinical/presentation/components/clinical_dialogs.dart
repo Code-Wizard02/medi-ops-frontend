@@ -99,6 +99,15 @@ String whenInSentence(DateTime? at, DateTime now) {
   return 'el ${at.year == now.year ? dayMonth(at) : shortDate(at)} a las $clock';
 }
 
+/// «hoy a las 12:29», «ayer a las 18:20» o «27 nov a las 16:43», para iniciar una línea.
+/// El día y el mes no se separan al cortar el renglón.
+String momentLabel(DateTime? at, DateTime now) {
+  final s = whenInSentence(at, now);
+  final bare = s.startsWith('el ') ? s.substring(3) : s;
+  final cut = bare.indexOf(' a las ');
+  return cut < 0 ? bare : bare.substring(0, cut).replaceAll(' ', '\u00a0') + bare.substring(cut);
+}
+
 /// Días completos que le quedan a un acceso; null si no vence.
 int? daysLeft(DateTime? expiresAt, DateTime now) {
   if (expiresAt == null) return null;
@@ -363,7 +372,8 @@ Future<AccessRequestInput?> showRequestAccessSheet(BuildContext context, String 
       builder: (_) => RequestAccessSheet(patientName: patientName),
     );
 
-const _scopeOptions = [
+/// Qué deja ver un acceso o una interconsulta: valor, título y explicación.
+const accessScopeOptions = [
   ('COMPLETO', 'Expediente completo', 'Notas, signos vitales y recetas'),
   ('NOTAS', 'Sólo notas clínicas', 'Sin signos ni recetas'),
   ('SIGNOS_VITALES', 'Sólo signos vitales', 'Tomas y gráficas'),
@@ -435,7 +445,7 @@ class _RequestAccessSheetState extends State<RequestAccessSheet> {
           const SizedBox(height: 20),
           Text('Qué necesitas ver', style: label),
           const SizedBox(height: 8),
-          for (final (i, (value, title, detail)) in _scopeOptions.indexed) ...[
+          for (final (i, (value, title, detail)) in accessScopeOptions.indexed) ...[
             if (i > 0) const SizedBox(height: 8),
             RadioCard(
               title: title,
@@ -474,12 +484,16 @@ class RadioCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.detail,
+    this.leading,
   });
 
   final String title;
   final String? detail;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Un avatar entre el círculo y el texto.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -515,6 +529,7 @@ class RadioCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

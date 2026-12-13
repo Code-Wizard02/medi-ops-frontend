@@ -27,7 +27,8 @@ import '../cubits/patient_record_cubit.dart';
 /// Ficha del paciente: encabezado con su identidad y estados, las acciones que el permiso
 /// real deja hacer y pestañas por tema según el rol.
 ///
-/// - Médico con acceso: Resumen · Expediente · Signos · Citas · Recetas.
+/// - Médico con acceso: Resumen · Expediente · Signos · Citas · Tratamiento (recetas e
+///   interconsultas).
 /// - Médico sin acceso, pendiente o revocado: Datos · Citas, con un aviso que dice qué sigue.
 /// - Enfermería: Signos · Citas · Datos. Recepción y administración: Datos · Citas.
 /// - La autoridad clínica suma «Accesos» para resolver y revocar los de los médicos.
@@ -62,14 +63,14 @@ class PatientDetailPage extends StatelessWidget {
   }
 }
 
-enum _Tab { resumen, expediente, signos, citas, recetas, datos, accesos }
+enum _Tab { resumen, expediente, signos, citas, tratamiento, datos, accesos }
 
 const _tabLabels = {
   _Tab.resumen: 'Resumen',
   _Tab.expediente: 'Expediente',
   _Tab.signos: 'Signos',
   _Tab.citas: 'Citas',
-  _Tab.recetas: 'Recetas',
+  _Tab.tratamiento: 'Tratamiento',
   _Tab.datos: 'Datos',
   _Tab.accesos: 'Accesos',
 };
@@ -128,7 +129,7 @@ class _Perms {
         if (canReadNotes) _Tab.expediente,
         if (canVitals) _Tab.signos,
         if (hasAgenda) _Tab.citas,
-        if (canReadNotes) _Tab.recetas,
+        if (canReadNotes) _Tab.tratamiento,
         if (canAuthorize) _Tab.accesos,
       ];
     }
@@ -140,7 +141,7 @@ class _Perms {
       if (canVitals && hasAgenda) _Tab.citas,
       _Tab.datos,
       if (!canVitals && hasAgenda) _Tab.citas,
-      if (canReadNotes) ...[_Tab.expediente, _Tab.recetas],
+      if (canReadNotes) ...[_Tab.expediente, _Tab.tratamiento],
       if (canAuthorize) _Tab.accesos,
     ];
   }
@@ -164,6 +165,9 @@ class _DetailViewState extends State<_DetailView> {
   String? _nextToken;
   bool _canReadNotes = false;
   _Tab? _tab;
+
+  /// Qué lista de «Tratamiento» se ve en el teléfono.
+  _Treatment _treatment = _Treatment.prescriptions;
 
   /// Sube al cambiar algo desde el encabezado, para que la pestaña vuelva a cargar.
   int _rev = 0;
@@ -248,10 +252,16 @@ class _DetailViewState extends State<_DetailView> {
 
   /* ── acciones del encabezado ── */
 
-  Future<void> _after(bool changed, _Tab tab, {bool clinical = false}) async {
+  Future<void> _after(
+    bool changed,
+    _Tab tab, {
+    bool clinical = false,
+    _Treatment? treatment,
+  }) async {
     if (!changed || !mounted) return;
     setState(() {
       _tab = tab;
+      if (treatment != null) _treatment = treatment;
       _rev++;
     });
     if (clinical) await _loadClinical();
@@ -278,7 +288,8 @@ class _DetailViewState extends State<_DetailView> {
       patientId: _pid,
       patientName: r.patient.fullName,
     ),
-    _Tab.recetas,
+    _Tab.tratamiento,
+    treatment: _Treatment.prescriptions,
   );
 
   Future<void> _book(PatientRecord r, StaffScope scope) async => _after(
@@ -300,7 +311,8 @@ class _DetailViewState extends State<_DetailView> {
       patientName: r.patient.fullName,
       userId: scope.userId,
     ),
-    _Tab.expediente,
+    _Tab.tratamiento,
+    treatment: _Treatment.referrals,
   );
 
   Future<void> _requestAccess(PatientRecord r) async {
@@ -585,12 +597,6 @@ class _DetailViewState extends State<_DetailView> {
                     ),
                 ],
               ),
-            PatientReferralsSection(
-              organizationId: _org,
-              patientId: _pid,
-              patientName: name,
-              enrollmentActive: p.active,
-            ),
           ]),
         );
       case _Tab.signos:
@@ -605,13 +611,27 @@ class _DetailViewState extends State<_DetailView> {
             now: widget.now,
           ),
         );
-      case _Tab.recetas:
-        return narrow(
-          PatientPrescriptionsSection(
+      case _Tab.tratamiento:
+        return _TreatmentTab(
+          initial: _treatment,
+          onView: (v) => _treatment = v,
+          prescriptions: (onCount) => PatientPrescriptionsSection(
             organizationId: _org,
             patientId: _pid,
             patientName: name,
-            enrollmentActive: p.active,
+            userId: p.scope?.userId ?? '',
+            canIssue: p.canPrescribe,
+            now: widget.now,
+            onCount: onCount,
+          ),
+          referrals: (onCount) => PatientReferralsSection(
+            organizationId: _org,
+            patientId: _pid,
+            patientName: name,
+            userId: p.scope?.userId ?? '',
+            canRequest: p.canWriteNotes,
+            now: widget.now,
+            onCount: onCount,
           ),
         );
       case _Tab.datos:
@@ -1488,6 +1508,75 @@ class _DuplicatesSectionState extends State<_DuplicatesSection> {
                   ),
               ],
             ),
+    );
+  }
+}
+
+enum _Treatment { prescriptions, referrals }
+
+/// «Tratamiento»: recetas e interconsultas. En el teléfono, una lista a la vez con
+/// segmentos que dicen cuántas hay, para que lo recién emitido o enviado quede a la vista;
+/// en la ventana ancha, en dos columnas.
+class _TreatmentTab extends StatefulWidget {
+  const _TreatmentTab({
+    required this.initial,
+    required this.onView,
+    required this.prescriptions,
+    required this.referrals,
+  });
+
+  final _Treatment initial;
+  final ValueChanged<_Treatment> onView;
+  final Widget Function(ValueChanged<int> onCount) prescriptions;
+  final Widget Function(ValueChanged<int> onCount) referrals;
+
+  @override
+  State<_TreatmentTab> createState() => _TreatmentTabState();
+}
+
+class _TreatmentTabState extends State<_TreatmentTab> {
+  late _Treatment _view = widget.initial;
+  int? _rx;
+  int? _ic;
+
+  void _count(void Function() set) {
+    if (mounted) setState(set);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rx = widget.prescriptions((n) => _count(() => _rx = n));
+    final ic = widget.referrals((n) => _count(() => _ic = n));
+    if (context.uiWide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: rx),
+          const SizedBox(width: 28),
+          Expanded(child: ic),
+        ],
+      );
+    }
+    String label(String name, int? n) => n == null ? name : '$name · $n';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        UiSegmentedToggle<_Treatment>.raised(
+          segments: [
+            UiSegment(value: _Treatment.prescriptions, label: label('Recetas', _rx)),
+            UiSegment(value: _Treatment.referrals, label: label('Interconsultas', _ic)),
+          ],
+          value: _view,
+          onChanged: (v) {
+            setState(() => _view = v);
+            widget.onView(v);
+          },
+        ),
+        const SizedBox(height: 20),
+        // Las dos cargan desde el inicio para mostrar su cuenta; sólo se pinta una.
+        Offstage(offstage: _view != _Treatment.prescriptions, child: rx),
+        Offstage(offstage: _view != _Treatment.referrals, child: ic),
+      ],
     );
   }
 }

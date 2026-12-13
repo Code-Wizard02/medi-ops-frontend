@@ -1,32 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/network/idempotency_key.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../clinical/presentation/components/clinical_dialogs.dart' show openSignedUrl;
-import '../../../patients/presentation/components/patient_dialogs.dart' show askReason, toast;
-import '../../../scheduling/presentation/components/scheduling_widgets.dart' show SchedulingCard;
-import '../../../scheduling/presentation/pages/agenda_page.dart' show StaffScope;
+import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/prescription_models.dart';
 import '../../infrastructure/prescriptions_repository.dart';
 import 'prescription_widgets.dart';
 
-/// Recetas del paciente en esta organización, en su ficha (HU-038, HU-020).
-///
-/// Las lee quien puede leer el expediente; emite el médico con acceso vigente y sólo
-/// quien la firmó la cancela, con motivo (§9.15).
-/// Emite una receta desde la ficha (HU-037). Devuelve true si se emitió.
+/// Emite una receta desde la ficha (HU-038). Devuelve true si se emitió.
 Future<bool> issuePrescriptionFor(
   BuildContext context, {
   required String organizationId,
   required String patientId,
   required String patientName,
 }) async {
-  final input = await IssuePrescriptionDialog.show(context, patientName);
+  final input = await showIssuePrescriptionSheet(context, patientName);
   if (input == null || !context.mounted) return false;
   final result = await serviceLocator<PrescriptionsRepository>().issue(
     organizationId,
@@ -38,7 +29,12 @@ Future<bool> issuePrescriptionFor(
   if (!context.mounted) return false;
   switch (result) {
     case Success(value: final rx):
-      toast(context, 'Receta emitida. Código ${rx.code}.');
+      showUiToast(
+        context,
+        'Receta emitida',
+        subtitle: 'Código ${rx.code}',
+        icon: Icons.medication_outlined,
+      );
       return true;
     case FailureResult(failure: final f):
       toast(context, f.message, error: true);
@@ -46,19 +42,31 @@ Future<bool> issuePrescriptionFor(
   }
 }
 
+/// Recetas del paciente en esta organización, en la pestaña «Tratamiento» (HU-038..HU-040).
+///
+/// Las lee quien puede leer el expediente; emite el médico con acceso que no sea de sólo
+/// lectura, y sólo quien la firmó la cancela, con motivo (§9.15).
 class PatientPrescriptionsSection extends StatefulWidget {
   const PatientPrescriptionsSection({
     super.key,
     required this.organizationId,
     required this.patientId,
     required this.patientName,
-    required this.enrollmentActive,
+    required this.userId,
+    required this.canIssue,
+    this.now,
+    this.onCount,
   });
 
   final String organizationId;
   final String patientId;
   final String patientName;
-  final bool enrollmentActive;
+  final String userId;
+  final bool canIssue;
+  final DateTime Function()? now;
+
+  /// Cuántas hay, al cargar; para el segmento del teléfono.
+  final ValueChanged<int>? onCount;
 
   @override
   State<PatientPrescriptionsSection> createState() => _PatientPrescriptionsSectionState();
@@ -66,7 +74,6 @@ class PatientPrescriptionsSection extends StatefulWidget {
 
 class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSection> {
   final _repo = serviceLocator<PrescriptionsRepository>();
-  StaffScope? _scope;
   bool _loading = true;
   bool _canRead = false;
   List<Prescription> _items = const [];
@@ -77,7 +84,6 @@ class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSectio
   @override
   void initState() {
     super.initState();
-    _scope = StaffScope.of(context, _org);
     _load();
   }
 
@@ -95,6 +101,7 @@ class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSectio
           _items = const [];
       }
     });
+    widget.onCount?.call(_items.length);
   }
 
   Future<void> _issue() async {
@@ -108,21 +115,13 @@ class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSectio
   }
 
   Future<void> _cancel(Prescription rx) async {
-    final reason = await askReason(
-      context,
-      title: 'Cancelar receta',
-      description:
-          'La receta quedará cancelada y así lo dirá la verificación pública. '
-          'No se puede deshacer.',
-      confirm: 'Cancelar receta',
-      destructive: true,
-    );
+    final reason = await showCancelPrescriptionSheet(context, rx);
     if (reason == null || !mounted) return;
     final result = await _repo.cancel(_org, _pid, rx.prescriptionId, reason);
     if (!mounted) return;
     switch (result) {
       case Success():
-        toast(context, 'Receta cancelada.');
+        showUiToast(context, 'Receta cancelada', icon: Icons.block_rounded);
       case FailureResult(failure: final f):
         toast(context, f.message, error: true);
     }
@@ -131,58 +130,72 @@ class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSectio
 
   @override
   Widget build(BuildContext context) {
-    final scope = _scope;
-    if (scope == null || _loading) return const SizedBox.shrink();
-    if (!_canRead && !scope.isDoctor) return const SizedBox.shrink();
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.space16),
-      child: SchedulingCard(
-        title: 'Recetas',
-        icon: LucideIcons.pill,
-        subtitle: 'Documento informativo, sin validez oficial.',
-        action: scope.isDoctor && _canRead && widget.enrollmentActive
-            ? ShadButton(
-                size: ShadButtonSize.sm,
-                leading: const Icon(LucideIcons.plus, size: 14),
-                onPressed: _issue,
-                child: const Text('Emitir receta'),
-              )
-            : null,
-        child: !_canRead
-            ? Text(
-                'Necesitas un acceso vigente al expediente para ver y emitir recetas.',
-                style: muted,
-              )
-            : _items.isEmpty
-            ? Text('Sin recetas en esta organización.', style: muted)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDimensions.gap8,
-                  for (final rx in _items)
-                    PrescriptionTile(
-                      rx: rx,
-                      actions: [
-                        ShadButton.ghost(
-                          size: ShadButtonSize.sm,
-                          leading: const Icon(LucideIcons.fileDown, size: 14),
-                          onPressed: () =>
-                              openSignedUrl(context, _repo.pdf(_org, _pid, rx.prescriptionId)),
-                          child: const Text('PDF'),
-                        ),
-                        if (!rx.isCancelled && rx.doctorUserId == scope.userId)
-                          ShadButton.ghost(
-                            size: ShadButtonSize.sm,
-                            onPressed: () => _cancel(rx),
-                            child: const Text('Cancelar'),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-      ),
+    final ui = context.ui;
+    final now = widget.now?.call() ?? DateTime.now();
+    final Widget child;
+    if (_loading) {
+      child = const UiCard(
+        child: Center(
+          child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      );
+    } else if (!_canRead) {
+      child = const UiNotice(
+        tone: UiTone.neutral,
+        icon: Icons.lock_outline_rounded,
+        body: 'Necesitas un acceso vigente al expediente para ver las recetas.',
+      );
+    } else if (_items.isEmpty) {
+      child = UiCard(
+        child: UiEmptyState(
+          icon: Icons.medication_outlined,
+          title: 'Sin recetas',
+          body: 'Las recetas de este paciente quedan aquí, con su código de verificación.',
+          action: widget.canIssue
+              ? UiButton(
+                  label: 'Emitir receta',
+                  icon: Icons.add_rounded,
+                  variant: UiButtonVariant.secondary,
+                  onPressed: _issue,
+                )
+              : null,
+        ),
+      );
+    } else {
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiItemList(
+            children: [
+              for (final rx in _items)
+                PrescriptionItem(
+                  rx: rx,
+                  now: now,
+                  onPdf: () => openSignedUrl(context, _repo.pdf(_org, _pid, rx.prescriptionId)),
+                  onCancel: !rx.isCancelled && rx.doctorUserId == widget.userId
+                      ? () => _cancel(rx)
+                      : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('Documento informativo, sin validez oficial.', style: ui.text.meta),
+        ],
+      );
+    }
+    return UiSection(
+      title: 'Recetas',
+      bare: true,
+      action: widget.canIssue && _canRead && _items.isNotEmpty
+          ? UiButton(
+              label: 'Emitir receta',
+              icon: Icons.add_rounded,
+              variant: UiButtonVariant.text,
+              size: UiButtonSize.sm,
+              onPressed: _issue,
+            )
+          : null,
+      child: child,
     );
   }
 }

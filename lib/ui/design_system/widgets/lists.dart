@@ -305,6 +305,7 @@ class UiListItem extends StatelessWidget {
     required this.title,
     this.leading,
     this.detail,
+    this.body,
     this.meta,
     this.trailing,
     this.footer = const [],
@@ -315,6 +316,9 @@ class UiListItem extends StatelessWidget {
   final String title;
   final Widget? leading;
   final String? detail;
+
+  /// Extra content between [detail] and [meta] (several lines, a highlighted box).
+  final Widget? body;
   final String? meta;
 
   /// Usually a `UiStatusChip`.
@@ -353,6 +357,7 @@ class UiListItem extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(detail!, style: text.support),
                     ],
+                    if (body != null) ...[const SizedBox(height: 4), body!],
                     if (meta != null) ...[const SizedBox(height: 4), Text(meta!, style: text.meta)],
                   ],
                 ),

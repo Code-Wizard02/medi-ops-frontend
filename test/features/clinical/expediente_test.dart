@@ -172,6 +172,56 @@ const _doctorCaps = [
 late _Patients _patients;
 late _Clinical _clinical;
 late _Scheduling _scheduling;
+late _Prescriptions _prescriptions;
+late _Telemedicine _telemedicine;
+
+Prescription _rx(String code, {String doctor = _me, bool cancelled = false}) => Prescription(
+  prescriptionId: 'rx-$code',
+  patientId: 'p-ana',
+  patientName: 'Ana Expediente',
+  organizationId: 'org',
+  organizationName: 'Clínica E3',
+  doctorUserId: doctor,
+  doctorName: doctor == _me ? 'QA Medico1' : 'Dra. Laura López',
+  doctorLicense: '123',
+  code: code,
+  issuedAt: DateTime(2026, 11, 27, 16, 43),
+  status: cancelled ? 'CANCELLED' : 'ACTIVE',
+  medications: const [
+    MedicationLine(
+      name: 'Losartán',
+      presentation: 'Tabletas 50 mg',
+      dose: '1 tableta',
+      route: 'Oral',
+      frequency: 'Cada 24 horas',
+      duration: '30 días',
+    ),
+  ],
+  instructions: 'Tomar por la mañana.',
+  legend: '',
+  cancelledAt: cancelled ? DateTime(2026, 11, 27, 16, 49) : null,
+  cancelReason: cancelled ? 'Se cambia la dosis' : null,
+);
+
+Referral _ic(String status, {String reason = 'Segunda opinión sobre la presión arterial'}) =>
+    Referral(
+      referralId: 'ic-$status',
+      patientId: 'p-ana',
+      patientName: 'Ana Expediente',
+      organizationId: 'org',
+      requesterUserId: _me,
+      requesterName: 'QA Medico1',
+      receiverUserId: 'u-doc2',
+      receiverName: 'QA Medico2',
+      reason: reason,
+      scope: 'NOTAS',
+      days: 7,
+      status: status,
+      createdAt: DateTime(2026, 12, 11, 15, 31),
+      expiresAt: DateTime(2026, 12, 18, 15, 31),
+      responseReason: status == 'REJECTED' ? 'No es de mi especialidad' : null,
+      conclusion: status == 'CLOSED' ? 'Soplo funcional; sin seguimiento.' : null,
+    );
 
 /// El acceso que devuelve el servidor; se cambia dentro de una prueba para simular la
 /// recarga tras una acción.
@@ -276,6 +326,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Un campo por su etiqueta; los obligatorios la llevan con « *».
+Finder _field(String label) => find.ancestor(
+  of: find.textContaining(RegExp('^${RegExp.escape(label)}( \\*)?\$'), findRichText: true),
+  matching: find.byType(UiField),
+);
+
 /// El botón de una hoja o del encabezado por su texto.
 Finder _button(String label) => find.widgetWithText(UiButton, label);
 
@@ -286,8 +342,8 @@ void main() {
     _patients = _Patients();
     _clinical = _Clinical();
     _scheduling = _Scheduling();
-    final prescriptions = _Prescriptions();
-    final telemedicine = _Telemedicine();
+    final prescriptions = _prescriptions = _Prescriptions();
+    final telemedicine = _telemedicine = _Telemedicine();
     serviceLocator
       ..registerSingleton<PatientsRepository>(_patients)
       ..registerSingleton<ClinicalRepository>(_clinical)
@@ -355,7 +411,7 @@ void main() {
           findsWidgets,
         );
       }
-      for (final t in ['Resumen', 'Expediente', 'Citas', 'Recetas']) {
+      for (final t in ['Resumen', 'Expediente', 'Citas', 'Tratamiento']) {
         expect(find.text(t), findsWidgets);
       }
       expect(find.text('Mi acceso'), findsNothing);
@@ -450,6 +506,217 @@ void main() {
       await _pump(tester, size: _small, dark: true);
       await _tap(tester, find.text('Expediente').first);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Ficha · tratamiento', () {
+    setUp(() {
+      _view = PatientAccessView(isDoctor: true, canAuthorize: false, mine: _access('ACTIVE'));
+      _stubClinical(notes: true);
+      when(() => _prescriptions.forPatient(any(), any())).thenAnswer(
+        (_) async => Success(
+          PrescriptionPage([
+            _rx('KPT8-JJKR-GJZK'),
+            _rx('QH4M-7RTA-PL2D', cancelled: true),
+            _rx('NXND-3ZXE-WSCP', doctor: 'u-otra'),
+          ], null),
+        ),
+      );
+      when(() => _telemedicine.forPatient(any(), any())).thenAnswer(
+        (_) async => Success(
+          ReferralPage([
+            _ic('PENDING'),
+            _ic('REJECTED', reason: 'Valoración de un segundo caso'),
+            _ic('CLOSED', reason: 'Valoración de soplo sistólico'),
+          ], null),
+        ),
+      );
+    });
+
+    testWidgets('en el teléfono, segmentos con su cuenta y una lista a la vez', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Tratamiento').first);
+      expect(find.text('Recetas · 3'), findsOneWidget);
+      expect(find.text('Interconsultas · 3'), findsOneWidget);
+      // Receta: nombre con presentación, pauta, indicaciones y código sin partir.
+      expect(find.text('Losartán Tabletas 50 mg'), findsNWidgets(3));
+      expect(find.text('1 tableta · Oral · Cada 24 horas · 30 días'), findsNWidgets(3));
+      expect(find.textContaining('Código KPT8‑JJKR‑GJZK'), findsOneWidget);
+      expect(find.textContaining('27 nov a las 16:43'), findsNWidgets(3));
+      expect(find.text('Cancelada · «Se cambia la dosis»'), findsNothing);
+      expect(find.textContaining('Cancelada 27 nov a las 16:49'), findsOneWidget);
+      // Sólo la propia y vigente se cancela; todas tienen PDF salvo la cancelada.
+      expect(_button('Cancelar receta'), findsOneWidget);
+      expect(_button('Ver PDF'), findsNWidgets(3));
+      expect(_button('Emitir receta'), findsOneWidget);
+      // La otra lista no se pinta hasta elegirla.
+      expect(find.text('Segunda opinión sobre la presión arterial'), findsNothing);
+      await _tap(tester, find.text('Interconsultas · 3'));
+      expect(find.text('Segunda opinión sobre la presión arterial'), findsOneWidget);
+      expect(find.text('Para QA Medico2 · Notas clínicas · 7 días'), findsNWidgets(3));
+      expect(find.text('Pedida por QA Medico1 ayer a las 15:31 · vence el 18 dic'), findsOneWidget);
+      expect(find.text('Rechazada · «No es de mi especialidad»'), findsOneWidget);
+      expect(find.text('Soplo funcional; sin seguimiento.'), findsOneWidget);
+      expect(_button('Solicitar'), findsOneWidget);
+    });
+
+    testWidgets('en la ventana ancha, recetas e interconsultas en dos columnas', (tester) async {
+      await _pump(tester, size: _wide);
+      await _tap(tester, find.text('Tratamiento').first);
+      expect(find.text('Recetas · 3'), findsNothing);
+      expect(find.text('Recetas'), findsOneWidget);
+      expect(find.text('Interconsultas'), findsOneWidget);
+      expect(find.text('Segunda opinión sobre la presión arterial'), findsOneWidget);
+      expect(find.textContaining('Código KPT8'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('emitir receta: campos con etiqueta, dice qué falta y avisa el código', (
+      tester,
+    ) async {
+      when(
+        () => _prescriptions.issue(
+          any(),
+          any(),
+          medications: any(named: 'medications'),
+          instructions: any(named: 'instructions'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) async => Success(_rx('ZZZZ-1111-2222')));
+      await _pump(tester);
+      await _tap(tester, find.bySemanticsLabel('Receta').first);
+      expect(find.text('Emitir receta'), findsWidgets);
+      for (final l in ['Medicamento', 'Presentación', 'Dosis', 'Vía', 'Frecuencia', 'Duración']) {
+        expect(_field(l), findsOneWidget);
+      }
+      expect(_field('Indicaciones generales'), findsOneWidget);
+      final emit = find.widgetWithText(UiButton, 'Emitir receta').last;
+      expect(tester.widget<UiButton>(emit).reason, 'Escribe al menos un medicamento');
+      await tester.enterText(_field('Medicamento'), 'Losartán');
+      await tester.pump();
+      expect(tester.widget<UiButton>(emit).reason, 'Escribe la dosis');
+      await tester.enterText(_field('Dosis'), '1 tableta');
+      await tester.enterText(_field('Frecuencia'), 'Cada 24 horas');
+      await tester.pump();
+      expect(tester.widget<UiButton>(emit).reason, isNull);
+      // Un segundo medicamento vacío no estorba; se puede quitar.
+      await _tap(tester, _button('Agregar otro medicamento'));
+      expect(find.text('Medicamento 2'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Quitar medicamento 2'));
+      expect(find.text('Medicamento 2'), findsNothing);
+      await _tap(tester, emit);
+      final lines =
+          verify(
+                () => _prescriptions.issue(
+                  'org',
+                  'p-ana',
+                  medications: captureAny(named: 'medications'),
+                  instructions: '',
+                  idempotencyKey: any(named: 'idempotencyKey'),
+                ),
+              ).captured.single
+              as List<MedicationLine>;
+      expect(lines.single.summary, 'Losartán · 1 tableta · Cada 24 horas');
+      expect(find.text('Receta emitida'), findsOneWidget);
+      expect(find.text('Código ZZZZ-1111-2222'), findsOneWidget);
+      expect(find.text('Recetas · 3'), findsOneWidget);
+    });
+
+    testWidgets('cancelar una receta pide el motivo', (tester) async {
+      when(
+        () => _prescriptions.cancel(any(), any(), any(), any()),
+      ).thenAnswer((_) async => Success(_rx('KPT8-JJKR-GJZK', cancelled: true)));
+      await _pump(tester);
+      await _tap(tester, find.text('Tratamiento').first);
+      await _tap(tester, _button('Cancelar receta'));
+      expect(find.text('¿Cancelar la receta de Losartán?'), findsOneWidget);
+      final confirm = find.widgetWithText(UiButton, 'Cancelar receta').last;
+      expect(tester.widget<UiButton>(confirm).reason, 'Escribe el motivo');
+      await tester.enterText(_field('Motivo'), 'Se cambia la dosis');
+      await tester.pump();
+      await _tap(tester, confirm);
+      verify(
+        () => _prescriptions.cancel('org', 'p-ana', 'rx-KPT8-JJKR-GJZK', 'Se cambia la dosis'),
+      ).called(1);
+      expect(find.text('Receta cancelada'), findsOneWidget);
+    });
+
+    testWidgets('solicitar interconsulta: mismos controles que el acceso y abre su lista', (
+      tester,
+    ) async {
+      when(() => _scheduling.catalog(any())).thenAnswer(
+        (_) async => const Success(
+          SchedulingCatalog(
+            organizationId: 'org',
+            organizationName: 'Clínica E3',
+            timezone: 'America/Mexico_City',
+            confirmation: 'AUTOMATICA',
+            services: [],
+            doctors: [
+              Doctor(_me, 'QA Medico1'),
+              Doctor('u-doc2', 'QA Medico2'),
+              Doctor('u-dir', 'QA Director'),
+            ],
+          ),
+        ),
+      );
+      when(
+        () => _telemedicine.create(
+          any(),
+          any(),
+          receiverUserId: any(named: 'receiverUserId'),
+          reason: any(named: 'reason'),
+          scope: any(named: 'scope'),
+          days: any(named: 'days'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) async => Success(_ic('PENDING')));
+      await _pump(tester);
+      await _tap(tester, find.bySemanticsLabel('Interconsulta').first);
+      expect(find.text('Solicitar interconsulta'), findsOneWidget);
+      // No se ofrece a sí mismo.
+      expect(find.text('QA Medico1'), findsNothing);
+      expect(find.text('Sólo notas clínicas'), findsOneWidget);
+      expect(find.text('7 días'), findsOneWidget);
+      expect(find.textContaining('por WhatsApp, fuera de MediOps'), findsOneWidget);
+      final send = find.widgetWithText(UiButton, 'Enviar solicitud');
+      expect(tester.widget<UiButton>(send).reason, 'Elige a quién se la pides');
+      await _tap(tester, find.text('QA Medico2'));
+      expect(find.textContaining('Lo lee QA Medico2 para decidir'), findsOneWidget);
+      await tester.enterText(_field('Motivo'), 'Corto');
+      await tester.pump();
+      expect(tester.widget<UiButton>(send).reason, 'Escribe el motivo (10 caracteres o más)');
+      await tester.enterText(_field('Motivo'), 'Segunda opinión sobre la presión arterial');
+      await _tap(tester, find.text('14 días'));
+      await _tap(tester, send);
+      verify(
+        () => _telemedicine.create(
+          'org',
+          'p-ana',
+          receiverUserId: 'u-doc2',
+          reason: 'Segunda opinión sobre la presión arterial',
+          scope: 'NOTAS',
+          days: 14,
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      expect(find.text('Interconsulta enviada a QA Medico2'), findsOneWidget);
+      // Queda en «Tratamiento» con las interconsultas a la vista.
+      expect(find.text('Segunda opinión sobre la presión arterial'), findsOneWidget);
+    });
+
+    testWidgets('con acceso de sólo lectura no se emite ni se pide nada', (tester) async {
+      _view = PatientAccessView(
+        isDoctor: true,
+        canAuthorize: false,
+        mine: _access('ACTIVE', scope: 'NOTAS', source: 'INTERCONSULTA'),
+      );
+      await _pump(tester);
+      await _tap(tester, find.text('Tratamiento').first);
+      expect(_button('Emitir receta'), findsNothing);
+      expect(_button('Cancelar receta'), findsOneWidget);
+      await _tap(tester, find.text('Interconsultas · 3'));
+      expect(_button('Solicitar'), findsNothing);
     });
   });
 

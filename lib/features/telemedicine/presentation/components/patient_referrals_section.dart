@@ -1,24 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../scheduling/domain/scheduling_models.dart' show Doctor;
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
-import '../../../scheduling/presentation/components/scheduling_widgets.dart' show SchedulingCard;
-import '../../../scheduling/presentation/pages/agenda_page.dart' show StaffScope;
 import '../../domain/telemedicine_models.dart';
 import '../../infrastructure/telemedicine_repository.dart';
 import 'referral_widgets.dart';
 
-/// Interconsultas del paciente en esta organización, en su ficha (HU-036, HU-037, AP-88).
-///
-/// Las ve quien puede leer el expediente, con su conclusión. Pide una el médico con
-/// acceso vigente; el receptor la acepta, rechaza o cierra desde aquí o desde su bandeja.
-/// Pide una interconsulta a otro médico de la organización (HU-044).
+/// Pide una interconsulta a otro médico de la organización (HU-036). Devuelve true si se
+/// creó.
 Future<bool> requestReferralFor(
   BuildContext context, {
   required String organizationId,
@@ -44,19 +36,33 @@ Future<bool> requestReferralFor(
   );
 }
 
+/// Interconsultas del paciente en esta organización, en la pestaña «Tratamiento»
+/// (HU-036, HU-037, AP-88).
+///
+/// Las ve quien puede leer el expediente, con su desenlace. Pide una el médico con acceso
+/// que no sea de sólo lectura; el receptor la acepta, rechaza o cierra desde aquí o desde
+/// su bandeja.
 class PatientReferralsSection extends StatefulWidget {
   const PatientReferralsSection({
     super.key,
     required this.organizationId,
     required this.patientId,
     required this.patientName,
-    required this.enrollmentActive,
+    required this.userId,
+    required this.canRequest,
+    this.now,
+    this.onCount,
   });
 
   final String organizationId;
   final String patientId;
   final String patientName;
-  final bool enrollmentActive;
+  final String userId;
+  final bool canRequest;
+  final DateTime Function()? now;
+
+  /// Cuántas hay, al cargar; para el segmento del teléfono.
+  final ValueChanged<int>? onCount;
 
   @override
   State<PatientReferralsSection> createState() => _PatientReferralsSectionState();
@@ -64,7 +70,6 @@ class PatientReferralsSection extends StatefulWidget {
 
 class _PatientReferralsSectionState extends State<PatientReferralsSection> {
   final _repo = serviceLocator<TelemedicineRepository>();
-  StaffScope? _scope;
   bool _loading = true;
   bool _canRead = false;
   List<Referral> _items = const [];
@@ -74,7 +79,6 @@ class _PatientReferralsSectionState extends State<PatientReferralsSection> {
   @override
   void initState() {
     super.initState();
-    _scope = StaffScope.of(context, _org);
     _load();
   }
 
@@ -92,64 +96,86 @@ class _PatientReferralsSectionState extends State<PatientReferralsSection> {
           _items = const [];
       }
     });
+    widget.onCount?.call(_items.length);
   }
 
-  Future<void> _request(StaffScope scope) async {
+  Future<void> _request() async {
     final created = await requestReferralFor(
       context,
       organizationId: _org,
       patientId: widget.patientId,
       patientName: widget.patientName,
-      userId: scope.userId,
+      userId: widget.userId,
     );
     if (created && mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scope = _scope;
-    if (scope == null || _loading) return const SizedBox.shrink();
-    if (!_canRead && !scope.isDoctor) return const SizedBox.shrink();
-    final muted = AppTypography.bodySmall(context).copyWith(color: AppColors.of(context).textMuted);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.space16),
-      child: SchedulingCard(
-        title: 'Interconsultas',
-        icon: LucideIcons.messagesSquare,
-        subtitle: 'Segundas opiniones entre médicos de la organización.',
-        action: scope.isDoctor && _canRead && widget.enrollmentActive
-            ? ShadButton.outline(
-                size: ShadButtonSize.sm,
-                leading: const Icon(LucideIcons.plus, size: 14),
-                onPressed: () => _request(scope),
-                child: const Text('Solicitar'),
-              )
-            : null,
-        child: !_canRead
-            ? Text(
-                'Necesitas un acceso vigente al expediente para ver y pedir interconsultas. '
-                'Las que te piden están en tu bandeja de interconsultas.',
-                style: muted,
-              )
-            : _items.isEmpty
-            ? Text('Sin interconsultas en esta organización.', style: muted)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final r in _items)
-                    ReferralTile(
-                      referral: r,
-                      actions: receiverActions(
-                        context,
-                        organizationId: _org,
-                        referral: r,
-                        userId: scope.userId,
-                        onChanged: _load,
-                      ),
-                    ),
-                ],
+    final now = widget.now?.call() ?? DateTime.now();
+    final Widget child;
+    if (_loading) {
+      child = const UiCard(
+        child: Center(
+          child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      );
+    } else if (!_canRead) {
+      child = const UiNotice(
+        tone: UiTone.neutral,
+        icon: Icons.lock_outline_rounded,
+        body:
+            'Necesitas un acceso vigente al expediente para ver las interconsultas. Las que te '
+            'piden están en tu bandeja de interconsultas.',
+      );
+    } else if (_items.isEmpty) {
+      child = UiCard(
+        child: UiEmptyState(
+          icon: Icons.forum_outlined,
+          title: 'Sin interconsultas',
+          body: 'Pide una segunda opinión a otro médico de la clínica; su respuesta queda aquí.',
+          action: widget.canRequest
+              ? UiButton(
+                  label: 'Solicitar interconsulta',
+                  icon: Icons.add_rounded,
+                  variant: UiButtonVariant.secondary,
+                  onPressed: _request,
+                )
+              : null,
+        ),
+      );
+    } else {
+      child = UiItemList(
+        children: [
+          for (final r in _items)
+            ReferralItem(
+              referral: r,
+              now: now,
+              userId: widget.userId,
+              actions: receiverActions(
+                context,
+                organizationId: _org,
+                referral: r,
+                userId: widget.userId,
+                onChanged: _load,
               ),
-      ),
+            ),
+        ],
+      );
+    }
+    return UiSection(
+      title: 'Interconsultas',
+      bare: true,
+      action: widget.canRequest && _canRead && _items.isNotEmpty
+          ? UiButton(
+              label: 'Solicitar',
+              icon: Icons.add_rounded,
+              variant: UiButtonVariant.text,
+              size: UiButtonSize.sm,
+              onPressed: _request,
+            )
+          : null,
+      child: child,
     );
   }
 }

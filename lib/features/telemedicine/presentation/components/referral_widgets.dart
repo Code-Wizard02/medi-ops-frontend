@@ -10,6 +10,8 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
+import '../../../clinical/presentation/components/clinical_dialogs.dart'
+    show RadioCard, accessScopeOptions, dayMonth, whenInSentence;
 import '../../../patients/presentation/components/patient_dialogs.dart' show askReason, toast;
 import '../../../scheduling/domain/scheduling_models.dart' show Doctor;
 import '../../domain/telemedicine_models.dart';
@@ -153,8 +155,10 @@ List<Widget> receiverActions(
 
   if (r.isPending) {
     return [
-      ShadButton.ghost(
-        size: ShadButtonSize.sm,
+      UiButton(
+        label: 'Rechazar',
+        variant: UiButtonVariant.secondary,
+        size: UiButtonSize.sm,
         onPressed: () async {
           final reason = await askReason(
             context,
@@ -169,23 +173,23 @@ List<Widget> receiverActions(
             'Interconsulta rechazada.',
           );
         },
-        child: const Text('Rechazar'),
       ),
-      ShadButton(
-        size: ShadButtonSize.sm,
+      UiButton(
+        label: 'Aceptar',
+        size: UiButtonSize.sm,
         onPressed: () => run(
           repo.accept(organizationId, r.patientId, r.referralId),
           'Interconsulta aceptada: puedes consultar el expediente hasta el '
           '${formatMoment(r.expiresAt)}.',
         ),
-        child: const Text('Aceptar'),
       ),
     ];
   }
   if (r.isAccepted) {
     return [
-      ShadButton(
-        size: ShadButtonSize.sm,
+      UiButton(
+        label: 'Cerrar con conclusión',
+        size: UiButtonSize.sm,
         onPressed: () async {
           final conclusion = await CloseReferralDialog.show(context, r);
           if (conclusion == null || !context.mounted) return;
@@ -194,7 +198,6 @@ List<Widget> receiverActions(
             'Interconsulta cerrada. La conclusión quedó en el expediente.',
           );
         },
-        child: const Text('Cerrar con conclusión'),
       ),
     ];
   }
@@ -211,29 +214,34 @@ class ReferralInput {
   final int days;
 }
 
-/// Pedir una segunda opinión a otro médico de la organización (HU-036).
-class RequestReferralDialog extends StatefulWidget {
-  const RequestReferralDialog({super.key, required this.patientName, required this.doctors});
+/// Pedir una segunda opinión a otro médico de la organización (HU-036), en una hoja con
+/// los mismos controles que «Solicitar acceso».
+Future<ReferralInput?> showRequestReferralSheet(
+  BuildContext context, {
+  required String patientName,
+  required List<Doctor> doctors,
+}) => showUiSheet<ReferralInput>(
+  context: context,
+  isScrollControlled: true,
+  desktopPlacement: UiSheetPlacement.side,
+  builder: (_) => RequestReferralSheet(patientName: patientName, doctors: doctors),
+);
+
+const _referralDays = [3, 7, 14, 30];
+
+class RequestReferralSheet extends StatefulWidget {
+  const RequestReferralSheet({super.key, required this.patientName, required this.doctors});
 
   final String patientName;
   final List<Doctor> doctors;
 
-  static Future<ReferralInput?> show(
-    BuildContext context, {
-    required String patientName,
-    required List<Doctor> doctors,
-  }) => showShadDialog<ReferralInput>(
-    context: context,
-    builder: (_) => RequestReferralDialog(patientName: patientName, doctors: doctors),
-  );
-
   @override
-  State<RequestReferralDialog> createState() => _RequestReferralDialogState();
+  State<RequestReferralSheet> createState() => _RequestReferralSheetState();
 }
 
-class _RequestReferralDialogState extends State<RequestReferralDialog> {
+class _RequestReferralSheetState extends State<RequestReferralSheet> {
   final _reason = TextEditingController();
-  String? _receiver;
+  late String? _receiver = widget.doctors.length == 1 ? widget.doctors.first.userId : null;
   String _scope = 'NOTAS';
   int _days = 7;
 
@@ -243,103 +251,217 @@ class _RequestReferralDialogState extends State<RequestReferralDialog> {
     super.dispose();
   }
 
-  bool get _ready => _receiver != null && _reason.text.trim().length >= 10;
+  String? get _missing {
+    if (_receiver == null) return 'Elige a quién se la pides';
+    if (_reason.text.trim().length < 10) return 'Escribe el motivo (10 caracteres o más)';
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTypography.bodySmall(context).copyWith(color: AppColors.of(context).textMuted);
-    return ShadDialog(
-      title: const Text('Solicitar interconsulta'),
-      description: Text(
-        'Para ${widget.patientName}. El médico que elijas no verá nada del expediente hasta '
-        'aceptar; con la interconsulta sólo lee, y el acceso termina al cerrarla o al vencer.',
-      ),
-      constraints: const BoxConstraints(maxWidth: 560),
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final missing = _missing;
+    final label = ui.text.support.copyWith(color: ui.colors.text, fontWeight: FontWeight.w700);
+    final receiver = widget.doctors.where((d) => d.userId == _receiver).firstOrNull;
+    return UiSheet(
+      title: 'Solicitar interconsulta',
+      subtitle: widget.patientName,
       actions: [
-        ShadButton.outline(
+        UiButton(
+          label: 'Descartar',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
         ),
-        ShadButton(
-          onPressed: _ready
+        UiButton(
+          label: 'Enviar solicitud',
+          icon: Icons.send_outlined,
+          expand: !wide,
+          reason: missing,
+          onPressed: missing == null
               ? () => Navigator.of(
                   context,
                 ).pop(ReferralInput(_receiver!, _reason.text.trim(), _scope, _days))
               : null,
-          child: const Text('Solicitar'),
         ),
       ],
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-        child: SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('A quién', style: label),
+          const SizedBox(height: 8),
+          if (widget.doctors.isEmpty)
+            const UiNotice(
+              tone: UiTone.warning,
+              icon: Icons.person_off_outlined,
+              body: 'No hay otros médicos activos en la organización.',
+            )
+          else
+            for (final (i, d) in widget.doctors.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              RadioCard(
+                title: d.label,
+                leading: UiAvatar(name: d.label, size: 32),
+                selected: _receiver == d.userId,
+                onTap: () => setState(() => _receiver = d.userId),
+              ),
+            ],
+          const SizedBox(height: 20),
+          UiField(
+            label: 'Motivo',
+            required: true,
+            controller: _reason,
+            lines: 2,
+            hint: 'Por ejemplo, segunda opinión sobre el control de presión',
+            help:
+                'Lo lee ${receiver?.label ?? 'el médico'} para decidir si la acepta. '
+                'Al menos 10 caracteres.',
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 20),
+          Text('Qué podrá consultar', style: label),
+          const SizedBox(height: 8),
+          for (final (i, (value, title, detail)) in accessScopeOptions.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            RadioCard(
+              title: title,
+              detail: detail,
+              selected: _scope == value,
+              onTap: () => setState(() => _scope = value),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text('Nunca más de lo que tu acceso te deja ver.', style: ui.text.meta),
+          const SizedBox(height: 20),
+          Text('Por cuánto tiempo', style: label),
+          const SizedBox(height: 8),
+          UiSegmentedToggle<int>.raised(
+            segments: [for (final d in _referralDays) UiSegment(value: d, label: '$d días')],
+            value: _days,
+            onChanged: (d) => setState(() => _days = d),
+          ),
+          const SizedBox(height: 20),
+          const UiNotice(
+            tone: UiTone.neutral,
+            icon: Icons.chat_bubble_outline_rounded,
+            body:
+                'Si la acepta, la conversación y los archivos se comparten por WhatsApp, fuera '
+                'de MediOps.',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _referralTones = {
+  'PENDING': UiTone.warning,
+  'ACCEPTED': UiTone.info,
+  'CLOSED': UiTone.success,
+  'REJECTED': UiTone.error,
+  'EXPIRED': UiTone.neutral,
+};
+
+/// Una interconsulta en la ficha: motivo, para quién, qué puede ver y hasta cuándo, y su
+/// desenlace (rechazo o conclusión). Con WhatsApp cuando ya está aceptada.
+class ReferralItem extends StatelessWidget {
+  const ReferralItem({
+    super.key,
+    required this.referral,
+    required this.now,
+    required this.userId,
+    this.actions = const [],
+  });
+
+  final Referral referral;
+  final DateTime now;
+
+  /// Quién mira: si es el receptor, se dice de quién viene.
+  final String userId;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final r = referral;
+    final toMe = r.receiverUserId == userId;
+    final status = referralStatusLabels[r.status]?.$1 ?? r.status;
+    final open = r.isPending || r.isAccepted;
+    final uri = r.whatsappRoutingUri;
+    final body = <Widget>[
+      if ((r.responseReason ?? '').isNotEmpty)
+        Text(
+          'Rechazada · «${r.responseReason}»',
+          style: ui.text.support.copyWith(color: ui.colors.danger),
+        ),
+      if ((r.conclusion ?? '').isNotEmpty)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: ui.colors.background,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Médico receptor', style: AppTypography.labelMedium(context)),
-              AppDimensions.gap4,
-              if (widget.doctors.isEmpty)
-                Text('No hay otros médicos activos en la organización.', style: muted)
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final d in widget.doctors)
-                      UiPill(
-                        label: d.label,
-                        selected: d.userId == _receiver,
-                        onPressed: () => setState(() => _receiver = d.userId),
-                      ),
-                  ],
-                ),
-              AppDimensions.gap12,
-              Text('Qué puede consultar', style: AppTypography.labelMedium(context)),
-              AppDimensions.gap4,
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in referralScopeLabels.entries)
-                    UiPill(
-                      label: s.value,
-                      selected: s.key == _scope,
-                      onPressed: () => setState(() => _scope = s.key),
-                    ),
-                ],
-              ),
-              Text('Nunca más de lo que tu acceso te deja ver.', style: muted),
-              AppDimensions.gap12,
-              Text('Vigencia', style: AppTypography.labelMedium(context)),
-              AppDimensions.gap4,
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final d in const [3, 7, 14, 30])
-                    UiPill(
-                      label: '$d días',
-                      selected: d == _days,
-                      onPressed: () => setState(() => _days = d),
-                    ),
-                ],
-              ),
-              AppDimensions.gap12,
-              ShadTextarea(
-                controller: _reason,
-                placeholder: const Text('Motivo de la interconsulta (10 caracteres o más)'),
-                minHeight: 80,
-                onChanged: (_) => setState(() {}),
-              ),
-              AppDimensions.gap8,
-              Text(
-                'La conversación y los archivos se comparten por WhatsApp, fuera de la '
-                'plataforma.',
-                style: muted,
-              ),
+              Text('Conclusión', style: ui.text.meta.copyWith(fontWeight: FontWeight.w700)),
+              SelectableText(r.conclusion!, style: ui.text.body),
             ],
           ),
         ),
-      ),
+    ];
+    return UiListItem(
+      title: r.reason,
+      trailing: UiStatusChip(status, tone: _referralTones[r.status] ?? UiTone.neutral),
+      detail: [
+        toMe ? 'De ${r.requesterLabel}' : 'Para ${r.receiverLabel}',
+        referralScopeLabels[r.scope] ?? r.scope,
+        if (r.days > 0) '${r.days} días',
+      ].join(' · '),
+      body: body.isEmpty
+          ? null
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: body),
+      meta:
+          [
+                '${toMe ? 'Pedida' : 'Pedida por ${r.requesterLabel}'} ${whenInSentence(r.createdAt, now)}',
+                if (open && r.expiresAt != null) 'vence el ${dayMonth(r.expiresAt!)}',
+                if (r.status == 'EXPIRED' && r.expiresAt != null)
+                  'venció el ${dayMonth(r.expiresAt!)}',
+              ]
+              .join(' · ')
+              // «4 dic» no se parte al cortar el renglón.
+              .replaceAllMapped(
+                RegExp(r'(\d) (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b'),
+                (m) => '${m[1]}\u00a0${m[2]}',
+              ),
+      footer: [
+        if (uri != null) ...[
+          UiButton(
+            label: 'Abrir en WhatsApp',
+            icon: Icons.chat_bubble_outline_rounded,
+            variant: UiButtonVariant.secondary,
+            size: UiButtonSize.sm,
+            onPressed: () async {
+              final ok = await launchUrl(
+                uri,
+                mode: LaunchMode.externalApplication,
+                webOnlyWindowName: '_blank',
+              );
+              if (!ok && context.mounted) {
+                toast(context, 'No se pudo abrir WhatsApp.', error: true);
+              }
+            },
+          ),
+        ],
+        ...actions,
+        if (uri != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('Fuera de MediOps: no compartas datos sensibles.', style: ui.text.meta),
+          ),
+      ],
     );
   }
 }
@@ -411,11 +533,7 @@ Future<bool> requestReferral(
   required String patientName,
   required List<Doctor> doctors,
 }) async {
-  final input = await RequestReferralDialog.show(
-    context,
-    patientName: patientName,
-    doctors: doctors,
-  );
+  final input = await showRequestReferralSheet(context, patientName: patientName, doctors: doctors);
   if (input == null || !context.mounted) return false;
   final result = await serviceLocator<TelemedicineRepository>().create(
     organizationId,
@@ -429,7 +547,13 @@ Future<bool> requestReferral(
   if (!context.mounted) return false;
   switch (result) {
     case Success():
-      toast(context, 'Interconsulta solicitada.');
+      final to = doctors.where((d) => d.userId == input.receiverUserId).firstOrNull;
+      showUiToast(
+        context,
+        to == null ? 'Interconsulta enviada' : 'Interconsulta enviada a ${to.label}',
+        subtitle: 'Te avisaremos cuando la acepte o la rechace.',
+        icon: Icons.send_outlined,
+      );
       return true;
     case FailureResult(failure: final f):
       toast(context, f.message, error: true);
