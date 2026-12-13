@@ -19,6 +19,33 @@ import 'prescription_widgets.dart';
 ///
 /// Las lee quien puede leer el expediente; emite el médico con acceso vigente y sólo
 /// quien la firmó la cancela, con motivo (§9.15).
+/// Emite una receta desde la ficha (HU-037). Devuelve true si se emitió.
+Future<bool> issuePrescriptionFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  required String patientName,
+}) async {
+  final input = await IssuePrescriptionDialog.show(context, patientName);
+  if (input == null || !context.mounted) return false;
+  final result = await serviceLocator<PrescriptionsRepository>().issue(
+    organizationId,
+    patientId,
+    medications: input.medications,
+    instructions: input.instructions,
+    idempotencyKey: IdempotencyKey.generate(),
+  );
+  if (!context.mounted) return false;
+  switch (result) {
+    case Success(value: final rx):
+      toast(context, 'Receta emitida. Código ${rx.code}.');
+      return true;
+    case FailureResult(failure: final f):
+      toast(context, f.message, error: true);
+      return false;
+  }
+}
+
 class PatientPrescriptionsSection extends StatefulWidget {
   const PatientPrescriptionsSection({
     super.key,
@@ -71,23 +98,13 @@ class _PatientPrescriptionsSectionState extends State<PatientPrescriptionsSectio
   }
 
   Future<void> _issue() async {
-    final input = await IssuePrescriptionDialog.show(context, widget.patientName);
-    if (input == null || !mounted) return;
-    final result = await _repo.issue(
-      _org,
-      _pid,
-      medications: input.medications,
-      instructions: input.instructions,
-      idempotencyKey: IdempotencyKey.generate(),
+    final issued = await issuePrescriptionFor(
+      context,
+      organizationId: _org,
+      patientId: _pid,
+      patientName: widget.patientName,
     );
-    if (!mounted) return;
-    switch (result) {
-      case Success(value: final rx):
-        toast(context, 'Receta emitida. Código ${rx.code}.');
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-    await _load();
+    if (issued && mounted) await _load();
   }
 
   Future<void> _cancel(Prescription rx) async {

@@ -18,6 +18,32 @@ import 'referral_widgets.dart';
 ///
 /// Las ve quien puede leer el expediente, con su conclusión. Pide una el médico con
 /// acceso vigente; el receptor la acepta, rechaza o cierra desde aquí o desde su bandeja.
+/// Pide una interconsulta a otro médico de la organización (HU-044).
+Future<bool> requestReferralFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  required String patientName,
+  required String userId,
+}) async {
+  final catalog = await serviceLocator<SchedulingRepository>().catalog(organizationId);
+  if (!context.mounted) return false;
+  final doctors = switch (catalog) {
+    Success(value: final c) => [
+      for (final Doctor d in c.doctors)
+        if (d.userId != userId) d,
+    ],
+    FailureResult() => const <Doctor>[],
+  };
+  return requestReferral(
+    context,
+    organizationId: organizationId,
+    patientId: patientId,
+    patientName: patientName,
+    doctors: doctors,
+  );
+}
+
 class PatientReferralsSection extends StatefulWidget {
   const PatientReferralsSection({
     super.key,
@@ -69,23 +95,14 @@ class _PatientReferralsSectionState extends State<PatientReferralsSection> {
   }
 
   Future<void> _request(StaffScope scope) async {
-    final catalog = await serviceLocator<SchedulingRepository>().catalog(_org);
-    if (!mounted) return;
-    final doctors = switch (catalog) {
-      Success(value: final c) => [
-        for (final Doctor d in c.doctors)
-          if (d.userId != scope.userId) d,
-      ],
-      FailureResult() => const <Doctor>[],
-    };
-    final created = await requestReferral(
+    final created = await requestReferralFor(
       context,
       organizationId: _org,
       patientId: widget.patientId,
       patientName: widget.patientName,
-      doctors: doctors,
+      userId: scope.userId,
     );
-    if (created) await _load();
+    if (created && mounted) await _load();
   }
 
   @override

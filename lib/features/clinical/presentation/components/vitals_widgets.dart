@@ -98,7 +98,8 @@ class _VitalsPanelState extends State<VitalsPanel> {
           ],
         ),
         AppDimensions.gap12,
-        UiSegmentedToggle<int>(
+        // Los cuatro periodos comparten el ancho: no se desbordan en un teléfono angosto.
+        UiSegmentedToggle<int>.raised(
           segments: const [
             UiSegment(value: 7, label: '7 días'),
             UiSegment(value: 30, label: '30 días'),
@@ -675,19 +676,13 @@ class _VitalsSectionState extends State<VitalsSection> {
   }
 
   Future<void> _record() async {
-    final input = await RecordVitalsDialog.show(context, _types);
-    if (input == null || !mounted) return;
-    final result = await _repo.recordVitals(
-      widget.organizationId,
-      widget.patientId,
-      values: input.values,
-      measuredAt: input.measuredAt,
-      note: input.note,
-      idempotencyKey: IdempotencyKey.generate(),
+    final saved = await recordVitalsFor(
+      context,
+      organizationId: widget.organizationId,
+      patientId: widget.patientId,
+      types: _types,
     );
-    if (!mounted) return;
-    _notify(context, result);
-    await _load();
+    if (saved && mounted) await _load();
   }
 
   @override
@@ -720,6 +715,201 @@ class _VitalsSectionState extends State<VitalsSection> {
       ),
     );
   }
+}
+
+/// La última toma en rejilla, para el resumen de la ficha. Lo fuera de referencia se marca.
+class LatestVitalsCard extends StatefulWidget {
+  const LatestVitalsCard({super.key, required this.organizationId, required this.patientId});
+
+  final String organizationId;
+  final String patientId;
+
+  @override
+  State<LatestVitalsCard> createState() => _LatestVitalsCardState();
+}
+
+class _LatestVitalsCardState extends State<LatestVitalsCard> {
+  late final Future<AppResult<(VitalSigns?, List<VitalTypeInfo>)>> _future =
+      serviceLocator<ClinicalRepository>().latestVitals(widget.organizationId, widget.patientId);
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return UiCard(
+      padding: const EdgeInsets.all(14),
+      child: FutureBuilder(
+        future: _future,
+        builder: (context, snap) {
+          final result = snap.data;
+          if (result == null) {
+            return const SizedBox(
+              height: 60,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            );
+          }
+          final latest = switch (result) {
+            Success(value: final v) => v.$1,
+            FailureResult() => null,
+          };
+          if (latest == null) {
+            return Text(
+              result is FailureResult ? 'No se pudieron cargar los signos.' : 'Sin tomas registradas.',
+              style: ui.text.support,
+            );
+          }
+          final cells = <(String, String, String, bool)>[];
+          final sys = latest.value('PRESION_SISTOLICA');
+          final dia = latest.value('PRESION_DIASTOLICA');
+          if (sys != null && dia != null) {
+            cells.add((
+              'Presión arterial',
+              '${sys.value.toStringAsFixed(0)}/${dia.value.toStringAsFixed(0)}',
+              sys.unit,
+              sys.outOfReference || dia.outOfReference,
+            ));
+          }
+          for (final m in latest.measurements.where((m) => !_pressure.contains(m.type))) {
+            final v = m.value == m.value.roundToDouble() ? m.value.toStringAsFixed(0) : '${m.value}';
+            cells.add((_shortVitalLabels[m.type] ?? m.label, v, m.unit, m.outOfReference));
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Última toma', style: ui.text.item),
+              Text(
+                [
+                  formatDateTime(latest.measuredAt),
+                  vitalOriginLabels[latest.origin] ?? latest.origin,
+                  if (latest.authorName.isNotEmpty) latest.authorName,
+                ].join(' · '),
+                style: ui.text.meta,
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, box) {
+                  const gap = 8.0;
+                  final cols = box.maxWidth >= 520 ? 4 : 3;
+                  final w = (box.maxWidth - gap * (cols - 1)) / cols;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final (label, value, unit, out) in cells)
+                        SizedBox(
+                          width: label == 'Presión arterial' ? w * 2 + gap : w,
+                          child: _VitalCell(label: label, value: value, unit: unit, out: out),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Etiquetas cortas para la rejilla, donde «Frecuencia cardiaca» no cabe.
+const _shortVitalLabels = {
+  'FRECUENCIA_CARDIACA': 'Pulso',
+  'FRECUENCIA_RESPIRATORIA': 'Respiración',
+  'SATURACION_O2': 'SpO₂',
+};
+
+class _VitalCell extends StatelessWidget {
+  const _VitalCell({required this.label, required this.value, required this.unit, required this.out});
+
+  final String label;
+  final String value;
+  final String unit;
+  final bool out;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final fg = out ? UiTone.error.foreground(c) : c.text;
+    return Semantics(
+      label: '$label: $value $unit${out ? ', fuera de referencia' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+        decoration: BoxDecoration(
+          color: out ? UiTone.error.container(c) : c.background,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.text.meta.copyWith(fontSize: 11.5, color: out ? fg : null),
+                  ),
+                ),
+                if (out) Icon(Icons.priority_high_rounded, size: 13, color: fg),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: value,
+                    style: ui.typography.strong(19, weight: FontWeight.w800, color: fg, height: 1),
+                  ),
+                  TextSpan(text: ' $unit', style: ui.text.meta.copyWith(fontSize: 11)),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Registra una toma desde la ficha (HU-021). Devuelve true si se guardó.
+Future<bool> recordVitalsFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  List<VitalTypeInfo>? types,
+}) async {
+  final repo = serviceLocator<ClinicalRepository>();
+  var catalog = types;
+  if (catalog == null || catalog.isEmpty) {
+    final latest = await repo.latestVitals(organizationId, patientId);
+    if (!context.mounted) return false;
+    switch (latest) {
+      case Success(value: final v):
+        catalog = v.$2;
+      case FailureResult(failure: final f):
+        toast(context, f.message, error: true);
+        return false;
+    }
+  }
+  final input = await RecordVitalsDialog.show(context, catalog);
+  if (input == null || !context.mounted) return false;
+  final result = await repo.recordVitals(
+    organizationId,
+    patientId,
+    values: input.values,
+    measuredAt: input.measuredAt,
+    note: input.note,
+    idempotencyKey: IdempotencyKey.generate(),
+  );
+  if (!context.mounted) return false;
+  _notify(context, result);
+  return result is Success;
 }
 
 /// Signos vitales del propio paciente o de un representado (HU-022, HU-023).

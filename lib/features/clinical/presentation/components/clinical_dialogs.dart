@@ -3,11 +3,11 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../patients/domain/patient_models.dart' show formatDate;
+import '../../../scheduling/domain/scheduling_models.dart' show formatDay, isoDay;
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/clinical_models.dart';
 
@@ -78,8 +78,44 @@ const _dayOptions = {
   '30': '30 días',
   '90': '90 días',
   '180': '180 días',
-  '365': '1 año'
+  '365': '1 año',
 };
+
+/// «25 feb 2027».
+String shortDate(DateTime d) => formatDay(isoDay(d), weekday: false);
+
+/// «25 feb».
+String dayMonth(DateTime d) => shortDate(d).split(' ').take(2).join(' ');
+
+/// «hoy a las 12:29», «ayer a las 18:20» o «el 11 dic a las 18:20».
+String whenInSentence(DateTime? at, DateTime now) {
+  if (at == null) return '';
+  final day = DateTime(at.year, at.month, at.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final clock = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'hoy a las $clock';
+  if (diff == 1) return 'ayer a las $clock';
+  return 'el ${at.year == now.year ? dayMonth(at) : shortDate(at)} a las $clock';
+}
+
+/// Días completos que le quedan a un acceso; null si no vence.
+int? daysLeft(DateTime? expiresAt, DateTime now) {
+  if (expiresAt == null) return null;
+  final left = expiresAt.difference(now);
+  return left.isNegative ? 0 : (left.inHours / 24).ceil();
+}
+
+/// Un acceso que vence en una semana o menos se avisa.
+String? expiresSoonLabel(DateTime? expiresAt, DateTime now) {
+  final d = daysLeft(expiresAt, now);
+  if (d == null || d > 7) return null;
+  if (d <= 1) return 'Vence hoy';
+  return 'Vence en $d días';
+}
+
+/// La interconsulta sólo deja leer (§9.16).
+bool isReadOnlyAccess(DoctorAccess? a) => a?.source == 'INTERCONSULTA';
 
 // ═════════════════════════ HU-015, HU-016 · nota ═════════════════════════
 class NoteFormResult {
@@ -91,23 +127,29 @@ class NoteFormResult {
   final String? reason;
 }
 
-/// Nueva nota o corrección (versión n+1 con motivo obligatorio).
-class NoteFormDialog extends StatefulWidget {
-  const NoteFormDialog({super.key, this.current});
+/// Nueva nota o corrección (versión n+1 con motivo obligatorio), en una hoja.
+Future<NoteFormResult?> showNoteSheet(
+  BuildContext context, {
+  required String patientName,
+  ClinicalNote? current,
+}) => showUiSheet<NoteFormResult>(
+  context: context,
+  isScrollControlled: true,
+  desktopPlacement: UiSheetPlacement.side,
+  builder: (_) => NoteSheet(patientName: patientName, current: current),
+);
 
+class NoteSheet extends StatefulWidget {
+  const NoteSheet({super.key, required this.patientName, this.current});
+
+  final String patientName;
   final ClinicalNote? current;
 
-  static Future<NoteFormResult?> show(BuildContext context, {ClinicalNote? current}) =>
-      showShadDialog<NoteFormResult>(
-        context: context,
-        builder: (_) => NoteFormDialog(current: current),
-      );
-
   @override
-  State<NoteFormDialog> createState() => _NoteFormDialogState();
+  State<NoteSheet> createState() => _NoteSheetState();
 }
 
-class _NoteFormDialogState extends State<NoteFormDialog> {
+class _NoteSheetState extends State<NoteSheet> {
   late final _title = TextEditingController(text: widget.current?.title);
   late final _content = TextEditingController(text: widget.current?.content);
   final _reason = TextEditingController();
@@ -115,138 +157,194 @@ class _NoteFormDialogState extends State<NoteFormDialog> {
 
   bool get _isCorrection => widget.current != null;
 
-  bool get _valid =>
-      _title.text.trim().isNotEmpty &&
-      _content.text.trim().isNotEmpty &&
-      (!_isCorrection || _reason.text.trim().length >= 3);
+  @override
+  void dispose() {
+    _title.dispose();
+    _content.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  /// Por qué no se puede guardar todavía; null si ya se puede.
+  String? get _missing {
+    if (_title.text.trim().isEmpty) return 'Escribe el título de la nota';
+    if (_content.text.trim().isEmpty) return 'Escribe la nota';
+    if (_isCorrection && _reason.text.trim().length < 3) {
+      return 'Escribe el motivo de la corrección';
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return ShadDialog(
-      title: Text(_isCorrection ? 'Corregir nota' : 'Nueva nota clínica'),
-      description: Text(_isCorrection
-          ? 'Se crea la versión ${widget.current!.version + 1}. La versión actual queda '
-              'guardada sin cambios y consultable.'
-          : 'La nota queda a tu nombre con la fecha del servidor. No se puede borrar; '
-              'sólo corregir con una nueva versión.'),
-      constraints: const BoxConstraints(maxWidth: 640),
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final missing = _missing;
+    void changed(String _) => setState(() {});
+    return UiSheet(
+      title: _isCorrection ? 'Corregir nota' : 'Nueva nota clínica',
+      subtitle: _isCorrection
+          ? 'Se guarda como versión ${widget.current!.version + 1}; la anterior queda en el '
+                'historial.'
+          : widget.patientName,
       actions: [
-        ShadButton.outline(
+        UiButton(
+          label: 'Descartar',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
         ),
-        ShadButton(
-          onPressed: _valid
-              ? () => Navigator.of(context).pop(NoteFormResult(
+        UiButton(
+          label: _isCorrection ? 'Guardar versión' : 'Guardar nota',
+          expand: !wide,
+          reason: missing,
+          onPressed: missing != null
+              ? null
+              : () => Navigator.of(context).pop(
+                  NoteFormResult(
                     _title.text.trim(),
                     _content.text.trim(),
                     _visible,
                     _isCorrection ? _reason.text.trim() : null,
-                  ))
-              : null,
-          child: Text(_isCorrection ? 'Guardar versión' : 'Guardar nota'),
+                  ),
+                ),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ShadInput(
-              controller: _title,
-              placeholder: const Text('Título (p. ej. Consulta de seguimiento)'),
-              onChanged: (_) => setState(() {}),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiField(
+            label: 'Título',
+            controller: _title,
+            hint: 'Por ejemplo, consulta de seguimiento',
+            onChanged: changed,
+            autofocus: !_isCorrection,
+          ),
+          const SizedBox(height: 16),
+          UiField(
+            label: 'Nota',
+            controller: _content,
+            lines: 5,
+            hint: 'Motivo, hallazgos y plan',
+            onChanged: changed,
+          ),
+          const SizedBox(height: 16),
+          UiCard(
+            padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+            child: Row(
+              children: [
+                Icon(
+                  _visible ? Icons.visibility_outlined : Icons.lock_outline_rounded,
+                  size: 19,
+                  color: ui.colors.textSecondary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Visible para el paciente',
+                        style: ui.text.support.copyWith(color: ui.colors.text),
+                      ),
+                      Text(
+                        _visible
+                            ? 'La verá en su historial.'
+                            : 'Nota interna: sólo la ve el personal con acceso.',
+                        style: ui.text.meta,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                UiSwitch(
+                  value: _visible,
+                  semanticLabel: 'Visible para el paciente',
+                  onChanged: (v) => setState(() => _visible = v),
+                ),
+              ],
             ),
-            AppDimensions.gap12,
-            ShadTextarea(
-              controller: _content,
-              placeholder: const Text('Nota clínica'),
-              minHeight: 160,
-              onChanged: (_) => setState(() {}),
+          ),
+          if (_isCorrection) ...[
+            const SizedBox(height: 16),
+            UiField(
+              label: 'Motivo de la corrección',
+              required: true,
+              controller: _reason,
+              hint: 'Por ejemplo, se agrega el resultado del ECG',
+              help: 'Lo ve quien consulte el historial de la nota.',
+              onChanged: changed,
+              autofocus: true,
             ),
-            AppDimensions.gap12,
-            ShadCheckbox(
-              value: _visible,
-              onChanged: (v) => setState(() => _visible = v),
-              label: const Text('Visible para el paciente en su historial'),
+          ] else ...[
+            const SizedBox(height: 12),
+            Text(
+              'Queda a tu nombre con la hora del servidor. No se borra; se corrige con una nueva '
+              'versión. Los archivos se adjuntan después de guardarla.',
+              style: ui.text.meta,
             ),
-            if (!_visible)
-              Padding(
-                padding: const EdgeInsets.only(top: AppDimensions.space4, left: 28),
-                child: Text('Nota interna: sólo la ve el personal con acceso.',
-                    style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-              ),
-            if (_isCorrection) ...[
-              AppDimensions.gap12,
-              ShadInput(
-                controller: _reason,
-                placeholder: const Text('Motivo de la corrección (obligatorio)'),
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
 /// HU-017: versiones con autor, fecha y motivo, sin alterar el contenido.
-Future<void> showNoteVersions(BuildContext context, List<ClinicalNote> versions) {
-  return showShadDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      final colors = AppColors.of(dialogContext);
-      return ShadDialog(
-        title: const Text('Historial de versiones'),
-        constraints: const BoxConstraints(maxWidth: 640),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cerrar'),
-          ),
-        ],
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 480),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final v in versions.reversed)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: AppDimensions.space12),
-                    padding: const EdgeInsets.all(AppDimensions.space12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: colors.border),
-                      borderRadius: AppDimensions.borderRadiusMd,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Versión ${v.version} · ${v.title}',
-                            style: AppTypography.labelLarge(dialogContext)),
-                        Text(
-                          '${v.authorName.isNotEmpty ? v.authorName : v.authorUserId} · '
-                          '${formatDateTime(v.createdAt)}'
-                          '${v.editReason != null ? ' · Motivo: ${v.editReason}' : ''}',
-                          style: AppTypography.bodySmall(dialogContext)
-                              .copyWith(color: colors.textMuted),
-                        ),
-                        AppDimensions.gap8,
-                        SelectableText(v.content),
-                      ],
-                    ),
+Future<void> showNoteVersionsSheet(
+  BuildContext context,
+  List<ClinicalNote> versions,
+) => showUiSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  desktopPlacement: UiSheetPlacement.side,
+  builder: (sheetContext) {
+    final ui = sheetContext.ui;
+    final sorted = [...versions]..sort((a, b) => b.version.compareTo(a.version));
+    final latest = sorted.isEmpty ? 0 : sorted.first.version;
+    return UiSheet(
+      title: 'Versiones de la nota',
+      subtitle: sorted.isEmpty ? null : sorted.first.title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, v) in sorted.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            UiCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('Versión ${v.version}', style: ui.text.item)),
+                      v.version == latest
+                          ? const UiStatusChip('Vigente', tone: UiTone.success)
+                          : const UiStatusChip('Anterior'),
+                    ],
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    '${formatDateTime(v.createdAt ?? v.noteDate)} · '
+                    '${v.authorName.isNotEmpty ? v.authorName : v.authorUserId}'
+                    '${v.editReason != null && v.version > 1 ? ' · Motivo: ${v.editReason}' : ''}',
+                    style: ui.text.meta,
+                  ),
+                  if (v.title != sorted.first.title) ...[
+                    const SizedBox(height: 8),
+                    Text(v.title, style: ui.text.support.copyWith(color: ui.colors.text)),
+                  ],
+                  const SizedBox(height: 8),
+                  SelectableText(v.content, style: ui.text.body.copyWith(color: ui.colors.text)),
+                ],
+              ),
             ),
-          ),
-        ),
-      );
-    },
-  );
-}
+          ],
+        ],
+      ),
+    );
+  },
+);
 
 // ═════════════════════════ HU-018 · solicitar acceso ═════════════════════════
 class AccessRequestInput {
@@ -257,62 +355,177 @@ class AccessRequestInput {
   final int days;
 }
 
-class RequestAccessDialog extends StatefulWidget {
-  const RequestAccessDialog({super.key, required this.patientName});
+Future<AccessRequestInput?> showRequestAccessSheet(BuildContext context, String patientName) =>
+    showUiSheet<AccessRequestInput>(
+      context: context,
+      isScrollControlled: true,
+      desktopPlacement: UiSheetPlacement.side,
+      builder: (_) => RequestAccessSheet(patientName: patientName),
+    );
+
+const _scopeOptions = [
+  ('COMPLETO', 'Expediente completo', 'Notas, signos vitales y recetas'),
+  ('NOTAS', 'Sólo notas clínicas', 'Sin signos ni recetas'),
+  ('SIGNOS_VITALES', 'Sólo signos vitales', 'Tomas y gráficas'),
+];
+
+const _requestDays = [7, 30, 90, 180];
+
+class RequestAccessSheet extends StatefulWidget {
+  const RequestAccessSheet({super.key, required this.patientName});
 
   final String patientName;
 
-  static Future<AccessRequestInput?> show(BuildContext context, String patientName) =>
-      showShadDialog<AccessRequestInput>(
-        context: context,
-        builder: (_) => RequestAccessDialog(patientName: patientName),
-      );
-
   @override
-  State<RequestAccessDialog> createState() => _RequestAccessDialogState();
+  State<RequestAccessSheet> createState() => _RequestAccessSheetState();
 }
 
-class _RequestAccessDialogState extends State<RequestAccessDialog> {
+class _RequestAccessSheetState extends State<RequestAccessSheet> {
   final _reason = TextEditingController();
   String _scope = 'COMPLETO';
-  String _days = '90';
+  int _days = 90;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ShadDialog(
-      title: const Text('Solicitar acceso al expediente'),
-      description:
-          Text('No verás nada del expediente de ${widget.patientName} hasta que el paciente, su '
-              'tutor o la autoridad clínica de la organización lo apruebe.'),
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final ok = _reason.text.trim().length >= 3;
+    final label = ui.text.support.copyWith(color: ui.colors.text, fontWeight: FontWeight.w700);
+    return UiSheet(
+      title: 'Solicitar acceso al expediente',
+      subtitle: widget.patientName,
       actions: [
-        ShadButton.outline(
+        UiButton(
+          label: 'Descartar',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
         ),
-        ShadButton(
-          onPressed: _reason.text.trim().length < 3
-              ? null
-              : () => Navigator.of(context)
-                  .pop(AccessRequestInput(_reason.text.trim(), _scope, int.parse(_days))),
-          child: const Text('Solicitar'),
+        UiButton(
+          label: 'Enviar solicitud',
+          icon: Icons.send_outlined,
+          expand: !wide,
+          reason: ok ? null : 'Escribe el motivo',
+          onPressed: ok
+              ? () => Navigator.of(
+                  context,
+                ).pop(AccessRequestInput(_reason.text.trim(), _scope, _days))
+              : null,
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppDimensions.space8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ShadInput(
-              controller: _reason,
-              placeholder: const Text('Motivo (p. ej. valoración de seguimiento)'),
-              onChanged: (_) => setState(() {}),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiField(
+            label: 'Motivo',
+            required: true,
+            controller: _reason,
+            lines: 2,
+            hint: 'Por ejemplo, valoración de seguimiento',
+            help: 'Lo lee quien aprueba la solicitud.',
+            onChanged: (_) => setState(() {}),
+            autofocus: true,
+          ),
+          const SizedBox(height: 20),
+          Text('Qué necesitas ver', style: label),
+          const SizedBox(height: 8),
+          for (final (i, (value, title, detail)) in _scopeOptions.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            RadioCard(
+              title: title,
+              detail: detail,
+              selected: _scope == value,
+              onTap: () => setState(() => _scope = value),
             ),
-            AppDimensions.gap12,
-            _select('Alcance', accessScopeLabels, _scope, (v) => setState(() => _scope = v)),
-            AppDimensions.gap12,
-            _select('Vigencia', _dayOptions, _days, (v) => setState(() => _days = v)),
           ],
+          const SizedBox(height: 20),
+          Text('Por cuánto tiempo', style: label),
+          const SizedBox(height: 8),
+          UiSegmentedToggle<int>.raised(
+            segments: [for (final d in _requestDays) UiSegment(value: d, label: '$d días')],
+            value: _days,
+            onChanged: (d) => setState(() => _days = d),
+          ),
+          const SizedBox(height: 20),
+          const UiNotice(
+            tone: UiTone.neutral,
+            icon: Icons.lock_outline_rounded,
+            body:
+                'No verás nada del expediente hasta que lo apruebe el paciente, su tutor o la '
+                'autoridad clínica. Quien aprueba puede darte menos días.',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opción de una sola elección con su explicación, como tarjeta con un círculo.
+class RadioCard extends StatelessWidget {
+  const RadioCard({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.detail,
+  });
+
+  final String title;
+  final String? detail;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: UiPressable(
+        onTap: onTap,
+        scale: 0.99,
+        focusRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? c.primary : c.border, width: selected ? 1.6 : 1),
+          ),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.primary : c.border,
+                    width: selected ? 6 : 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: ui.text.item.copyWith(fontSize: 14.5)),
+                    if (detail != null) Text(detail!, style: ui.text.meta),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -339,11 +552,10 @@ class DecideAccessDialog extends StatefulWidget {
     BuildContext context,
     DoctorAccess access, {
     bool reasonAlways = true,
-  }) =>
-      showShadDialog<AccessDecision>(
-        context: context,
-        builder: (_) => DecideAccessDialog(access: access, reasonAlways: reasonAlways),
-      );
+  }) => showShadDialog<AccessDecision>(
+    context: context,
+    builder: (_) => DecideAccessDialog(access: access, reasonAlways: reasonAlways),
+  );
 
   @override
   State<DecideAccessDialog> createState() => _DecideAccessDialogState();
@@ -375,9 +587,10 @@ class _DecideAccessDialogState extends State<DecideAccessDialog> {
     final days = _allowedDays.containsKey(_days) ? _days : _allowedDays.keys.last;
     return ShadDialog(
       title: const Text('Resolver solicitud de acceso'),
-      description:
-          Text('${a.doctorLabel} pide ${accessScopeLabels[a.scope]?.toLowerCase() ?? a.scope} '
-              'por ${a.requestedDays} días. Motivo: ${a.reason}'),
+      description: Text(
+        '${a.doctorLabel} pide ${accessScopeLabels[a.scope]?.toLowerCase() ?? a.scope} '
+        'por ${a.requestedDays} días. Motivo: ${a.reason}',
+      ),
       actions: [
         ShadButton.outline(
           onPressed: () => Navigator.of(context).pop(),
@@ -391,8 +604,9 @@ class _DecideAccessDialogState extends State<DecideAccessDialog> {
         ),
         ShadButton(
           onPressed: !widget.reasonAlways || _hasReason
-              ? () => Navigator.of(context)
-                  .pop(AccessDecision(true, _reason.text.trim(), int.parse(days)))
+              ? () => Navigator.of(
+                  context,
+                ).pop(AccessDecision(true, _reason.text.trim(), int.parse(days)))
               : null,
           child: const Text('Aprobar'),
         ),
@@ -407,9 +621,11 @@ class _DecideAccessDialogState extends State<DecideAccessDialog> {
             AppDimensions.gap12,
             ShadInput(
               controller: _reason,
-              placeholder: Text(widget.reasonAlways
-                  ? 'Motivo (obligatorio)'
-                  : 'Motivo (obligatorio sólo para rechazar)'),
+              placeholder: Text(
+                widget.reasonAlways
+                    ? 'Motivo (obligatorio)'
+                    : 'Motivo (obligatorio sólo para rechazar)',
+              ),
               onChanged: (_) => setState(() {}),
             ),
           ],

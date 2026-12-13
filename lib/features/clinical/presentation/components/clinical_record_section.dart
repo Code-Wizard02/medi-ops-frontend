@@ -1,18 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/network/idempotency_key.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../auth/presentation/cubits/auth_cubit.dart';
-import '../../../auth/presentation/cubits/auth_state.dart';
-import '../../../patients/domain/patient_models.dart' show formatDate;
-import '../../../patients/presentation/components/patient_dialogs.dart' show askReason, toast;
+import '../../../../ui/design_system/design_system.dart';
+import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/clinical_models.dart';
 import '../../infrastructure/clinical_repository.dart';
 import 'clinical_dialogs.dart';
@@ -24,316 +17,300 @@ const _mimeByExtension = {
   'png': 'image/png',
 };
 
-/// Expediente clínico en la ficha del paciente (HU-014..HU-020a).
-///
-/// El médico ve su acceso y, si está vigente, las notas; si no, puede solicitarlo
-/// (HU-018). Quien tiene `notes.read` sin ser médico lee las notas. La autoridad
-/// (`access.authorize`) resuelve y revoca los accesos de los demás (HU-019). Quien no
-/// tiene nada de eso no ve la sección: gobernar no abre lo clínico.
-class ClinicalRecordSection extends StatefulWidget {
-  const ClinicalRecordSection({
+/* ───────────── Acceso del médico (HU-018) ───────────── */
+
+/// «el expediente completo», para dentro de una frase.
+String _scopeInSentence(String scope) => switch (scope) {
+  'NOTAS' => 'sólo las notas clínicas',
+  'SIGNOS_VITALES' => 'sólo los signos vitales',
+  _ => 'el expediente completo',
+};
+
+/// El estado del acceso del médico como chip del encabezado de la ficha.
+UiStatusChip doctorAccessChip(DoctorAccess? a) {
+  if (a == null) return const UiStatusChip('Sin acceso al expediente', dot: true);
+  if (a.isActive) {
+    if (isReadOnlyAccess(a)) {
+      return const UiStatusChip('Sólo lectura · interconsulta', tone: UiTone.info, dot: true);
+    }
+    return UiStatusChip(
+      a.expiresAt == null ? 'Acceso vigente' : 'Acceso vigente hasta el ${dayMonth(a.expiresAt!)}',
+      tone: UiTone.success,
+      dot: true,
+    );
+  }
+  return switch (a.status) {
+    'PENDING' => const UiStatusChip('Acceso pendiente', tone: UiTone.warning, dot: true),
+    'REVOKED' => const UiStatusChip('Acceso revocado', tone: UiTone.error, dot: true),
+    'REJECTED' => const UiStatusChip('Solicitud rechazada', tone: UiTone.error, dot: true),
+    'EXPIRED' => const UiStatusChip('Acceso vencido', dot: true),
+    _ => const UiStatusChip('Sin acceso al expediente', dot: true),
+  };
+}
+
+/// Un solo aviso arriba de la ficha que dice qué pasa con el acceso y qué sigue. Nada si
+/// el acceso está vigente y deja escribir.
+class DoctorAccessNotice extends StatelessWidget {
+  const DoctorAccessNotice({
     super.key,
+    required this.access,
+    required this.canRequest,
+    required this.onRequest,
+    required this.now,
+  });
+
+  final DoctorAccess? access;
+
+  /// La asociación está activa: se puede pedir acceso.
+  final bool canRequest;
+  final VoidCallback onRequest;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = access;
+    Widget? request(String label) => canRequest
+        ? UiButton(
+            label: label,
+            icon: Icons.verified_user_outlined,
+            size: UiButtonSize.sm,
+            onPressed: onRequest,
+          )
+        : null;
+    if (a == null) {
+      return UiNotice(
+        tone: UiTone.info,
+        icon: Icons.lock_outline_rounded,
+        title: 'No tienes acceso al expediente',
+        body:
+            'Para ver sus notas, signos y recetas, pide acceso con un motivo. Lo aprueba el '
+            'paciente, su tutor o la autoridad clínica.',
+        action: request('Solicitar acceso'),
+      );
+    }
+    final reason = a.decisionReason != null && a.decisionReason!.isNotEmpty
+        ? ' Motivo: «${a.decisionReason}».'
+        : '';
+    final resolved = a.resolvedAt != null ? ' el ${shortDate(a.resolvedAt!)}' : '';
+    return switch (a.status) {
+      'ACTIVE' when isReadOnlyAccess(a) => UiNotice(
+        tone: UiTone.info,
+        icon: Icons.visibility_outlined,
+        title: 'Acceso de sólo lectura',
+        body:
+            'Lo tienes por una interconsulta'
+            '${a.expiresAt != null ? ' hasta el ${shortDate(a.expiresAt!)}' : ''}. Puedes '
+            'consultar el expediente, pero no agregar notas, signos ni recetas.',
+      ),
+      'ACTIVE' => const SizedBox.shrink(),
+      'PENDING' => UiNotice(
+        tone: UiTone.warning,
+        icon: Icons.schedule_rounded,
+        title: 'Esperando aprobación',
+        body:
+            'Pediste ${_scopeInSentence(a.scope)} por ${a.requestedDays} días '
+            '${whenInSentence(a.requestedAt, now)}. Motivo: «${a.reason}». Te avisaremos '
+            'cuando se resuelva.',
+      ),
+      'REVOKED' => UiNotice(
+        tone: UiTone.warning,
+        icon: Icons.gpp_maybe_outlined,
+        title: 'Tu acceso al expediente fue revocado',
+        body: 'Lo retiraron$resolved.$reason Puedes pedirlo de nuevo con un motivo.',
+        action: request('Solicitar acceso'),
+      ),
+      'REJECTED' => UiNotice(
+        tone: UiTone.warning,
+        icon: Icons.gpp_maybe_outlined,
+        title: 'Tu solicitud fue rechazada',
+        body: 'Se rechazó$resolved.$reason Puedes pedirlo de nuevo con otro motivo.',
+        action: request('Solicitar de nuevo'),
+      ),
+      _ => UiNotice(
+        tone: UiTone.neutral,
+        icon: Icons.lock_clock_outlined,
+        title: 'Tu acceso venció',
+        body:
+            '${a.expiresAt != null ? 'Terminó el ${shortDate(a.expiresAt!)}. ' : ''}'
+            'Para volver a ver el expediente, pide acceso de nuevo.',
+        action: request('Solicitar de nuevo'),
+      ),
+    };
+  }
+}
+
+/// Pide acceso al expediente en una hoja (HU-018). Devuelve true si se envió.
+Future<bool> requestAccessFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  required String patientName,
+}) async {
+  final input = await showRequestAccessSheet(context, patientName);
+  if (input == null || !context.mounted) return false;
+  final result = await serviceLocator<ClinicalRepository>().requestAccess(
+    organizationId,
+    patientId,
+    reason: input.reason,
+    scope: input.scope,
+    days: input.days,
+  );
+  if (!context.mounted) return false;
+  switch (result) {
+    case Success():
+      showUiToast(
+        context,
+        'Solicitud enviada',
+        subtitle: 'Te avisaremos cuando se resuelva.',
+        icon: Icons.send_outlined,
+      );
+      return true;
+    case FailureResult(failure: final f):
+      toast(context, f.message, error: true);
+      return false;
+  }
+}
+
+/// Escribe una nota nueva en una hoja (HU-015). Devuelve true si se guardó.
+Future<bool> createNoteFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  required String patientName,
+}) async {
+  final input = await showNoteSheet(context, patientName: patientName);
+  if (input == null || !context.mounted) return false;
+  final result = await serviceLocator<ClinicalRepository>().createNote(
+    organizationId,
+    patientId,
+    title: input.title,
+    content: input.content,
+    visibleToPatient: input.visibleToPatient,
+    idempotencyKey: IdempotencyKey.generate(),
+  );
+  if (!context.mounted) return false;
+  switch (result) {
+    case Success():
+      showUiToast(context, 'Nota guardada en el expediente', icon: Icons.verified_outlined);
+      return true;
+    case FailureResult(failure: final f):
+      toast(context, f.message, error: true);
+      return false;
+  }
+}
+
+/* ───────────── Notas (HU-014..HU-017, HU-020a) ───────────── */
+
+/// Las notas del expediente en una lista. Cada una se despliega para leerla completa, con
+/// sus adjuntos, si la ve el paciente y, a su autor, «Corregir», «Adjuntar» y «Versiones».
+class ClinicalNotesList extends StatelessWidget {
+  const ClinicalNotesList({
+    super.key,
+    required this.notes,
     required this.organizationId,
     required this.patientId,
     required this.patientName,
-    required this.enrollmentActive,
+    required this.canEdit,
+    required this.onChanged,
+    this.expandFirst = false,
+    this.onOpen,
   });
 
+  final List<ClinicalNote> notes;
   final String organizationId;
   final String patientId;
   final String patientName;
-  final bool enrollmentActive;
 
-  @override
-  State<ClinicalRecordSection> createState() => _ClinicalRecordSectionState();
-}
+  /// Si el usuario puede corregir y adjuntar a esta nota.
+  final bool Function(ClinicalNote note) canEdit;
+  final Future<void> Function() onChanged;
+  final bool expandFirst;
 
-class _ClinicalRecordSectionState extends State<ClinicalRecordSection> {
-  final _repo = serviceLocator<ClinicalRepository>();
-  bool _loading = true;
-  PatientAccessView? _view;
-  List<ClinicalNote> _notes = const [];
-  String? _nextToken;
-  bool _canRead = false;
-  String? _notesMessage;
-
-  String get _org => widget.organizationId;
-  String get _pid => widget.patientId;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final view = await _repo.accessView(_org, _pid);
-    final notes = await _repo.notes(_org, _pid);
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _view = switch (view) {
-        Success(value: final v) => v,
-        FailureResult() => null,
-      };
-      switch (notes) {
-        case Success(value: final page):
-          _canRead = true;
-          _notes = page.items;
-          _nextToken = page.nextToken;
-          _notesMessage = null;
-        case FailureResult(failure: final f):
-          _canRead = false;
-          _notes = const [];
-          _nextToken = null;
-          _notesMessage = f is ClinicalFailure && f.code == 'SIN_ACCESO_CLINICO'
-              ? 'Necesitas un acceso vigente para ver las notas de este paciente.'
-              : null;
-      }
-    });
-  }
-
-  Future<void> _more() async {
-    final result = await _repo.notes(_org, _pid, nextToken: _nextToken);
-    if (!mounted) return;
-    switch (result) {
-      case Success(value: final page):
-        setState(() {
-          _notes = [..._notes, ...page.items];
-          _nextToken = page.nextToken;
-        });
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-  }
-
-  Future<void> _done(AppResult<Object?> result, String ok) async {
-    if (!mounted) return;
-    switch (result) {
-      case Success():
-        toast(context, ok);
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-    await _load();
-  }
-
-  Future<void> _requestAccess() async {
-    final input = await RequestAccessDialog.show(context, widget.patientName);
-    if (input == null || !mounted) return;
-    await _done(
-      await _repo.requestAccess(_org, _pid,
-          reason: input.reason, scope: input.scope, days: input.days),
-      'Solicitud enviada. Te avisaremos cuando se resuelva.',
-    );
-  }
-
-  Future<void> _newNote() async {
-    final input = await NoteFormDialog.show(context);
-    if (input == null || !mounted) return;
-    await _done(
-      await _repo.createNote(_org, _pid,
-          title: input.title,
-          content: input.content,
-          visibleToPatient: input.visibleToPatient,
-          idempotencyKey: IdempotencyKey.generate()),
-      'Nota guardada.',
-    );
-  }
-
-  bool _isSoloPractice(BuildContext context) {
-    final auth = context.read<AuthCubit>().state;
-    if (auth is! Authenticated) return false;
-    return auth.profile.memberships
-        .any((m) => m.organizationId == _org && m.type == 'SOLO_PRACTICE');
-  }
+  /// Si se da, tocar una nota no la despliega: llama aquí (el resumen lleva al expediente).
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final view = _view;
-    if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.all(AppDimensions.space16),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (view == null || (!view.isDoctor && !view.canAuthorize && !_canRead)) {
-      return const SizedBox.shrink();
-    }
-    final mine = view.mine;
-    final canWrite = view.isDoctor && (mine?.coversNotes ?? false) && widget.enrollmentActive;
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusLg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.stethoscope, size: 18, color: colors.primary),
-              AppDimensions.hGap8,
-              Expanded(child: Text('Expediente clínico', style: AppTypography.labelLarge(context))),
-              if (canWrite)
-                ShadButton(
-                  size: ShadButtonSize.sm,
-                  leading: const Icon(LucideIcons.plus, size: 14),
-                  onPressed: _newNote,
-                  child: const Text('Nueva nota'),
-                ),
-            ],
+    return UiItemList(
+      children: [
+        for (final (i, n) in notes.indexed)
+          ClinicalNoteRow(
+            key: ValueKey('${n.noteId}/${n.version}'),
+            note: n,
+            organizationId: organizationId,
+            patientId: patientId,
+            patientName: patientName,
+            canEdit: canEdit(n),
+            onChanged: onChanged,
+            initiallyOpen: expandFirst && i == 0,
+            onOpen: onOpen,
           ),
-          if (view.isDoctor) ...[
-            AppDimensions.gap12,
-            _MyAccess(
-              access: mine,
-              canRequest: widget.enrollmentActive,
-              onRequest: _requestAccess,
-            ),
-          ],
-          AppDimensions.gap12,
-          if (_canRead) ...[
-            if (_notes.isEmpty)
-              Text('Sin notas clínicas en esta organización.',
-                  style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-            for (final n in _notes)
-              _NoteTile(
-                key: ValueKey('${n.noteId}/${n.version}'),
-                note: n,
-                repo: _repo,
-                organizationId: _org,
-                patientId: _pid,
-                canEdit: canWrite && n.createdBy == mine?.doctorUserId,
-                onChanged: _load,
-              ),
-            if (_nextToken != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ShadButton.link(onPressed: _more, child: const Text('Cargar más notas')),
-              ),
-          ] else if (_notesMessage != null)
-            Text(_notesMessage!,
-                style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-          if (view.canAuthorize) ...[
-            AppDimensions.gap16,
-            _AuthorityPanel(
-              accesses: view.accesses,
-              // En una SOLO_PRACTICE el médico dueño resuelve su propia solicitud.
-              ownUserId: _isSoloPractice(context) ? null : mine?.doctorUserId,
-              repo: _repo,
-              organizationId: _org,
-              patientId: _pid,
-              onChanged: _done,
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 }
 
-class _MyAccess extends StatelessWidget {
-  const _MyAccess({required this.access, required this.canRequest, required this.onRequest});
-
-  final DoctorAccess? access;
-  final bool canRequest;
-  final VoidCallback onRequest;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final a = access;
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    final String text;
-    var request = false;
-    if (a == null) {
-      text = 'No tienes acceso a este expediente.';
-      request = true;
-    } else if (a.isPending) {
-      text = 'Solicitaste acceso el ${formatDateTime(a.requestedAt)}. Esperando aprobación.';
-    } else if (a.isActive) {
-      text = '${accessScopeLabels[a.scope] ?? a.scope} · vigente hasta '
-          '${a.expiresAt != null ? formatDate(a.expiresAt!) : '—'}'
-          '${a.source != null ? ' · ${accessSourceLabels[a.source] ?? a.source}' : ''}';
-    } else {
-      text = a.decisionReason != null ? 'Motivo: ${a.decisionReason}' : 'Sin acceso vigente.';
-      request = true;
-    }
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
-      child: Row(
-        children: [
-          Text('Mi acceso', style: AppTypography.labelLarge(context)),
-          AppDimensions.hGap8,
-          if (a != null) AccessStatusBadge(a.status),
-          AppDimensions.hGap8,
-          Expanded(child: Text(text, style: muted)),
-          if (request && canRequest)
-            ShadButton.outline(
-              size: ShadButtonSize.sm,
-              onPressed: onRequest,
-              child: Text(a == null ? 'Solicitar acceso' : 'Solicitar de nuevo'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoteTile extends StatefulWidget {
-  const _NoteTile({
+class ClinicalNoteRow extends StatefulWidget {
+  const ClinicalNoteRow({
     super.key,
     required this.note,
-    required this.repo,
     required this.organizationId,
     required this.patientId,
+    required this.patientName,
     required this.canEdit,
     required this.onChanged,
+    this.initiallyOpen = false,
+    this.onOpen,
   });
 
   final ClinicalNote note;
-  final ClinicalRepository repo;
   final String organizationId;
   final String patientId;
+  final String patientName;
   final bool canEdit;
   final Future<void> Function() onChanged;
+  final bool initiallyOpen;
+  final VoidCallback? onOpen;
 
   @override
-  State<_NoteTile> createState() => _NoteTileState();
+  State<ClinicalNoteRow> createState() => _ClinicalNoteRowState();
 }
 
-class _NoteTileState extends State<_NoteTile> {
-  bool _open = false;
+class _ClinicalNoteRowState extends State<ClinicalNoteRow> {
+  final _repo = serviceLocator<ClinicalRepository>();
+  late bool _open = widget.initiallyOpen;
   bool _uploading = false;
   List<NoteAttachment>? _attachments;
 
   ClinicalNote get _n => widget.note;
 
+  @override
+  void initState() {
+    super.initState();
+    if (_open) _loadAttachments();
+  }
+
   Future<void> _toggle() async {
+    if (widget.onOpen != null) return widget.onOpen!();
     setState(() => _open = !_open);
     if (_open && _attachments == null) await _loadAttachments();
   }
 
   Future<void> _loadAttachments() async {
-    final result = await widget.repo.note(widget.organizationId, widget.patientId, _n.noteId);
+    final result = await _repo.note(widget.organizationId, widget.patientId, _n.noteId);
     if (!mounted) return;
-    setState(() => _attachments = switch (result) {
-          Success(value: final note) => note.attachments,
-          FailureResult() => const [],
-        });
+    setState(
+      () => _attachments = switch (result) {
+        Success(value: final note) => note.attachments,
+        FailureResult() => _n.attachments,
+      },
+    );
   }
 
   Future<void> _correct() async {
-    final input = await NoteFormDialog.show(context, current: _n);
+    final input = await showNoteSheet(context, patientName: widget.patientName, current: _n);
     if (input == null || !mounted) return;
-    final result = await widget.repo.correctNote(
+    final result = await _repo.correctNote(
       widget.organizationId,
       widget.patientId,
       _n.noteId,
@@ -346,7 +323,12 @@ class _NoteTileState extends State<_NoteTile> {
     if (!mounted) return;
     switch (result) {
       case Success():
-        toast(context, 'Versión ${_n.version + 1} guardada.');
+        showUiToast(
+          context,
+          'Versión ${_n.version + 1} guardada',
+          subtitle: 'La anterior queda en el historial.',
+          icon: Icons.history_rounded,
+        );
       case FailureResult(failure: final f):
         toast(context, f.message, error: true);
     }
@@ -354,11 +336,11 @@ class _NoteTileState extends State<_NoteTile> {
   }
 
   Future<void> _versions() async {
-    final result = await widget.repo.versions(widget.organizationId, widget.patientId, _n.noteId);
+    final result = await _repo.versions(widget.organizationId, widget.patientId, _n.noteId);
     if (!mounted) return;
     switch (result) {
       case Success(value: final versions):
-        await showNoteVersions(context, versions);
+        await showNoteVersionsSheet(context, versions);
       case FailureResult(failure: final f):
         toast(context, f.message, error: true);
     }
@@ -378,7 +360,7 @@ class _NoteTileState extends State<_NoteTile> {
     }
     setState(() => _uploading = true);
     final bytes = await file.readAsBytes();
-    final result = await widget.repo.uploadAttachment(
+    final result = await _repo.uploadAttachment(
       widget.organizationId,
       widget.patientId,
       _n.noteId,
@@ -390,7 +372,7 @@ class _NoteTileState extends State<_NoteTile> {
     setState(() => _uploading = false);
     switch (result) {
       case Success():
-        toast(context, 'Adjunto guardado.');
+        showUiToast(context, 'Archivo adjuntado', subtitle: file.name, icon: Icons.attach_file);
         await _loadAttachments();
       case FailureResult(failure: final f):
         toast(context, f.message, error: true);
@@ -399,127 +381,197 @@ class _NoteTileState extends State<_NoteTile> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppDimensions.space8),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: _toggle,
-            borderRadius: AppDimensions.borderRadiusMd,
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.space12),
-              child: Row(
-                children: [
-                  Icon(_open ? LucideIcons.chevronDown : LucideIcons.chevronRight,
-                      size: 16, color: colors.textMuted),
-                  AppDimensions.hGap8,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_n.title, style: AppTypography.labelLarge(context)),
-                        Text(
-                          '${formatDateTime(_n.noteDate)} · '
-                          '${_n.authorName.isNotEmpty ? _n.authorName : _n.authorUserId}',
-                          style: muted,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_n.visibleToPatient) ...[
-                    const ShadBadge.outline(child: Text('Interna')),
-                    AppDimensions.hGap8,
-                  ],
-                  if (_n.version > 1) ShadBadge.secondary(child: Text('v${_n.version}')),
-                ],
-              ),
-            ),
-          ),
-          if (_open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.space12, 0, AppDimensions.space12, AppDimensions.space12),
-              child: Column(
+    final ui = context.ui;
+    final c = ui.colors;
+    final author = _n.authorName.isNotEmpty ? _n.authorName : _n.authorUserId;
+    final meta =
+        '${formatDateTime(_n.noteDate ?? _n.createdAt)} · $author'
+        '${_n.version > 1 ? ' · versión ${_n.version}' : ''}';
+    final attachments = _attachments ?? _n.attachments;
+    final header = Semantics(
+      button: true,
+      expanded: widget.onOpen == null ? _open : null,
+      child: UiPressable(
+        onTap: _toggle,
+        scale: 0.99,
+        focusRadius: BorderRadius.zero,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 14, 16, _open ? 4 : 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectableText(_n.content),
-                  if (_n.editReason != null) ...[
-                    AppDimensions.gap8,
-                    Text('Corregida: ${_n.editReason}', style: muted),
+                  Expanded(child: Text(_n.title, style: ui.text.item)),
+                  if (attachments.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.attach_file_rounded, size: 17, color: c.textTertiary),
                   ],
-                  AppDimensions.gap12,
-                  if (_attachments == null)
-                    const SizedBox(
-                        height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  else
-                    for (final a in _attachments!)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppDimensions.space4),
-                        child: Row(
-                          children: [
-                            Icon(LucideIcons.paperclip, size: 14, color: colors.textMuted),
-                            AppDimensions.hGap8,
-                            Expanded(child: Text('${a.fileName} · ${a.sizeLabel}')),
-                            ShadButton.ghost(
-                              size: ShadButtonSize.sm,
-                              onPressed: () => openSignedUrl(
-                                context,
-                                widget.repo.downloadUrl(widget.organizationId, widget.patientId,
-                                    _n.noteId, a.attachmentId),
-                              ),
-                              child: const Text('Descargar'),
-                            ),
-                          ],
-                        ),
-                      ),
-                  Wrap(
-                    spacing: AppDimensions.space8,
-                    children: [
-                      if (_n.version > 1)
-                        ShadButton.outline(
-                          size: ShadButtonSize.sm,
-                          leading: const Icon(LucideIcons.history, size: 14),
-                          onPressed: _versions,
-                          child: const Text('Versiones'),
-                        ),
-                      if (widget.canEdit) ...[
-                        ShadButton.outline(
-                          size: ShadButtonSize.sm,
-                          leading: const Icon(LucideIcons.pencil, size: 14),
-                          onPressed: _correct,
-                          child: const Text('Corregir'),
-                        ),
-                        ShadButton.outline(
-                          size: ShadButtonSize.sm,
-                          leading: const Icon(LucideIcons.paperclip, size: 14),
-                          onPressed: _uploading ? null : _attach,
-                          child: Text(_uploading ? 'Subiendo…' : 'Adjuntar'),
-                        ),
-                      ],
-                    ],
-                  ),
+                  if (widget.onOpen == null) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                      size: 20,
+                      color: c.textTertiary,
+                    ),
+                  ],
                 ],
               ),
+              if (!_open) ...[
+                const SizedBox(height: 2),
+                Text(
+                  _n.content,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.text.support,
+                ),
+                const SizedBox(height: 4),
+                Text(meta, style: ui.text.meta),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!_open) return header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(_n.content, style: ui.text.body.copyWith(color: c.text)),
+              if (_n.version > 1 && (_n.editReason ?? '').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Corregida: ${_n.editReason}', style: ui.text.meta),
+              ],
+              const SizedBox(height: 10),
+              _n.visibleToPatient
+                  ? const UiStatusChip('La ve el paciente', tone: UiTone.info)
+                  : const UiStatusChip('Interna · sólo personal'),
+              if (_attachments == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                for (final a in attachments)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _AttachmentRow(
+                      attachment: a,
+                      onDownload: () => openSignedUrl(
+                        context,
+                        _repo.downloadUrl(
+                          widget.organizationId,
+                          widget.patientId,
+                          _n.noteId,
+                          a.attachmentId,
+                        ),
+                      ),
+                    ),
+                  ),
+              const SizedBox(height: 10),
+              Text(meta, style: ui.text.meta),
+              if (widget.canEdit || _n.version > 1) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (widget.canEdit) ...[
+                      UiButton(
+                        label: 'Corregir',
+                        icon: Icons.edit_outlined,
+                        variant: UiButtonVariant.secondary,
+                        size: UiButtonSize.sm,
+                        onPressed: _correct,
+                      ),
+                      UiButton(
+                        label: _uploading ? 'Subiendo…' : 'Adjuntar',
+                        icon: Icons.attach_file_rounded,
+                        variant: UiButtonVariant.secondary,
+                        size: UiButtonSize.sm,
+                        loading: _uploading,
+                        onPressed: _uploading ? null : _attach,
+                      ),
+                    ],
+                    if (_n.version > 1)
+                      UiButton(
+                        label: 'Versiones',
+                        icon: Icons.history_rounded,
+                        variant: UiButtonVariant.text,
+                        size: UiButtonSize.sm,
+                        onPressed: _versions,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AttachmentRow extends StatelessWidget {
+  const _AttachmentRow({required this.attachment, required this.onDownload});
+
+  final NoteAttachment attachment;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return UiPressable(
+      onTap: onDownload,
+      scale: 0.99,
+      semanticLabel: 'Descargar ${attachment.fileName}',
+      focusRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(color: c.background, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          children: [
+            Icon(Icons.attach_file_rounded, size: 16, color: c.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                attachment.fileName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui.text.support.copyWith(color: c.text),
+              ),
             ),
-        ],
+            const SizedBox(width: 8),
+            Text(attachment.sizeLabel, style: ui.text.meta),
+            const SizedBox(width: 10),
+            Icon(Icons.download_rounded, size: 18, color: c.primary),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// HU-019: la autoridad resuelve y revoca los accesos de los médicos a este expediente.
-class _AuthorityPanel extends StatelessWidget {
-  const _AuthorityPanel({
+/* ───────────── Autoridad clínica (HU-019) ───────────── */
+
+/// La autoridad resuelve y revoca los accesos de los médicos a este expediente.
+class AuthorityAccessPanel extends StatelessWidget {
+  const AuthorityAccessPanel({
+    super.key,
     required this.accesses,
     required this.ownUserId,
-    required this.repo,
     required this.organizationId,
     required this.patientId,
     required this.onChanged,
@@ -529,72 +581,76 @@ class _AuthorityPanel extends StatelessWidget {
 
   /// Mi propia solicitud no la resuelvo yo (HU-019); null en una SOLO_PRACTICE.
   final String? ownUserId;
-  final ClinicalRepository repo;
   final String organizationId;
   final String patientId;
-  final Future<void> Function(AppResult<Object?> result, String ok) onChanged;
+  final Future<void> Function() onChanged;
+
+  ClinicalRepository get _repo => serviceLocator<ClinicalRepository>();
+
+  Future<void> _done(BuildContext context, AppResult<Object?> result, String ok) async {
+    if (!context.mounted) return;
+    switch (result) {
+      case Success():
+        toast(context, ok);
+      case FailureResult(failure: final f):
+        toast(context, f.message, error: true);
+    }
+    await onChanged();
+  }
 
   Future<void> _decide(BuildContext context, DoctorAccess a) async {
     final decision = await DecideAccessDialog.show(context, a);
     if (decision == null || !context.mounted) return;
-    await onChanged(
-      await repo.decideAsAuthority(organizationId, patientId, a.doctorUserId,
-          grant: decision.grant, reason: decision.reason, days: decision.days),
-      decision.grant ? 'Acceso otorgado.' : 'Solicitud rechazada.',
+    final result = await _repo.decideAsAuthority(
+      organizationId,
+      patientId,
+      a.doctorUserId,
+      grant: decision.grant,
+      reason: decision.reason,
+      days: decision.days,
     );
+    if (!context.mounted) return;
+    await _done(context, result, decision.grant ? 'Acceso otorgado.' : 'Solicitud rechazada.');
   }
 
   Future<void> _revoke(BuildContext context, DoctorAccess a) async {
-    final reason = await askReason(
-      context,
-      title: 'Revocar acceso de ${a.doctorLabel}',
-      description: 'Surte efecto en la siguiente consulta del médico. Queda auditado.',
-      confirm: 'Revocar',
-      destructive: true,
-    );
+    final reason = await _askRevokeReason(context, a);
     if (reason == null || !context.mounted) return;
-    await onChanged(
-      await repo.revokeAsAuthority(organizationId, patientId, a.doctorUserId, reason),
-      'Acceso revocado.',
-    );
+    final result = await _repo.revokeAsAuthority(organizationId, patientId, a.doctorUserId, reason);
+    if (!context.mounted) return;
+    await _done(context, result, 'Acceso revocado.');
   }
 
   Future<void> _history(BuildContext context) async {
-    final result = await repo.accessEvents(organizationId, patientId);
+    final result = await _repo.accessEvents(organizationId, patientId);
     if (!context.mounted) return;
     switch (result) {
       case Success(value: final events):
-        await showShadDialog<void>(
+        await showUiSheet<void>(
           context: context,
-          builder: (dialogContext) => ShadDialog(
-            title: const Text('Historial de decisiones de acceso'),
-            actions: [
-              ShadButton.outline(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cerrar'),
-              ),
-            ],
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 420),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (events.isEmpty) const Text('Sin eventos.'),
-                    for (final e in events)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppDimensions.space8),
-                        child: Text(
-                          '${formatDateTime(e.at)} · ${accessEventLabels[e.action] ?? e.action}'
-                          ' · ${e.actorName.isNotEmpty ? e.actorName : 'sin nombre'}'
-                          '${e.reason != null ? ' · ${e.reason}' : ''}',
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          isScrollControlled: true,
+          desktopPlacement: UiSheetPlacement.side,
+          builder: (sheetContext) {
+            final ui = sheetContext.ui;
+            return UiSheet(
+              title: 'Historial de accesos',
+              subtitle: 'Solicitudes, aprobaciones, rechazos y revocaciones',
+              child: events.isEmpty
+                  ? Text('Sin movimientos todavía.', style: ui.text.support)
+                  : UiItemList(
+                      children: [
+                        for (final e in events.reversed)
+                          UiListItem(
+                            title: accessEventLabels[e.action] ?? e.action,
+                            detail: e.reason,
+                            meta:
+                                '${formatDateTime(e.at)} · '
+                                '${e.actorName.isNotEmpty ? e.actorName : 'Sin nombre'}',
+                          ),
+                      ],
+                    ),
+            );
+          },
         );
       case FailureResult(failure: final f):
         toast(context, f.message, error: true);
@@ -603,61 +659,133 @@ class _AuthorityPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final ui = context.ui;
     final relevant = accesses.where((a) => a.isPending || a.isActive).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('Accesos de médicos (autoridad clínica)',
-                  style: AppTypography.labelLarge(context)),
-            ),
-            ShadButton.ghost(
-              size: ShadButtonSize.sm,
-              leading: const Icon(LucideIcons.history, size: 14),
-              onPressed: () => _history(context),
-              child: const Text('Historial'),
-            ),
-          ],
-        ),
-        if (relevant.isEmpty)
-          Text('Ningún médico tiene acceso ni lo ha solicitado.',
-              style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-        for (final a in relevant)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppDimensions.space4),
-            child: Row(
+    return UiSection(
+      title: 'Accesos de médicos',
+      bare: relevant.isNotEmpty,
+      action: UiButton(
+        label: 'Historial',
+        icon: Icons.history_rounded,
+        variant: UiButtonVariant.text,
+        size: UiButtonSize.sm,
+        onPressed: () => _history(context),
+      ),
+      child: relevant.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Ningún médico tiene acceso ni lo ha solicitado.',
+                style: ui.text.support,
+              ),
+            )
+          : UiItemList(
               children: [
-                AccessStatusBadge(a.status),
-                AppDimensions.hGap8,
-                Expanded(
-                  child: Text(
-                    '${a.doctorLabel} · ${accessScopeLabels[a.scope] ?? a.scope}'
-                    '${a.isActive && a.expiresAt != null ? ' · hasta ${formatDate(a.expiresAt!)}' : ''}'
-                    '${a.isPending ? ' · ${a.reason}' : ''}',
-                  ),
-                ),
-                if (a.isPending && a.doctorUserId == ownUserId)
-                  Text('Tu solicitud',
-                      style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted))
-                else if (a.isPending)
-                  ShadButton.outline(
-                    size: ShadButtonSize.sm,
-                    onPressed: () => _decide(context, a),
-                    child: const Text('Resolver'),
-                  )
-                else
-                  ShadButton.ghost(
-                    size: ShadButtonSize.sm,
-                    onPressed: () => _revoke(context, a),
-                    child: const Text('Revocar'),
+                for (final a in relevant)
+                  UiListItem(
+                    leading: UiAvatar(name: a.doctorLabel, size: 36, tone: UiTone.info),
+                    title: a.doctorLabel,
+                    detail: a.isActive
+                        ? '${accessScopeLabels[a.scope] ?? a.scope}'
+                              '${a.expiresAt != null ? ' · hasta el ${shortDate(a.expiresAt!)}' : ''}'
+                        : '${accessScopeLabels[a.scope] ?? a.scope} · ${a.requestedDays} días',
+                    meta: a.isPending
+                        ? '«${a.reason}»'
+                        : (a.source != null ? accessSourceLabels[a.source] : null),
+                    trailing: a.isPending
+                        ? const UiStatusChip('Pendiente', tone: UiTone.warning, dot: true)
+                        : const UiStatusChip('Vigente', tone: UiTone.success),
+                    footer: [
+                      if (a.isPending && a.doctorUserId == ownUserId)
+                        Text('Tu solicitud: la resuelve otra autoridad.', style: ui.text.meta)
+                      else if (a.isPending)
+                        UiButton(
+                          label: 'Resolver',
+                          size: UiButtonSize.sm,
+                          onPressed: () => _decide(context, a),
+                        )
+                      else
+                        UiButton(
+                          label: 'Revocar',
+                          variant: UiButtonVariant.secondary,
+                          size: UiButtonSize.sm,
+                          onPressed: () => _revoke(context, a),
+                        ),
+                    ],
                   ),
               ],
             ),
-          ),
+    );
+  }
+}
+
+Future<String?> _askRevokeReason(BuildContext context, DoctorAccess a) => showUiSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  desktopPlacement: UiSheetPlacement.side,
+  builder: (_) => _RevokeSheet(access: a),
+);
+
+class _RevokeSheet extends StatefulWidget {
+  const _RevokeSheet({required this.access});
+
+  final DoctorAccess access;
+
+  @override
+  State<_RevokeSheet> createState() => _RevokeSheetState();
+}
+
+class _RevokeSheetState extends State<_RevokeSheet> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = context.uiWide;
+    final ok = _reason.text.trim().length >= 3;
+    return UiSheet(
+      title: 'Revocar el acceso',
+      subtitle: widget.access.doctorLabel,
+      actions: [
+        UiButton(
+          label: 'Mantener acceso',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        UiButton(
+          label: 'Revocar',
+          variant: UiButtonVariant.danger,
+          expand: !wide,
+          reason: ok ? null : 'Escribe el motivo',
+          onPressed: ok ? () => Navigator.of(context).pop(_reason.text.trim()) : null,
+        ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiField(
+            label: 'Motivo',
+            required: true,
+            controller: _reason,
+            hint: 'Por ejemplo, terminó el seguimiento',
+            help: 'Lo ve el médico y queda en el historial.',
+            onChanged: (_) => setState(() {}),
+            autofocus: true,
+          ),
+          const SizedBox(height: 16),
+          const UiNotice(
+            tone: UiTone.neutral,
+            icon: Icons.info_outline_rounded,
+            body: 'Surte efecto en su siguiente consulta del expediente.',
+          ),
+        ],
+      ),
     );
   }
 }

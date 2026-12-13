@@ -1,21 +1,78 @@
 import 'package:flutter/material.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/network/idempotency_key.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
 import '../../domain/scheduling_models.dart';
 import '../../infrastructure/scheduling_repository.dart';
 import '../pages/agenda_page.dart' show StaffScope, openAppointment;
+import '../../../../ui/design_system/design_system.dart';
+import 'appointment_detail.dart' show appointmentWhen, showAppointmentError;
 import 'scheduling_widgets.dart';
 
 /// Citas del paciente en esta organización, en su ficha.
 ///
 /// Recepción ve todas y agenda con cualquier médico; el médico, las suyas y en su
 /// agenda. A quien no opera agendas la sección no le aparece.
+/// Agenda una cita para el paciente: recepción con cualquier médico; el médico, en su
+/// agenda. Devuelve true si se agendó.
+Future<bool> bookAppointmentFor(
+  BuildContext context, {
+  required String organizationId,
+  required String patientId,
+  required String patientName,
+  required StaffScope scope,
+  SchedulingCatalog? catalog,
+}) async {
+  final repo = serviceLocator<SchedulingRepository>();
+  var c = catalog;
+  if (c == null) {
+    final r = await repo.catalog(organizationId);
+    if (!context.mounted) return false;
+    switch (r) {
+      case Success(value: final v):
+        c = v;
+      case FailureResult(failure: final f):
+        showAppointmentError(context, f.message);
+        return false;
+    }
+  }
+  final input = await BookAppointmentDialog.show(
+    context,
+    catalog: scope.manages
+        ? c
+        : SchedulingCatalog(
+            organizationId: c.organizationId,
+            organizationName: c.organizationName,
+            timezone: c.timezone,
+            confirmation: c.confirmation,
+            services: c.services,
+            doctors: c.doctors.where((d) => d.userId == scope.userId).toList(),
+          ),
+    patient: (patientId, patientName),
+    findPatients: (_) async => const [],
+    loadSlots: (doctor, date, service) => repo.slots(organizationId, doctor, date, service),
+  );
+  if (input == null || !context.mounted) return false;
+  final result = await repo.book(
+    organizationId,
+    patientId: patientId,
+    doctorUserId: input.doctorUserId,
+    serviceId: input.serviceId,
+    date: input.date,
+    time: input.time,
+    reason: input.reason,
+    modality: input.modality,
+    idempotencyKey: IdempotencyKey.generate(),
+  );
+  if (!context.mounted) return false;
+  final ok = switch (result) {
+    Success(value: final a) => bookedMessage(a),
+    FailureResult() => '',
+  };
+  return notifyAppointment(context, result, ok);
+}
+
 class PatientAppointmentsSection extends StatefulWidget {
   const PatientAppointmentsSection({
     super.key,
@@ -23,12 +80,20 @@ class PatientAppointmentsSection extends StatefulWidget {
     required this.patientId,
     required this.patientName,
     required this.enrollmentActive,
+    this.nextOnly = false,
+    this.now,
   });
 
   final String organizationId;
   final String patientId;
   final String patientName;
   final bool enrollmentActive;
+
+  /// Sólo la próxima cita abierta, para el resumen de la ficha.
+  final bool nextOnly;
+
+  /// Para pruebas: la hora «actual».
+  final DateTime Function()? now;
 
   @override
   State<PatientAppointmentsSection> createState() => _PatientAppointmentsSectionState();
@@ -56,96 +121,104 @@ class _PatientAppointmentsSectionState extends State<PatientAppointmentsSection>
       setState(() => _future = _repo.patientAppointments(widget.organizationId, widget.patientId));
 
   Future<void> _book() async {
-    final catalog = _catalog, scope = _scope;
-    if (catalog == null || scope == null) return;
-    final org = widget.organizationId;
-    final input = await BookAppointmentDialog.show(
+    final scope = _scope;
+    if (scope == null) return;
+    final booked = await bookAppointmentFor(
       context,
-      catalog: scope.manages
-          ? catalog
-          : SchedulingCatalog(
-              organizationId: catalog.organizationId,
-              organizationName: catalog.organizationName,
-              timezone: catalog.timezone,
-              confirmation: catalog.confirmation,
-              services: catalog.services,
-              doctors: catalog.doctors.where((d) => d.userId == scope.userId).toList(),
-            ),
-      patient: (widget.patientId, widget.patientName),
-      findPatients: (_) async => const [],
-      loadSlots: (doctor, date, service) => _repo.slots(org, doctor, date, service),
-    );
-    if (input == null || !mounted) return;
-    final result = await _repo.book(
-      org,
+      organizationId: widget.organizationId,
       patientId: widget.patientId,
-      doctorUserId: input.doctorUserId,
-      serviceId: input.serviceId,
-      date: input.date,
-      time: input.time,
-      reason: input.reason,
-      modality: input.modality,
-      idempotencyKey: IdempotencyKey.generate(),
+      patientName: widget.patientName,
+      scope: scope,
+      catalog: _catalog,
     );
-    if (!mounted) return;
-    final ok = switch (result) {
-      Success(value: final a) => bookedMessage(a),
-      FailureResult() => '',
-    };
-    if (notifyAppointment(context, result, ok)) _reload();
+    if (booked && mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final scope = _scope;
     if (scope == null || !scope.hasAgenda) return const SizedBox.shrink();
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.space16),
-      child: SchedulingCard(
-        title: 'Citas',
-        action: widget.enrollmentActive && _catalog != null
-            ? ShadButton.outline(
-                size: ShadButtonSize.sm,
-                leading: const Icon(LucideIcons.plus, size: 14),
-                onPressed: _book,
-                child: const Text('Agendar'),
-              )
-            : null,
-        child: FutureBuilder<AppResult<List<Appointment>>>(
-          future: _future,
-          builder: (context, snapshot) =>
-              switch (snapshot.connectionState == ConnectionState.done ? snapshot.data : null) {
-                null => const Center(child: CircularProgressIndicator()),
-                FailureResult(failure: final f) => Text(f.message, style: muted),
-                Success(value: final list) when list.isEmpty => Text(
-                  scope.manages ? 'Sin citas en esta clínica.' : 'Sin citas contigo.',
-                  style: muted,
+    final ui = context.ui;
+    final now = widget.now?.call() ?? DateTime.now();
+    final canBook = widget.enrollmentActive && _catalog != null;
+    Widget message(String text) => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(text, style: ui.text.support),
+    );
+    return FutureBuilder<AppResult<List<Appointment>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final result = snapshot.connectionState == ConnectionState.done ? snapshot.data : null;
+        var list = switch (result) {
+          Success(value: final l) => l,
+          _ => const <Appointment>[],
+        };
+        if (widget.nextOnly) {
+          final upcoming = [
+            for (final a in list)
+              if (_open.contains(a.status) && (a.end ?? a.start ?? now).isAfter(now)) a,
+          ]..sort((x, y) => (x.start ?? now).compareTo(y.start ?? now));
+          list = upcoming.take(1).toList();
+        }
+        final Widget child = switch (result) {
+          null => const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          ),
+          FailureResult(failure: final f) => message(f.message),
+          _ when list.isEmpty => message(
+            widget.nextOnly
+                ? 'Sin citas próximas.'
+                : scope.manages
+                ? 'Sin citas en esta clínica.'
+                : 'Sin citas contigo.',
+          ),
+          _ => UiItemList(
+            children: [
+              for (final a in list)
+                UiListItem(
+                  title: appointmentWhen(a, now: now),
+                  detail: [
+                    modalityLabels[a.modality] ?? a.modality,
+                    a.serviceName,
+                    if (scope.manages) a.doctorLabel,
+                  ].where((s) => s.isNotEmpty).join(' · '),
+                  trailing: UiStatusChip.fromLabel(
+                    appointmentStatusInfo[a.status] ?? (a.status, UiTone.neutral),
+                  ),
+                  chevron: true,
+                  onTap: () async {
+                    final changed = await openAppointment(
+                      context,
+                      org: widget.organizationId,
+                      appointment: a,
+                      scope: scope,
+                      catalog: _catalog,
+                      backLabel: 'Paciente',
+                    );
+                    if (changed && mounted) _reload();
+                  },
                 ),
-                Success(value: final list) => Column(
-                  children: [
-                    for (final a in list)
-                      AppointmentTile(
-                        appointment: a,
-                        showDoctor: scope.manages,
-                        onTap: () async {
-                          final changed = await openAppointment(
-                            context,
-                            org: widget.organizationId,
-                            appointment: a,
-                            scope: scope,
-                            catalog: _catalog,
-                            backLabel: 'Paciente',
-                          );
-                          if (changed && mounted) _reload();
-                        },
-                      ),
-                  ],
-                ),
-              },
-        ),
-      ),
+            ],
+          ),
+        };
+        return UiSection(
+          title: widget.nextOnly ? 'Próxima cita' : 'Citas',
+          bare: true,
+          action: canBook && !widget.nextOnly
+              ? UiButton(
+                  label: 'Agendar',
+                  icon: Icons.add_rounded,
+                  variant: UiButtonVariant.text,
+                  size: UiButtonSize.sm,
+                  onPressed: _book,
+                )
+              : null,
+          child: child is UiItemList ? child : UiCard(padding: EdgeInsets.zero, child: child),
+        );
+      },
     );
   }
 }
+
+const _open = {'SCHEDULED', 'CONFIRMED', 'IN_ROOM'};

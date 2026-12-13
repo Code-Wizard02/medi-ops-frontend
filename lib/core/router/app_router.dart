@@ -243,7 +243,10 @@ final appRouter = GoRouter(
             GoRoute(
               path: ':patientId',
               builder: (context, state) =>
-                  PatientDetailPage(patientId: state.pathParameters['patientId']!),
+                  PatientDetailPage(
+                    patientId: state.pathParameters['patientId']!,
+                    backLabel: state.extra is String ? state.extra as String : null,
+                  ),
             ),
           ],
         ),

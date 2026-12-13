@@ -7,6 +7,7 @@ abstract class ClinicalCaps {
   static const notesRead = 'notes.read';
   static const notesWrite = 'notes.write';
   static const authorize = 'access.authorize';
+  static const vitalsCreate = 'vitals.create';
 }
 
 /// Error de la API del expediente con su código estable y extensiones RFC 7807.
@@ -137,6 +138,7 @@ class DoctorAccess extends Equatable {
     this.requestedAt,
     this.source,
     this.expiresAt,
+    this.resolvedAt,
     this.decisionReason,
   });
 
@@ -154,6 +156,7 @@ class DoctorAccess extends Equatable {
         requestedAt: _dt(j['requestedAt']),
         source: j['source'] as String?,
         expiresAt: _dt(j['expiresAt']),
+        resolvedAt: _dt(j['resolvedAt']),
         decisionReason: j['decisionReason'] as String?,
       );
 
@@ -170,11 +173,15 @@ class DoctorAccess extends Equatable {
   final DateTime? requestedAt;
   final String? source;
   final DateTime? expiresAt;
+
+  /// Cuándo se aprobó, rechazó o revocó.
+  final DateTime? resolvedAt;
   final String? decisionReason;
 
   bool get isActive => status == 'ACTIVE';
   bool get isPending => status == 'PENDING';
   bool get coversNotes => isActive && (scope == 'COMPLETO' || scope == 'NOTAS');
+  bool get coversVitals => isActive && (scope == 'COMPLETO' || scope == 'SIGNOS_VITALES');
   String get doctorLabel => doctorName.isNotEmpty ? doctorName : 'Médico $doctorUserId';
 
   @override
