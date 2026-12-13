@@ -89,6 +89,10 @@ const double kUiSidePanelWidth = 480;
 /// [kUiSheetDesktopBreakpoint] (max [desktopMaxWidth]), or with
 /// [desktopPlacement] [UiSheetPlacement.side] a right side panel from
 /// [kUiWideBreakpoint].
+///
+/// [useRootNavigator] opens it over the whole app (bottom bar and rail included)
+/// instead of inside the shell. The builder then sits outside the page's
+/// providers: pass what the sheet needs explicitly.
 Future<T?> showUiSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -101,10 +105,11 @@ Future<T?> showUiSheet<T>({
   bool adaptive = true,
   double desktopMaxWidth = 520,
   UiSheetPlacement desktopPlacement = UiSheetPlacement.centered,
+  bool useRootNavigator = false,
 }) {
   final size = MediaQuery.sizeOf(context);
   if (adaptive && desktopPlacement == UiSheetPlacement.side && size.width >= kUiWideBreakpoint) {
-    final nav = Navigator.of(context);
+    final nav = Navigator.of(context, rootNavigator: useRootNavigator);
     final ui = context.ui;
     return nav.push(
       _GlassPanelRoute<T>(
@@ -123,6 +128,7 @@ Future<T?> showUiSheet<T>({
     return showUiDialog<T>(
       context: context,
       barrierDismissible: isDismissible,
+      useRootNavigator: useRootNavigator,
       builder: (c) {
         final ui = c.ui;
         return Center(
@@ -143,7 +149,7 @@ Future<T?> showUiSheet<T>({
     );
   }
 
-  final nav = Navigator.of(context);
+  final nav = Navigator.of(context, rootNavigator: useRootNavigator);
   final ui = context.ui;
   return nav.push(
     _GlassSheetRoute<T>(
@@ -250,8 +256,9 @@ Future<T?> showUiDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  bool useRootNavigator = false,
 }) {
-  final nav = Navigator.of(context);
+  final nav = Navigator.of(context, rootNavigator: useRootNavigator);
   final ui = context.ui;
   return nav.push(
     _GlassDialogRoute<T>(

@@ -40,74 +40,79 @@ class UiSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = context.ui;
     final c = ui.colors;
-    return Container(
-      height: 48,
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 6),
-      decoration: BoxDecoration(color: color ?? c.surface, borderRadius: ui.shape.pillRadius),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: c.textSecondary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              autofocus: autofocus,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              textInputAction: TextInputAction.search,
-              style: ui.typography.strong(14, weight: FontWeight.w500, color: c.text),
-              cursorColor: c.accent,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                hintText: hint,
-                hintStyle: ui.typography.strong(
-                  14,
-                  weight: FontWeight.w500,
-                  color: c.textSecondary,
+    // Nodo propio: si no, el texto que va debajo (vacío, resultados) se suma a la
+    // etiqueta del campo y el lector de pantalla lo lee como parte de él.
+    return Semantics(
+      container: true,
+      child: Container(
+        height: 48,
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 6),
+        decoration: BoxDecoration(color: color ?? c.surface, borderRadius: ui.shape.pillRadius),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: c.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                autofocus: autofocus,
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
+                textInputAction: TextInputAction.search,
+                style: ui.typography.strong(14, weight: FontWeight.w500, color: c.text),
+                cursorColor: c.accent,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  hintText: hint,
+                  hintStyle: ui.typography.strong(
+                    14,
+                    weight: FontWeight.w500,
+                    color: c.textSecondary,
+                  ),
                 ),
               ),
             ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) => value.text.isEmpty
-                ? const SizedBox(width: 10)
-                : Semantics(
-                    button: true,
-                    label: clearLabel ?? MaterialLocalizations.of(context).deleteButtonTooltip,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          controller.clear();
-                          onChanged('');
-                        },
-                        child: SizedBox(
-                          width: 40,
-                          height: 48,
-                          child: Center(
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                color: c.surfaceAlt,
-                                shape: BoxShape.circle,
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox(width: 10)
+                  : Semantics(
+                      button: true,
+                      label: clearLabel ?? MaterialLocalizations.of(context).deleteButtonTooltip,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            controller.clear();
+                            onChanged('');
+                          },
+                          child: SizedBox(
+                            width: 40,
+                            height: 48,
+                            child: Center(
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceAlt,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.close_rounded, size: 12, color: c.textSecondary),
                               ),
-                              child: Icon(Icons.close_rounded, size: 12, color: c.textSecondary),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

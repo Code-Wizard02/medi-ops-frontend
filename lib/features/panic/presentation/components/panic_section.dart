@@ -6,6 +6,7 @@ import '../../../../core/result/app_result.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/panic_models.dart';
 import '../../infrastructure/panic_repository.dart';
@@ -17,9 +18,12 @@ import 'panic_widgets.dart';
 /// servidor exige `raisePanicAlert` para activar (o `receiveNotifications` para ver).
 /// Si la API dice que no hay representación, la sección no se muestra.
 class PanicSection extends StatefulWidget {
-  const PanicSection({super.key, this.patientId});
+  const PanicSection({super.key, this.patientId, this.compact = false});
 
   final String? patientId;
+
+  /// Versión del inicio: una fila con «Pedir ayuda» y la última alerta, aparte de lo demás.
+  final bool compact;
 
   @override
   State<PanicSection> createState() => _PanicSectionState();
@@ -66,15 +70,97 @@ class _PanicSectionState extends State<PanicSection> {
       future: _future,
       builder: (context, snapshot) {
         // Al recargar tras activar, se sigue mostrando lo último que se leyó.
+        final card = widget.compact ? _compactCard : _card;
         if (snapshot.connectionState != ConnectionState.done) {
-          return _last == null ? const SizedBox.shrink() : _card(context, _last!);
+          return _last == null ? const SizedBox.shrink() : card(context, _last!);
         }
         if (snapshot.data case Success(value: final subject)) {
           _last = subject;
-          return _card(context, subject);
+          return card(context, subject);
         }
         return const SizedBox.shrink();
       },
+    );
+  }
+
+  Widget _compactCard(BuildContext context, SubjectPanic subject) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final last = subject.alerts.firstOrNull;
+    final canRaise = subject.canRaise && subject.organizations.isNotEmpty;
+    final lastTone = switch (last?.status) {
+      'OPEN' => UiTone.error,
+      'ACKNOWLEDGED' => UiTone.info,
+      _ => UiTone.neutral,
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: UiTone.error.container(c),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              // Sobre el fondo rojo suave, la caja va en superficie para que se distinga.
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.emergency_share_outlined, size: 20, color: c.danger),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.patientId == null
+                          ? '¿Necesitas ayuda ahora?'
+                          : '¿${subject.patientName} necesita ayuda?',
+                      style: ui.text.item.copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      canRaise || subject.organizations.isNotEmpty
+                          ? 'Avisamos a tu clínica. Si es grave, llama al 911.'
+                          : 'Si es grave, llama al 911.',
+                      style: ui.text.support.copyWith(fontSize: 12.5, color: uiBodyText(c)),
+                    ),
+                  ],
+                ),
+              ),
+              if (canRaise) ...[
+                const SizedBox(width: 10),
+                UiButton(
+                  label: 'Pedir ayuda',
+                  variant: UiButtonVariant.danger,
+                  size: UiButtonSize.sm,
+                  loading: _sending,
+                  onPressed: _sending ? null : () => _raise(subject),
+                ),
+              ],
+            ],
+          ),
+          if (last != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, left: 52),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Última: ${formatPanicShort(last.createdAt)} ·', style: ui.text.meta),
+                  UiStatusChip(panicStatusLabels[last.status] ?? last.status, tone: lastTone),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

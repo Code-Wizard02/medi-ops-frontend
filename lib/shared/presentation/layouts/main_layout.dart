@@ -348,7 +348,8 @@ class _MainLayoutState extends State<MainLayout> {
         ),
         const _Destination(
           '/directorio',
-          'Directorio',
+          // «Directorio» no le dice nada al paciente: es donde busca su clínica.
+          'Clínicas',
           Icons.travel_explore_outlined,
           Icons.travel_explore_rounded,
         ),

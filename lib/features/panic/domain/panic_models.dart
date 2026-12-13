@@ -259,6 +259,29 @@ class PanicRecipientsConfig {
   final List<String> emails;
 }
 
+const _panicMonths = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/// «27 nov, 16:24»: para la última alerta en el inicio.
+String formatPanicShort(DateTime? d) {
+  if (d == null) return '';
+  final l = d.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${l.day} ${_panicMonths[l.month - 1]}, ${two(l.hour)}:${two(l.minute)}';
+}
+
 String formatPanicTime(DateTime? d) {
   if (d == null) return '';
   String two(int n) => n.toString().padLeft(2, '0');

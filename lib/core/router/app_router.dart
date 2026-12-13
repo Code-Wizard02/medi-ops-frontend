@@ -262,7 +262,14 @@ final appRouter = GoRouter(
             ),
           ],
         ),
-        GoRoute(path: '/directorio', builder: (context, state) => const OrgDirectoryPage()),
+        GoRoute(
+          path: '/directorio',
+          builder: (context, state) => OrgDirectoryPage(
+            initialTab: state.uri.queryParameters['tab'] == 'mis'
+                ? DirectoryTab.mine
+                : DirectoryTab.search,
+          ),
+        ),
         GoRoute(
           path: '/agenda',
           builder: (context, state) => const AgendaPage(),

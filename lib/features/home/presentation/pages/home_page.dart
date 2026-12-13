@@ -73,7 +73,7 @@ class _HomeView extends HookWidget {
 
             // Paciente o tutor: sus clínicas salen del expediente, no de una membresía.
             if (authState is Authenticated && authState.profile.memberships.isEmpty) {
-              return SubjectHome(fallback: _buildEmptyState(context));
+              return const SubjectHome();
             }
 
             return _buildEmptyState(context);
