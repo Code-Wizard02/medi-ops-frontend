@@ -136,6 +136,7 @@ class _PatientAppointmentsSectionState extends State<PatientAppointmentsSection>
                             appointment: a,
                             scope: scope,
                             catalog: _catalog,
+                            backLabel: 'Paciente',
                           );
                           if (changed && mounted) _reload();
                         },

@@ -295,10 +295,14 @@ class UiSubpageHeader extends StatelessWidget {
     required this.backLabel,
     required this.onBack,
     this.subtitle,
+    this.below,
     this.actions = const [],
   });
 
   final String title;
+
+  /// Algo más bajo el título, como el estado y la fecha de una cita.
+  final Widget? below;
 
   /// Nombre de la pantalla a la que se regresa («Agenda»).
   final String backLabel;
@@ -362,6 +366,7 @@ class UiSubpageHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(subtitle!, style: ui.text.support),
         ],
+        if (below != null) ...[const SizedBox(height: 8), below!],
       ],
     );
     return Padding(

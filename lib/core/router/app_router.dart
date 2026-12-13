@@ -54,8 +54,7 @@ import '../../features/notifications/presentation/pages/notification_preferences
 import '../../features/notifications/presentation/pages/notifications_console_page.dart';
 import '../../features/organizations/presentation/cubits/organizations_cubit.dart';
 import '../../features/organizations/presentation/cubits/organizations_state.dart';
-import '../../features/payments/domain/payments_models.dart'
-    show hasAnyPaymentCapability;
+import '../../features/payments/domain/payments_models.dart' show hasAnyPaymentCapability;
 import '../../features/payments/presentation/pages/mock_checkout_page.dart';
 import '../../features/payments/presentation/pages/my_payments_page.dart';
 import '../../features/payments/presentation/pages/org_payments_page.dart';
@@ -73,9 +72,10 @@ final appRouter = GoRouter(
     final isOnboardingPending = authState is OnboardingRequired;
     final returnTo = state.uri.queryParameters['returnTo'];
     final isInvitationRoute = state.uri.path.startsWith('/invitaciones/');
-    final isGoingToInvitation = isInvitationRoute ||
-        (returnTo != null && returnTo.startsWith('/invitaciones/'));
-    final isPublicRoute = [
+    final isGoingToInvitation =
+        isInvitationRoute || (returnTo != null && returnTo.startsWith('/invitaciones/'));
+    final isPublicRoute =
+        [
           '/',
           '/splash',
           '/forgot-password',
@@ -102,11 +102,8 @@ final appRouter = GoRouter(
       if (state.uri.path == '/splash') return null;
       // Conserva el destino (p. ej. el enlace de una invitación) mientras se
       // resuelve la sesión.
-      final target =
-          returnTo ?? (state.uri.path == '/' ? null : state.uri.toString());
-      return target == null
-          ? '/splash'
-          : '/splash?returnTo=${Uri.encodeComponent(target)}';
+      final target = returnTo ?? (state.uri.path == '/' ? null : state.uri.toString());
+      return target == null ? '/splash' : '/splash?returnTo=${Uri.encodeComponent(target)}';
     }
 
     if (state.uri.path == '/splash') {
@@ -133,10 +130,7 @@ final appRouter = GoRouter(
       }
     }
 
-    if (!isLoggedIn &&
-        !isPublicRoute &&
-        !isPrivacyPending &&
-        !isOnboardingPending) {
+    if (!isLoggedIn && !isPublicRoute && !isPrivacyPending && !isOnboardingPending) {
       return '/';
     }
 
@@ -156,8 +150,7 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(
       path: GoogleSignInService.callbackPath,
-      builder: (context, state) =>
-          AuthCallbackPage(query: state.uri.queryParameters),
+      builder: (context, state) => AuthCallbackPage(query: state.uri.queryParameters),
     ),
     GoRoute(
       path: '/verificar',
@@ -165,31 +158,18 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(
           path: ':code',
-          builder: (context, state) =>
-              VerifyPrescriptionPage(code: state.pathParameters['code']),
+          builder: (context, state) => VerifyPrescriptionPage(code: state.pathParameters['code']),
         ),
       ],
     ),
-    GoRoute(
-      path: '/splash',
-      builder: (context, state) => const SplashPage(),
-    ),
-    GoRoute(
-      path: '/privacy-consent',
-      builder: (context, state) => const PrivacyConsentPage(),
-    ),
+    GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
+    GoRoute(path: '/privacy-consent', builder: (context, state) => const PrivacyConsentPage()),
     GoRoute(
       path: '/onboarding/route-selection',
       builder: (context, state) => const RouteSelectionPage(),
     ),
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const LoginPage(),
-    ),
-    GoRoute(
-      path: '/forgot-password',
-      builder: (context, state) => const ForgotPasswordPage(),
-    ),
+    GoRoute(path: '/', builder: (context, state) => const LoginPage()),
+    GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
     GoRoute(
       path: '/reset-password',
       builder: (context, state) {
@@ -209,10 +189,7 @@ final appRouter = GoRouter(
         return MainLayout(child: child);
       },
       routes: [
-        GoRoute(
-          path: '/home',
-          builder: (context, state) => const HomePage(),
-        ),
+        GoRoute(path: '/home', builder: (context, state) => const HomePage()),
         GoRoute(
           path: '/profile',
           builder: (context, state) => const ProfilePage(),
@@ -223,9 +200,8 @@ final appRouter = GoRouter(
             ),
             GoRoute(
               path: 'seguridad',
-              builder: (context, state) => MfaSecurityPage(
-                requiredByPolicy: state.uri.queryParameters['required'] == '1',
-              ),
+              builder: (context, state) =>
+                  MfaSecurityPage(requiredByPolicy: state.uri.queryParameters['required'] == '1'),
             ),
             GoRoute(
               path: 'professional-info',
@@ -239,14 +215,8 @@ final appRouter = GoRouter(
               path: 'appearance-settings',
               builder: (context, state) => const AppearanceSettingsPage(),
             ),
-            GoRoute(
-              path: 'invitations',
-              builder: (context, state) => const MyInvitationsPage(),
-            ),
-            GoRoute(
-              path: 'patient',
-              builder: (context, state) => const MyPatientPage(),
-            ),
+            GoRoute(path: 'invitations', builder: (context, state) => const MyInvitationsPage()),
+            GoRoute(path: 'patient', builder: (context, state) => const MyPatientPage()),
             GoRoute(
               path: 'represented',
               builder: (context, state) => const RepresentedPage(),
@@ -277,10 +247,7 @@ final appRouter = GoRouter(
             ),
           ],
         ),
-        GoRoute(
-          path: '/directorio',
-          builder: (context, state) => const OrgDirectoryPage(),
-        ),
+        GoRoute(path: '/directorio', builder: (context, state) => const OrgDirectoryPage()),
         GoRoute(
           path: '/agenda',
           builder: (context, state) => const AgendaPage(),
@@ -290,28 +257,22 @@ final appRouter = GoRouter(
               builder: (context, state) =>
                   AvailabilityPage(doctorUserId: state.uri.queryParameters['doctor'] ?? ''),
             ),
+            GoRoute(path: 'servicios', builder: (context, state) => const SchedulingSettingsPage()),
             GoRoute(
-              path: 'servicios',
-              builder: (context, state) => const SchedulingSettingsPage(),
+              path: 'cita/:appointmentId',
+              builder: (context, state) => AppointmentPage(
+                appointmentId: state.pathParameters['appointmentId']!,
+                args: state.extra is AppointmentRouteArgs
+                    ? state.extra! as AppointmentRouteArgs
+                    : null,
+              ),
             ),
           ],
         ),
-        GoRoute(
-          path: '/citas',
-          builder: (context, state) => const MyAppointmentsPage(),
-        ),
-        GoRoute(
-          path: '/recetas',
-          builder: (context, state) => const IssuedPrescriptionsPage(),
-        ),
-        GoRoute(
-          path: '/indicadores',
-          builder: (context, state) => const IndicatorsPage(),
-        ),
-        GoRoute(
-          path: '/auditoria',
-          builder: (context, state) => const AuditTrailPage(),
-        ),
+        GoRoute(path: '/citas', builder: (context, state) => const MyAppointmentsPage()),
+        GoRoute(path: '/recetas', builder: (context, state) => const IssuedPrescriptionsPage()),
+        GoRoute(path: '/indicadores', builder: (context, state) => const IndicatorsPage()),
+        GoRoute(path: '/auditoria', builder: (context, state) => const AuditTrailPage()),
         // Épica 11: pagos electrónicos de la organización (HU-054..HU-061, D-03/D-07).
         GoRoute(
           path: '/pagos',
@@ -326,19 +287,14 @@ final appRouter = GoRouter(
             };
             if (activeOrgId == null) {
               final hasAny = auth.profile.memberships.any(
-                (m) =>
-                    m.status == 'ACTIVE' &&
-                    hasAnyPaymentCapability(m.effectiveCapabilities),
+                (m) => m.status == 'ACTIVE' && hasAnyPaymentCapability(m.effectiveCapabilities),
               );
               return hasAny ? null : '/home';
             }
             final membership = auth.profile.memberships
-                .where(
-                  (m) => m.organizationId == activeOrgId && m.status == 'ACTIVE',
-                )
+                .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
                 .firstOrNull;
-            if (membership == null ||
-                !hasAnyPaymentCapability(membership.effectiveCapabilities)) {
+            if (membership == null || !hasAnyPaymentCapability(membership.effectiveCapabilities)) {
               return '/home';
             }
             return null;
@@ -367,14 +323,8 @@ final appRouter = GoRouter(
           ),
         ),
         // Historial de pagos del paciente o tutor como pagador (HU-058).
-        GoRoute(
-          path: '/mis-pagos',
-          builder: (context, state) => const MyPaymentsPage(),
-        ),
-        GoRoute(
-          path: '/clinical/my-patients',
-          builder: (context, state) => const MyPatientsPage(),
-        ),
+        GoRoute(path: '/mis-pagos', builder: (context, state) => const MyPaymentsPage()),
+        GoRoute(path: '/clinical/my-patients', builder: (context, state) => const MyPatientsPage()),
         GoRoute(
           path: '/clinical/access-requests',
           builder: (context, state) => const AccessInboxPage(),
@@ -386,14 +336,8 @@ final appRouter = GoRouter(
             child: const MembershipsPage(),
           ),
         ),
-        GoRoute(
-          path: '/alertas',
-          builder: (context, state) => const PanicInboxPage(),
-        ),
-        GoRoute(
-          path: '/interconsultas',
-          builder: (context, state) => const ReferralsInboxPage(),
-        ),
+        GoRoute(path: '/alertas', builder: (context, state) => const PanicInboxPage()),
+        GoRoute(path: '/interconsultas', builder: (context, state) => const ReferralsInboxPage()),
         GoRoute(
           path: '/notificaciones',
           redirect: (context, state) {

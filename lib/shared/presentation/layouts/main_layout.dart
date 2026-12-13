@@ -79,7 +79,7 @@ class _MainLayoutState extends State<MainLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
+    final location = _visiblePath(context);
     final nav = _NavPlan.of(_destinations(context));
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= kUiShellRailBreakpoint;
@@ -541,6 +541,15 @@ const _topLevelRoutes = {
 
 /// A dónde regresa una pantalla completa sin historial: la ruta de arriba
 /// (`/patients/123` → `/patients`); las de primer nivel, al inicio.
+/// La ruta que se ve. Con `push` el estado del shell sigue siendo el de la ruta base
+/// (`/agenda`), así que se toma la última pantalla apilada (`/agenda/cita/…`).
+String _visiblePath(BuildContext context) {
+  final config = GoRouter.of(context).routerDelegate.currentConfiguration;
+  final last = config.isEmpty ? null : config.last;
+  if (last is ImperativeRouteMatch) return last.matches.uri.path;
+  return GoRouterState.of(context).uri.path;
+}
+
 String _parentOf(String location) {
   if (_topLevelRoutes.contains(location)) return '/home';
   final cut = location.lastIndexOf('/');

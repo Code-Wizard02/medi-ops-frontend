@@ -8,7 +8,7 @@ import '../../domain/scheduling_models.dart';
 /* ───────────── Textos de horario ───────────── */
 
 const diasLargos = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-const _diasPlural = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
+const diasPlural = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
 const _meses = [
   'enero',
   'febrero',
@@ -45,7 +45,7 @@ String nombraDiasEnFrase(List<int> weekdays) {
   if (s.length == 7) return 'todos los días';
   final seguidos = [for (var i = 1; i < s.length; i++) s[i] == s[i - 1] + 1].every((x) => x);
   if (seguidos && s.length > 2) return 'de ${nombraDias(s)}';
-  final n = [for (final d in s) _diasPlural[d - 1]];
+  final n = [for (final d in s) diasPlural[d - 1]];
   return n.length == 1
       ? 'los ${n.first}'
       : 'los ${n.sublist(0, n.length - 1).join(', ')} y ${n.last}';
@@ -55,6 +55,9 @@ String nombraDiasEnFrase(List<int> weekdays) {
 String fechaLarga(DateTime d, {bool year = true}) =>
     '${_cap(diasLargos[d.weekday - 1])} ${d.day} de ${_meses[d.month - 1]}'
     '${year ? ' de ${d.year}' : ''}';
+
+/// «Noviembre 2026».
+String mesAnio(DateTime d) => '${_cap(_meses[d.month - 1])} ${d.year}';
 
 /// «jueves 24 de diciembre», para dentro de una frase.
 String fechaEnFrase(DateTime d) =>
