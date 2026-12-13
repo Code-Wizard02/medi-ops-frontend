@@ -827,7 +827,9 @@ void main() {
       expect(find.text('Signos'), findsWidgets);
       expect(find.text('Datos'), findsOneWidget);
       expect(find.text('Resumen'), findsNothing);
-      expect(find.bySemanticsLabel('Registrar signos'), findsOneWidget);
+      // En el encabezado y, sin tomas aún, también en el estado vacío de la pestaña.
+      expect(find.bySemanticsLabel('Registrar signos'), findsNWidgets(2));
+      expect(find.text('Aún no hay signos registrados'), findsOneWidget);
       expect(find.text('Sin acceso al expediente'), findsNothing);
     });
 

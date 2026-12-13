@@ -224,6 +224,7 @@ class UiField extends StatefulWidget {
     this.hint,
     this.help,
     this.error,
+    this.warning,
     this.prefixIcon,
     this.suffix,
     this.unit,
@@ -251,6 +252,10 @@ class UiField extends StatefulWidget {
   /// Error del campo. Una cadena vacía marca el borde en rojo sin texto debajo: sirve
   /// cuando el motivo ya lo explica un aviso (p. ej. «No pudimos ingresar»).
   final String? error;
+
+  /// Aviso que no impide continuar (p. ej. un valor fuera de referencia): borde y texto en
+  /// ámbar con un icono. Cede ante [error].
+  final String? warning;
   final IconData? prefixIcon;
 
   /// Widget at the end (a visibility toggle, a button).
@@ -315,10 +320,11 @@ class _UiFieldState extends State<UiField> {
     final c = ui.colors;
     final multi = widget.lines > 1;
     final hasError = widget.error != null;
-    final border = hasError ? c.danger : (_focused ? c.primary : c.border);
+    final warn = !hasError && widget.warning != null;
+    final border = hasError ? c.danger : (warn ? c.warning : (_focused ? c.primary : c.border));
     final footer = hasError && widget.error!.isNotEmpty
         ? widget.error
-        : (hasError ? null : widget.help);
+        : (hasError ? null : (warn ? widget.warning : widget.help));
     final valueStyle = ui.typography.strong(
       15,
       weight: FontWeight.w500,
@@ -350,7 +356,7 @@ class _UiFieldState extends State<UiField> {
           decoration: BoxDecoration(
             color: c.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: border, width: _focused || hasError ? 1.6 : 1),
+            border: Border.all(color: border, width: _focused || hasError || warn ? 1.6 : 1),
           ),
           child: Row(
             crossAxisAlignment: multi ? CrossAxisAlignment.start : CrossAxisAlignment.center,
@@ -405,14 +411,28 @@ class _UiFieldState extends State<UiField> {
         if (footer != null && footer.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              footer,
-              style: ui.typography.strong(
-                12.5,
-                weight: FontWeight.w600,
-                color: hasError ? c.danger : c.textTertiary,
-                height: 1.35,
-              ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (warn) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(Icons.warning_amber_rounded, size: 14, color: c.warning),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(
+                  child: Text(
+                    footer,
+                    style: ui.typography.strong(
+                      12.5,
+                      weight: warn ? FontWeight.w700 : FontWeight.w600,
+                      color: hasError ? c.danger : (warn ? c.warning : c.textTertiary),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
       ],

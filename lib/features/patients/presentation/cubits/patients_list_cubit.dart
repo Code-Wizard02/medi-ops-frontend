@@ -97,6 +97,10 @@ class PatientsListCubit extends Cubit<PatientsListState> {
     }
   }
 
+  /// Cambia el filtro de estado sin volver a pedir: en la búsqueda exacta se aplica sobre lo
+  /// que ya se encontró.
+  void setStatusFilter(String status) => emit(state.copyWith(status: status));
+
   Future<void> searchExact(String org, Map<String, String> criteria) async {
     _org = org;
     final ticket = ++_request;

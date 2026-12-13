@@ -278,8 +278,15 @@ class _DetailViewState extends State<_DetailView> {
     clinical: true,
   );
 
-  Future<void> _vitals() async =>
-      _after(await recordVitalsFor(context, organizationId: _org, patientId: _pid), _Tab.signos);
+  Future<void> _vitals(PatientRecord r) async => _after(
+    await recordVitalsFor(
+      context,
+      organizationId: _org,
+      patientId: _pid,
+      patientName: r.patient.fullName,
+    ),
+    _Tab.signos,
+  );
 
   Future<void> _prescribe(PatientRecord r) async => _after(
     await issuePrescriptionFor(
@@ -333,7 +340,8 @@ class _DetailViewState extends State<_DetailView> {
       return [
         if (p.canWriteNotes)
           _Action('Nota', 'Nueva nota', Icons.note_add_outlined, () => _newNote(r)),
-        if (p.canRecordVitals) _Action('Signos', 'Signos', Icons.monitor_heart_outlined, _vitals),
+        if (p.canRecordVitals)
+          _Action('Signos', 'Signos', Icons.monitor_heart_outlined, () => _vitals(r)),
         if (p.canPrescribe)
           _Action('Receta', 'Receta', Icons.medication_outlined, () => _prescribe(r)),
         if (p.hasAgenda && p.active && scope != null)
@@ -344,7 +352,12 @@ class _DetailViewState extends State<_DetailView> {
     }
     return [
       if (p.canRecordVitals)
-        _Action('Registrar signos', 'Registrar signos', Icons.monitor_heart_outlined, _vitals),
+        _Action(
+          'Registrar signos',
+          'Registrar signos',
+          Icons.monitor_heart_outlined,
+          () => _vitals(r),
+        ),
       if (p.canEditData && !p.isNurse)
         _Action(
           'Editar datos',
@@ -600,7 +613,12 @@ class _DetailViewState extends State<_DetailView> {
           ]),
         );
       case _Tab.signos:
-        return VitalsSection(organizationId: _org, patientId: _pid, enrollmentActive: p.active);
+        return VitalsSection(
+          organizationId: _org,
+          patientId: _pid,
+          enrollmentActive: p.active,
+          patientName: p.record.patient.fullName,
+        );
       case _Tab.citas:
         return narrow(
           PatientAppointmentsSection(
