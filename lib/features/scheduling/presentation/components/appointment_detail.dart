@@ -312,7 +312,7 @@ class _AppointmentDetailViewState extends State<AppointmentDetailView> {
         return;
       }
     }
-    final input = await BookAppointmentDialog.show(
+    final input = await BookingScreen.show(
       context,
       catalog: catalog!,
       reschedule: _a,

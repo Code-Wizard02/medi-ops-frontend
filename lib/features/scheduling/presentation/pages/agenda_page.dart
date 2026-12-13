@@ -266,7 +266,7 @@ class _AgendaPageState extends State<AgendaPage> {
             services: catalog.services,
             doctors: catalog.doctors.where((d) => d.userId == scope.userId).toList(),
           );
-    final input = await BookAppointmentDialog.show(
+    final input = await BookingScreen.show(
       context,
       catalog: visible,
       doctorUserId: _doctor,

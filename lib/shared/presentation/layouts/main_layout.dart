@@ -529,7 +529,6 @@ const _topLevelRoutes = {
   '/indicadores',
   '/auditoria',
   '/pagos',
-  '/pagos/resultado',
   '/pagos/mock-checkout',
   '/mis-pagos',
   '/clinical/my-patients',
@@ -553,6 +552,10 @@ String _visiblePath(BuildContext context) {
 
 String _parentOf(String location) {
   if (_topLevelRoutes.contains(location)) return '/home';
+  // Los resultados (cita agendada, pago) traen sus propias acciones y regresan a Citas.
+  if (location == '/pagos/resultado' || location == '/citas/agendada') return '/citas';
+  // El detalle de una cita: /citas/cita/… regresa a /citas, no a /citas/cita.
+  if (location.startsWith('/citas/cita/') && !location.endsWith('/cambiar')) return '/citas';
   final cut = location.lastIndexOf('/');
   return cut <= 0 ? '/home' : location.substring(0, cut);
 }

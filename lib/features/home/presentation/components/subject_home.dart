@@ -13,12 +13,13 @@ import '../../../patients/domain/directory_models.dart';
 import '../../../patients/infrastructure/directory_repository.dart';
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
+import '../../../scheduling/presentation/components/appointment_widgets.dart'
+    show AppointmentDateBlock, SubjectAppointmentArgs, subjectAppointmentPath;
 import '../../../telemedicine/infrastructure/telemedicine_repository.dart';
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show isJoinableVideo, joinVideoRoom;
 import 'staff_home.dart' show homeDateLabel, homeFirstNames;
 
-const _weekdaysShort = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 const _monthsShort = [
   'ene',
   'feb',
@@ -234,7 +235,6 @@ class _NextAppointment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = context.ui;
-    final c = ui.colors;
     final a = appointment;
     if (a == null) {
       return UiSection(
@@ -249,7 +249,7 @@ class _NextAppointment extends StatelessWidget {
               icon: Icons.event_available_outlined,
               variant: UiButtonVariant.soft,
               size: UiButtonSize.sm,
-              onPressed: () => context.go('/citas'),
+              onPressed: () => context.push('/citas/agendar'),
             ),
           ],
         ),
@@ -275,44 +275,7 @@ class _NextAppointment extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (day != null)
-                  Semantics(
-                    label: formatDay(a.date),
-                    excludeSemantics: true,
-                    child: Container(
-                      width: 54,
-                      padding: const EdgeInsets.fromLTRB(0, 7, 0, 8),
-                      decoration: BoxDecoration(
-                        color: UiTone.brand.container(c),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            _weekdaysShort[day.weekday - 1],
-                            style: ui.text.meta.copyWith(
-                              fontSize: 11,
-                              color: c.primary,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          Text(
-                            '${day.day}',
-                            style: ui.text.figure.copyWith(
-                              fontSize: 24,
-                              color: c.primary,
-                              height: 1.05,
-                            ),
-                          ),
-                          Text(
-                            _monthsShort[day.month - 1],
-                            style: ui.text.meta.copyWith(fontSize: 11, color: c.primary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                AppointmentDateBlock(date: a.date),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -354,7 +317,10 @@ class _NextAppointment extends StatelessWidget {
                     label: 'Ver cita',
                     variant: UiButtonVariant.secondary,
                     size: UiButtonSize.sm,
-                    onPressed: () => context.go('/citas'),
+                    onPressed: () => context.push(
+                      subjectAppointmentPath(a.appointmentId),
+                      extra: SubjectAppointmentArgs(appointment: a),
+                    ),
                   ),
                 ],
               ),

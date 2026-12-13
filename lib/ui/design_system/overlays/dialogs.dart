@@ -70,15 +70,21 @@ class UiConfirmDialog extends StatelessWidget {
     required this.onConfirm,
     required this.onKeep,
     this.body,
+    this.content,
     this.icon,
     this.danger = false,
   });
 
   final String title;
   final String? body;
+
+  /// Something to fill in before confirming (a reason field), under [body].
+  final Widget? content;
   final String confirmLabel;
   final String keepLabel;
-  final VoidCallback onConfirm;
+
+  /// Null disables the confirm button (e.g. until [content] is filled in).
+  final VoidCallback? onConfirm;
   final VoidCallback onKeep;
   final IconData? icon;
 
@@ -121,6 +127,7 @@ class UiConfirmDialog extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(body!, style: ui.text.body),
                     ],
+                    if (content != null) ...[const SizedBox(height: 16), content!],
                     const SizedBox(height: 20),
                     UiButton(
                       label: confirmLabel,

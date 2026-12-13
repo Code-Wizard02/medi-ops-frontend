@@ -392,3 +392,121 @@ class UiSubpageHeader extends StatelessWidget {
     );
   }
 }
+
+/// Flecha de regreso de una subpantalla del teléfono (44×44, sola arriba a la izquierda).
+class UiBackButton extends StatelessWidget {
+  const UiBackButton({super.key, required this.onBack, required this.label});
+
+  final VoidCallback onBack;
+
+  /// A dónde regresa («Citas»), para el lector de pantalla.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return Transform.translate(
+      offset: const Offset(-10, 0),
+      child: UiPressable(
+        onTap: onBack,
+        scale: 0.9,
+        semanticLabel: '${MaterialLocalizations.of(context).backButtonTooltip}: $label',
+        focusRadius: BorderRadius.circular(22),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(Icons.arrow_back_rounded, size: 24, color: ui.colors.text),
+        ),
+      ),
+    );
+  }
+}
+
+/// Resultado a pantalla completa (cita agendada, pago confirmado): icono grande en un
+/// círculo de [tone], título, qué pasó y qué sigue, lo que haga falta ([details]) y las
+/// [actions] a lo ancho. Centrado en vertical; hace scroll si no cabe.
+class UiResultView extends StatelessWidget {
+  const UiResultView({
+    super.key,
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.actions,
+    this.message,
+    this.lead,
+    this.details = const [],
+  });
+
+  final IconData icon;
+  final UiTone tone;
+  final String title;
+
+  /// Algo destacado entre el título y el mensaje (el importe).
+  final Widget? lead;
+  final String? message;
+  final List<Widget> details;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final pad = context.uiPagePad;
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, context.uiWide ? 48 : 28, pad, 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(color: tone.container(c), shape: BoxShape.circle),
+                        child: Icon(icon, size: 36, color: tone.foreground(c)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: ui.text.screen.copyWith(fontSize: 26),
+                      ),
+                    ),
+                    if (lead != null) ...[const SizedBox(height: 4), Center(child: lead!)],
+                    if (message != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        message!,
+                        textAlign: TextAlign.center,
+                        style: ui.text.body.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                    for (final (i, child) in details.indexed) ...[
+                      SizedBox(height: i == 0 ? 24 : 16),
+                      child,
+                    ],
+                    const SizedBox(height: 28),
+                    for (final (i, action) in actions.indexed) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      action,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

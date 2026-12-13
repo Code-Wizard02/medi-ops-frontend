@@ -2,34 +2,36 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_alert_banner.dart';
+import '../../../../ui/design_system/design_system.dart';
+import '../../../scheduling/domain/scheduling_models.dart' show Appointment;
+import '../../../scheduling/infrastructure/scheduling_repository.dart';
+import '../../../scheduling/presentation/components/appointment_widgets.dart';
 import '../../domain/payments_models.dart';
 import '../../infrastructure/payments_repository.dart';
-import '../components/payment_widgets.dart';
+import '../components/payment_widgets.dart' show startAppointmentPayment;
 
-/// Pantalla de verificación de resultado de pago (HU-056, HU-058, D-18).
+/// Resultado de un pago (HU-056, HU-058, D-18), primero y en grande.
 ///
-/// NUNCA confía en parámetros de retorno de la URL (`?status=success`, `?canceled=1`, etc.)
-/// como fuente de verdad: siempre consulta el estado real al servidor (`GET /users/me/payments/{id}`
-/// o pagos de la cita) hasta recibir la confirmación procesada por el webhook firmado.
+/// Nunca confía en los parámetros de retorno de la URL (`?status=success`): consulta el
+/// estado real al servidor cada 3 s hasta que el proveedor lo confirma. Si tarda más de un
+/// minuto deja de esperar sin alarmar: el horario sigue apartado y se puede volver a
+/// verificar.
 class PaymentResultPage extends StatefulWidget {
   const PaymentResultPage({
     super.key,
     this.paymentId,
     this.appointmentId,
     this.patientId,
+    this.pollInterval = const Duration(seconds: 3),
   });
 
   final String? paymentId;
   final String? appointmentId;
   final String? patientId;
+  final Duration pollInterval;
 
   @override
   State<PaymentResultPage> createState() => _PaymentResultPageState();
@@ -37,19 +39,27 @@ class PaymentResultPage extends StatefulWidget {
 
 class _PaymentResultPageState extends State<PaymentResultPage> {
   static const _maxPolls = 20;
-  static const _pollInterval = Duration(seconds: 3);
 
   final _repo = serviceLocator<PaymentsRepository>();
   Timer? _timer;
   int _attempts = 0;
   PaymentView? _payment;
-  String? _error;
-  bool _loading = true;
+  Appointment? _appointment;
+  bool _failedToCheck = false;
+  bool _checking = true;
+
+  bool get _hasReference =>
+      (widget.paymentId ?? '').isNotEmpty || (widget.appointmentId ?? '').isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _checkStatus();
+    if (_hasReference) {
+      _check();
+      _loadAppointment();
+    } else {
+      _checking = false;
+    }
   }
 
   @override
@@ -58,226 +68,249 @@ class _PaymentResultPageState extends State<PaymentResultPage> {
     super.dispose();
   }
 
-  Future<void> _checkStatus({bool resetAttempts = false}) async {
-    _timer?.cancel();
-    if (resetAttempts) _attempts = 0;
-
-    final paymentId = widget.paymentId;
-    final appointmentId = widget.appointmentId;
-    if ((paymentId == null || paymentId.isEmpty) &&
-        (appointmentId == null || appointmentId.isEmpty)) {
-      setState(() {
-        _loading = false;
-        _error = null;
-      });
-      return;
-    }
-
-    setState(() {
-      _loading = _payment == null;
-      _error = null;
-    });
-
-    PaymentView? resolved;
-    String? err;
-
-    if (paymentId != null && paymentId.isNotEmpty) {
-      final result = await _repo.myPaymentDetail(paymentId);
-      switch (result) {
-        case Success(value: final detail):
-          resolved = detail.payment;
-        case FailureResult(failure: final f):
-          err = f.message;
-      }
-    } else if (appointmentId != null && appointmentId.isNotEmpty) {
-      final result = await _repo.subjectAppointmentPayments(
-        appointmentId,
-        patientId: widget.patientId,
+  /// La cita, para el resumen. Si no aparece, la pantalla funciona sin ella.
+  Future<void> _loadAppointment() async {
+    final id = widget.appointmentId;
+    if (id == null || id.isEmpty) return;
+    final r = await serviceLocator<SchedulingRepository>().subjectAppointments(
+      patientId: widget.patientId,
+    );
+    if (!mounted) return;
+    if (r case Success(value: final page)) {
+      setState(
+        () => _appointment = page.appointments.where((a) => a.appointmentId == id).firstOrNull,
       );
-      switch (result) {
+    }
+  }
+
+  Future<void> _check({bool restart = false}) async {
+    _timer?.cancel();
+    if (restart) _attempts = 0;
+    setState(() => _checking = true);
+
+    PaymentView? found;
+    var failed = false;
+    final paymentId = widget.paymentId;
+    if (paymentId != null && paymentId.isNotEmpty) {
+      switch (await _repo.myPaymentDetail(paymentId)) {
+        case Success(value: final detail):
+          found = detail.payment;
+        case FailureResult():
+          failed = true;
+      }
+    } else {
+      switch (await _repo.subjectAppointmentPayments(
+        widget.appointmentId!,
+        patientId: widget.patientId,
+      )) {
         case Success(value: final list):
-          if (list.isNotEmpty) resolved = list.first;
-        case FailureResult(failure: final f):
-          err = f.message;
+          found = list.firstOrNull;
+        case FailureResult():
+          failed = true;
       }
     }
-
     if (!mounted) return;
     _attempts++;
     setState(() {
-      _loading = false;
-      if (resolved != null) _payment = resolved;
-      _error = resolved == null ? err : null;
+      _checking = false;
+      if (found != null) _payment = found;
+      _failedToCheck = failed && _payment == null;
     });
-
-    final shouldPoll =
-        _attempts < _maxPolls &&
-        (_payment == null || _payment!.isPending);
-    if (shouldPoll) {
-      _timer = Timer(_pollInterval, _checkStatus);
+    final p = _payment;
+    if (_attempts < _maxPolls && (p == null || p.isPending) && !failed) {
+      _timer = Timer(widget.pollInterval, _check);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
-    final p = _payment;
+  void _toAppointments() => context.go('/citas');
 
-    return SingleChildScrollView(
-      padding: AppDimensions.paddingPage,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Estado de tu pago', style: AppTypography.heading2(context)),
-          AppDimensions.gap4,
-          Text(
-            'Consultamos directamente al servidor la confirmación firmada del '
-            'proveedor de pagos (D-18).',
-            style: muted,
-          ),
-          AppDimensions.gap16,
-          const AppAlertBanner.info(
-            'Confirmación oficial por webhook: regresar desde la pasarela de pago '
-            'no confirma automáticamente la cita. El estado definitivo se actualiza '
-            'únicamente cuando el proveedor notifica al servidor mediante webhook firmado.',
-          ),
-          AppDimensions.gap16,
-          if ((widget.paymentId == null || widget.paymentId!.isEmpty) &&
-              (widget.appointmentId == null || widget.appointmentId!.isEmpty))
-            PaymentSectionCard(
-              title: 'Sin referencia de pago',
-              icon: LucideIcons.info,
-              child: Text(
-                'No recibimos una referencia de pago en el enlace. Puedes consultar '
-                'el estado real en tu historial de pagos o en tus citas.',
-                style: muted,
-              ),
-            )
-          else if (_loading)
-            const PaymentSectionCard(
-              title: 'Verificando pago…',
-              icon: LucideIcons.loader,
-              child: Padding(
-                padding: EdgeInsets.all(AppDimensions.space16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            )
-          else if (_error != null)
-            PaymentSectionCard(
-              title: 'No se pudo consultar el pago',
-              icon: LucideIcons.alertCircle,
-              child: Text(_error!, style: muted.copyWith(color: colors.error)),
-            )
-          else if (p != null)
-            PaymentSectionCard(
-              title: _headlineFor(p.status),
-              icon: _iconFor(p.status),
-              action: PaymentStatusBadge(p.status),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    p.formattedAmount,
-                    style: AppTypography.heading3(context),
-                  ),
-                  AppDimensions.gap8,
-                  Text(_messageFor(p.status), style: muted),
-                  AppDimensions.gap12,
-                  Text(
-                    'Pago ${p.paymentId} · Cita ${p.appointmentId}',
-                    style: AppTypography.caption(
-                      context,
-                    ).copyWith(color: colors.textMuted),
-                  ),
-                  if (p.isPending && _attempts < _maxPolls) ...[
-                    AppDimensions.gap12,
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        AppDimensions.hGap8,
-                        Expanded(
-                          child: Text(
-                            'Esperando confirmación del proveedor (intento $_attempts/$_maxPolls)…',
-                            style: muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            )
-          else
-            PaymentSectionCard(
-              title: 'Pago en proceso',
-              icon: LucideIcons.clock,
-              child: Text(
-                'Aún no vemos un pago registrado para esta cita. Pulsa «Volver a '
-                'verificar» en unos segundos o revisa tus pagos.',
-                style: muted,
-              ),
-            ),
-          AppDimensions.gap16,
-          Wrap(
-            spacing: AppDimensions.space8,
-            runSpacing: AppDimensions.space8,
-            children: [
-              ShadButton(
-                size: ShadButtonSize.sm,
-                leading: const Icon(LucideIcons.refreshCw, size: 14),
-                onPressed: () => _checkStatus(resetAttempts: true),
-                child: const Text('Volver a verificar'),
-              ),
-              ShadButton.outline(
-                size: ShadButtonSize.sm,
-                onPressed: () => context.go('/citas'),
-                child: const Text('Ir a mis citas'),
-              ),
-              ShadButton.outline(
-                size: ShadButtonSize.sm,
-                onPressed: () => context.go('/mis-pagos'),
-                child: const Text('Ver mis pagos'),
-              ),
-            ],
-          ),
-        ],
-      ),
+  void _toAppointment() {
+    final a = _appointment;
+    if (a == null) return _toAppointments();
+    context.go(
+      subjectAppointmentPath(a.appointmentId, patientId: widget.patientId),
+      extra: SubjectAppointmentArgs(appointment: a, patientId: widget.patientId),
     );
   }
 
-  String _headlineFor(String status) => switch (status) {
-    'SUCCEEDED' => 'Pago confirmado',
-    'FAILED' => 'El pago no se completó',
-    'CANCELLED' => 'Pago cancelado',
-    'REFUNDED' => 'Pago reembolsado',
-    _ => 'Verificando confirmación',
-  };
+  /// La tarjeta de la cita. Su estado sólo si ya refleja el pago: justo al confirmarse
+  /// la cita puede seguir un momento como «Falta pagar».
+  List<Widget> _summary({bool showStatus = false}) => [
+    if (_appointment case final a?)
+      AppointmentSummaryCard(
+        appointment: a,
+        showStatus: showStatus && a.status != 'PENDING_PAYMENT',
+      ),
+  ];
 
-  IconData _iconFor(String status) => switch (status) {
-    'SUCCEEDED' => LucideIcons.circleCheck,
-    'FAILED' => LucideIcons.circleX,
-    'CANCELLED' => LucideIcons.ban,
-    'REFUNDED' => LucideIcons.rotateCcw,
-    _ => LucideIcons.clock,
-  };
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final p = _payment;
+    final toAppointments = UiButton(
+      label: 'Ir a mis citas',
+      variant: UiButtonVariant.secondary,
+      expand: true,
+      onPressed: _toAppointments,
+    );
 
-  String _messageFor(String status) => switch (status) {
-    'SUCCEEDED' =>
-      'Tu pago fue confirmado por el proveedor y la cita ha quedado confirmada automáticamente.',
-    'FAILED' =>
-      'El proveedor rechazó o no pudo procesar el cobro. Puedes intentar pagar nuevamente desde tus citas.',
-    'CANCELLED' =>
-      'La sesión de pago fue cancelada antes de completarse. Puedes iniciar un nuevo intento desde tus citas.',
-    'REFUNDED' =>
-      'El proveedor confirmó el reembolso de este pago.',
-    _ =>
-      'El pago sigue pendiente de confirmación por el proveedor. Esta pantalla verifica automáticamente el estado.',
-  };
+    if (!_hasReference) {
+      return UiResultView(
+        icon: Icons.receipt_long_outlined,
+        tone: UiTone.neutral,
+        title: 'No encontramos el pago',
+        message: 'El enlace no trae a qué cita corresponde. Revisa tus citas o tus pagos.',
+        actions: [
+          toAppointments,
+          UiButton(
+            label: 'Ver mis pagos',
+            variant: UiButtonVariant.text,
+            expand: true,
+            onPressed: () => context.go('/mis-pagos'),
+          ),
+        ],
+      );
+    }
+
+    if (_failedToCheck) {
+      return UiResultView(
+        icon: Icons.wifi_off_rounded,
+        tone: UiTone.warning,
+        title: 'No pudimos revisar tu pago',
+        message: 'Revisa tu conexión e intenta de nuevo. Si ya pagaste, tu horario sigue apartado.',
+        details: _summary(),
+        actions: [
+          UiButton(
+            label: 'Volver a verificar',
+            icon: Icons.refresh_rounded,
+            expand: true,
+            loading: _checking,
+            onPressed: () => _check(restart: true),
+          ),
+          toAppointments,
+        ],
+      );
+    }
+
+    switch (p?.status) {
+      case 'SUCCEEDED':
+        final paidAt = p!.confirmedAt ?? p.updatedAt;
+        return UiResultView(
+          icon: Icons.check_circle_outline_rounded,
+          tone: UiTone.success,
+          title: 'Pago confirmado',
+          lead: Text(p.formattedAmount, style: ui.text.figure.copyWith(fontSize: 22)),
+          message: 'Tu cita quedó confirmada.',
+          details: [
+            ..._summary(showStatus: true),
+            if (paidAt != null)
+              Text(
+                'Pagado el ${dayMonth(paidAt)}, ${_hhmm(paidAt)}',
+                textAlign: TextAlign.center,
+                style: ui.text.meta,
+              ),
+          ],
+          actions: [
+            UiButton(label: 'Ver mi cita', expand: true, onPressed: _toAppointment),
+            UiButton(
+              label: 'Ver mis pagos',
+              variant: UiButtonVariant.text,
+              expand: true,
+              onPressed: () => context.go('/mis-pagos'),
+            ),
+          ],
+        );
+      case 'FAILED' || 'CANCELLED':
+        return UiResultView(
+          icon: Icons.cancel_outlined,
+          tone: UiTone.error,
+          title: 'El pago no se completó',
+          message:
+              'El banco no aprobó el cobro o se canceló antes de terminar. Tu horario sigue '
+              'apartado.',
+          details: _summary(),
+          actions: [
+            if (_appointment case final a? when a.status == 'PENDING_PAYMENT')
+              UiButton(
+                label: 'Intentar de nuevo',
+                icon: Icons.credit_card_rounded,
+                expand: true,
+                onPressed: () => startAppointmentPayment(context, a, patientId: widget.patientId),
+              ),
+            toAppointments,
+          ],
+        );
+      case 'REFUNDED':
+        return UiResultView(
+          icon: Icons.replay_rounded,
+          tone: UiTone.neutral,
+          title: 'Pago reembolsado',
+          lead: Text(p!.formattedAmount, style: ui.text.figure.copyWith(fontSize: 22)),
+          message: 'La clínica te devolvió este pago.',
+          details: _summary(),
+          actions: [
+            UiButton(
+              label: 'Ver mis pagos',
+              expand: true,
+              onPressed: () => context.go('/mis-pagos'),
+            ),
+            toAppointments,
+          ],
+        );
+    }
+
+    // Pendiente (o todavía sin registro): se espera hasta un minuto.
+    if (_attempts < _maxPolls) {
+      return UiResultView(
+        icon: Icons.hourglass_top_rounded,
+        tone: UiTone.info,
+        title: 'Confirmando tu pago',
+        message: 'Esperamos la confirmación del banco. Suele tardar unos segundos.',
+        details: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 10),
+              Text('Verificando…', style: ui.text.support),
+            ],
+          ),
+          ..._summary(),
+        ],
+        actions: [toAppointments],
+      );
+    }
+    return UiResultView(
+      icon: Icons.hourglass_bottom_rounded,
+      tone: UiTone.warning,
+      title: 'Tu pago sigue en proceso',
+      message:
+          'A veces el banco tarda unos minutos. Vuelve a verificar en un momento o revisa '
+          'tus pagos más tarde; tu horario sigue apartado.',
+      details: _summary(),
+      actions: [
+        UiButton(
+          label: 'Volver a verificar',
+          icon: Icons.refresh_rounded,
+          variant: UiButtonVariant.secondary,
+          expand: true,
+          loading: _checking,
+          onPressed: () => _check(restart: true),
+        ),
+        UiButton(
+          label: 'Ir a mis citas',
+          variant: UiButtonVariant.text,
+          expand: true,
+          onPressed: _toAppointments,
+        ),
+      ],
+    );
+  }
 }
+
+String _hhmm(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

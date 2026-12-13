@@ -38,7 +38,11 @@ import '../../features/profile/presentation/pages/professional_info_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/scheduling/presentation/pages/agenda_page.dart';
 import '../../features/scheduling/presentation/pages/availability_page.dart';
+import '../../features/scheduling/presentation/components/appointment_widgets.dart'
+    show SubjectAppointmentArgs;
 import '../../features/scheduling/presentation/pages/my_appointments_page.dart';
+import '../../features/scheduling/presentation/pages/subject_appointment_page.dart';
+import '../../features/scheduling/presentation/pages/subject_booking_page.dart';
 import '../../features/scheduling/presentation/pages/scheduling_settings_page.dart';
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
@@ -291,7 +295,43 @@ final appRouter = GoRouter(
             ),
           ],
         ),
-        GoRoute(path: '/citas', builder: (context, state) => const MyAppointmentsPage()),
+        GoRoute(
+          path: '/citas',
+          builder: (context, state) => const MyAppointmentsPage(),
+          routes: [
+            GoRoute(
+              path: 'agendar',
+              builder: (context, state) =>
+                  SubjectBookingPage(patientId: state.uri.queryParameters['para']),
+            ),
+            GoRoute(
+              path: 'agendada',
+              builder: (context, state) =>
+                  BookedPage(args: state.extra is BookedArgs ? state.extra! as BookedArgs : null),
+            ),
+            GoRoute(
+              path: 'cita/:appointmentId',
+              builder: (context, state) => SubjectAppointmentPage(
+                appointmentId: state.pathParameters['appointmentId']!,
+                patientId: state.uri.queryParameters['para'],
+                args: state.extra is SubjectAppointmentArgs
+                    ? state.extra! as SubjectAppointmentArgs
+                    : null,
+              ),
+              routes: [
+                GoRoute(
+                  path: 'cambiar',
+                  builder: (context, state) => SubjectReschedulePage(
+                    appointmentId: state.pathParameters['appointmentId']!,
+                    args: state.extra is SubjectAppointmentArgs
+                        ? state.extra! as SubjectAppointmentArgs
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
         GoRoute(path: '/recetas', builder: (context, state) => const IssuedPrescriptionsPage()),
         GoRoute(path: '/indicadores', builder: (context, state) => const IndicatorsPage()),
         GoRoute(path: '/auditoria', builder: (context, state) => const AuditTrailPage()),

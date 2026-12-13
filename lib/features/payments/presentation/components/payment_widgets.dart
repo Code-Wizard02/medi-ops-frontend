@@ -13,8 +13,7 @@ import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
-import '../../../patients/presentation/components/patient_dialogs.dart'
-    show toast;
+import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../../scheduling/domain/scheduling_models.dart' show Appointment;
 import '../../domain/payments_models.dart';
 import '../../infrastructure/payments_repository.dart';
@@ -37,8 +36,7 @@ class PaymentStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, type) =
-        paymentStatusLabels[status] ?? (status, StatusType.neutral);
+    final (label, type) = paymentStatusLabels[status] ?? (status, StatusType.neutral);
     return StatusBadge(label: label, type: type, showDot: false);
   }
 }
@@ -50,8 +48,7 @@ class PaymentSettingsStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, type) =
-        paymentSettingsStatusLabels[status] ?? (status, StatusType.neutral);
+    final (label, type) = paymentSettingsStatusLabels[status] ?? (status, StatusType.neutral);
     return StatusBadge(label: label, type: type, showDot: false);
   }
 }
@@ -63,8 +60,7 @@ class RefundStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, type) =
-        refundStatusLabels[status] ?? (status, StatusType.neutral);
+    final (label, type) = refundStatusLabels[status] ?? (status, StatusType.neutral);
     return StatusBadge(label: label, type: type, showDot: false);
   }
 }
@@ -103,9 +99,7 @@ class PaymentSectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: colors.primary),
               AppDimensions.hGap8,
-              Expanded(
-                child: Text(title, style: AppTypography.labelLarge(context)),
-              ),
+              Expanded(child: Text(title, style: AppTypography.labelLarge(context))),
               ?action,
             ],
           ),
@@ -113,9 +107,7 @@ class PaymentSectionCard extends StatelessWidget {
             AppDimensions.gap4,
             Text(
               subtitle!,
-              style: AppTypography.bodySmall(
-                context,
-              ).copyWith(color: colors.textMuted),
+              style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted),
             ),
           ],
           AppDimensions.gap12,
@@ -128,12 +120,7 @@ class PaymentSectionCard extends StatelessWidget {
 
 /// Fila resumida de un pago en listados (sin datos de tarjeta ni PHI clínico, D-17).
 class PaymentSummaryTile extends StatelessWidget {
-  const PaymentSummaryTile({
-    super.key,
-    required this.payment,
-    this.onTap,
-    this.trailing,
-  });
+  const PaymentSummaryTile({super.key, required this.payment, this.onTap, this.trailing});
 
   final PaymentView payment;
   final VoidCallback? onTap;
@@ -142,9 +129,7 @@ class PaymentSummaryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
+    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
     final p = payment;
     final metaParts = [
       if (p.appointmentId.isNotEmpty) 'Cita ${p.appointmentId}',
@@ -178,10 +163,7 @@ class PaymentSummaryTile extends StatelessWidget {
                         runSpacing: AppDimensions.space4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            p.formattedAmount,
-                            style: AppTypography.labelLarge(context),
-                          ),
+                          Text(p.formattedAmount, style: AppTypography.labelLarge(context)),
                           PaymentStatusBadge(p.status),
                         ],
                       ),
@@ -201,11 +183,7 @@ class PaymentSummaryTile extends StatelessWidget {
                   AppDimensions.hGap8,
                   trailing!,
                 ] else if (onTap != null)
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 18,
-                    color: colors.textMuted,
-                  ),
+                  Icon(LucideIcons.chevronRight, size: 18, color: colors.textMuted),
               ],
             ),
           ),
@@ -246,11 +224,7 @@ Future<void> openCheckoutFlow(
         webOnlyWindowName: '_blank',
       );
       if (!launched && context.mounted) {
-        toast(
-          context,
-          'No se pudo abrir la pasarela de pago. Intenta nuevamente.',
-          error: true,
-        );
+        toast(context, 'No se pudo abrir la pasarela de pago. Intenta nuevamente.', error: true);
         return;
       }
     }
@@ -269,79 +243,42 @@ Future<void> openCheckoutFlow(
   context.push(resultUri.toString());
 }
 
-/// Botón «Pagar cita» reutilizable para citas `PENDING_PAYMENT` del paciente o tutor
-/// (HU-055, HU-056, HU-058).
-class SubjectPayAppointmentButton extends StatefulWidget {
-  const SubjectPayAppointmentButton({
-    super.key,
-    required this.appointment,
-    this.patientId,
-    this.onRefresh,
-  });
-
-  final Appointment appointment;
-  final String? patientId;
-  final VoidCallback? onRefresh;
-
-  @override
-  State<SubjectPayAppointmentButton> createState() =>
-      _SubjectPayAppointmentButtonState();
-}
-
-class _SubjectPayAppointmentButtonState
-    extends State<SubjectPayAppointmentButton> {
-  final _repo = serviceLocator<PaymentsRepository>();
-  bool _busy = false;
-
-  Future<void> _pay() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-
-    final idempotencyKey = IdempotencyKey.generate();
-    final baseQuery = Uri(
-      queryParameters: {
-        'appointmentId': widget.appointment.appointmentId,
-        if (widget.patientId != null) 'patientId': widget.patientId!,
-      },
-    ).query;
-    final returnPath = '/pagos/resultado?$baseQuery';
-    final returnUrl = buildWebReturnUrl(returnPath);
-
-    final result = await _repo.createSubjectAppointmentPayment(
-      widget.appointment.appointmentId,
-      patientId: widget.patientId,
-      idempotencyKey: idempotencyKey,
-      successUrl: returnUrl,
-      cancelUrl: returnUrl,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-
-    switch (result) {
-      case Success(value: final checkout):
-        await openCheckoutFlow(
-          context,
-          checkout: checkout,
-          appointmentId: widget.appointment.appointmentId,
-          patientId: widget.patientId,
-        );
-        widget.onRefresh?.call();
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.appointment.status != 'PENDING_PAYMENT') {
-      return const SizedBox.shrink();
-    }
-    return ShadButton(
-      size: ShadButtonSize.sm,
-      leading: const Icon(LucideIcons.creditCard, size: 14),
-      onPressed: _busy ? null : _pay,
-      child: Text(_busy ? 'Abriendo…' : 'Pagar cita'),
-    );
+/// Inicia el pago en línea de una cita `PENDING_PAYMENT` del paciente o del tutor y abre la
+/// pasarela; al volver, `/pagos/resultado` consulta el estado real (HU-055, HU-056, HU-058).
+Future<void> startAppointmentPayment(
+  BuildContext context,
+  Appointment appointment, {
+  String? patientId,
+}) async {
+  final repo = serviceLocator<PaymentsRepository>();
+  final query = Uri(
+    queryParameters: {'appointmentId': appointment.appointmentId, 'patientId': ?patientId},
+  ).query;
+  final returnUrl = buildWebReturnUrl('/pagos/resultado?$query');
+  final result = await repo.createSubjectAppointmentPayment(
+    appointment.appointmentId,
+    patientId: patientId,
+    idempotencyKey: IdempotencyKey.generate(),
+    successUrl: returnUrl,
+    cancelUrl: returnUrl,
+  );
+  if (!context.mounted) return;
+  switch (result) {
+    case Success(value: final checkout):
+      await openCheckoutFlow(
+        context,
+        checkout: checkout,
+        appointmentId: appointment.appointmentId,
+        patientId: patientId,
+      );
+    case FailureResult(failure: final f):
+      showUiToast(
+        context,
+        'No pudimos abrir el pago',
+        subtitle: f.message,
+        icon: Icons.error_outline_rounded,
+        accent: context.ui.colors.danger,
+      );
   }
 }
 
@@ -359,12 +296,10 @@ class StaffAppointmentPaymentPanel extends StatefulWidget {
   final bool canInitiate;
 
   @override
-  State<StaffAppointmentPaymentPanel> createState() =>
-      _StaffAppointmentPaymentPanelState();
+  State<StaffAppointmentPaymentPanel> createState() => _StaffAppointmentPaymentPanelState();
 }
 
-class _StaffAppointmentPaymentPanelState
-    extends State<StaffAppointmentPaymentPanel> {
+class _StaffAppointmentPaymentPanelState extends State<StaffAppointmentPaymentPanel> {
   final _repo = serviceLocator<PaymentsRepository>();
   List<PaymentView>? _payments;
   String? _error;
@@ -427,9 +362,7 @@ class _StaffAppointmentPaymentPanelState
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
+    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
     final a = widget.appointment;
 
     return Container(
@@ -445,12 +378,7 @@ class _StaffAppointmentPaymentPanelState
             children: [
               Icon(LucideIcons.creditCard, size: 16, color: colors.primary),
               AppDimensions.hGap8,
-              Expanded(
-                child: Text(
-                  'Cobro electrónico',
-                  style: AppTypography.labelMedium(context),
-                ),
-              ),
+              Expanded(child: Text('Cobro electrónico', style: AppTypography.labelMedium(context))),
               if (a.status == 'PENDING_PAYMENT' && widget.canInitiate)
                 ShadButton(
                   size: ShadButtonSize.sm,
@@ -597,9 +525,7 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
+    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
     final detail = _detail;
     final p = detail?.payment;
 
@@ -608,10 +534,7 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
       description: Text('Referencia ${widget.paymentId}'),
       constraints: const BoxConstraints(maxWidth: 600),
       actions: [
-        if (widget.canRefund &&
-            widget.organizationId != null &&
-            p != null &&
-            p.canRefund)
+        if (widget.canRefund && widget.organizationId != null && p != null && p.canRefund)
           ShadButton.destructive(
             onPressed: () => _requestRefund(p),
             child: const Text('Solicitar reembolso'),
@@ -651,24 +574,13 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
                     _MetaLine('Cita', detail.payment.appointmentId),
                     _MetaLine(
                       'Proveedor',
-                      detail.payment.provider.isEmpty
-                          ? '—'
-                          : detail.payment.provider.toUpperCase(),
+                      detail.payment.provider.isEmpty ? '—' : detail.payment.provider.toUpperCase(),
                     ),
-                    _MetaLine(
-                      'Creado',
-                      formatPaymentTimestamp(detail.payment.createdAt),
-                    ),
+                    _MetaLine('Creado', formatPaymentTimestamp(detail.payment.createdAt)),
                     if (detail.payment.confirmedAt != null)
-                      _MetaLine(
-                        'Confirmado',
-                        formatPaymentTimestamp(detail.payment.confirmedAt),
-                      ),
+                      _MetaLine('Confirmado', formatPaymentTimestamp(detail.payment.confirmedAt)),
                     if (detail.payment.refundedAmountMinor > 0)
-                      _MetaLine(
-                        'Monto reembolsado',
-                        detail.payment.formattedRefunded,
-                      ),
+                      _MetaLine('Monto reembolsado', detail.payment.formattedRefunded),
                     AppDimensions.gap16,
                     Text(
                       'Reembolsos (${detail.refunds.length})',
@@ -680,9 +592,7 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
                     else
                       for (final r in detail.refunds)
                         Container(
-                          margin: const EdgeInsets.only(
-                            bottom: AppDimensions.space8,
-                          ),
+                          margin: const EdgeInsets.only(bottom: AppDimensions.space8),
                           padding: const EdgeInsets.all(AppDimensions.space12),
                           decoration: BoxDecoration(
                             border: Border.all(color: colors.border),
@@ -724,19 +634,13 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
                     else
                       for (final e in detail.events)
                         Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppDimensions.space8,
-                          ),
+                          padding: const EdgeInsets.only(bottom: AppDimensions.space8),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
                                 padding: const EdgeInsets.only(top: 6),
-                                child: Icon(
-                                  Icons.circle,
-                                  size: 8,
-                                  color: colors.primary,
-                                ),
+                                child: Icon(Icons.circle, size: 8, color: colors.primary),
                               ),
                               AppDimensions.hGap8,
                               Expanded(
@@ -749,8 +653,7 @@ class _PaymentDetailDialogState extends State<PaymentDetailDialog> {
                                     ),
                                     if (e.actorLabel.isNotEmpty)
                                       Text('Por ${e.actorLabel}', style: muted),
-                                    if ((e.detail ?? '').isNotEmpty)
-                                      Text(e.detail!, style: muted),
+                                    if ((e.detail ?? '').isNotEmpty) Text(e.detail!, style: muted),
                                   ],
                                 ),
                               ),
@@ -782,16 +685,11 @@ class _MetaLine extends StatelessWidget {
             width: 140,
             child: Text(
               label,
-              style: AppTypography.bodySmall(
-                context,
-              ).copyWith(color: colors.textMuted),
+              style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted),
             ),
           ),
           Expanded(
-            child: Text(
-              value.isEmpty ? '—' : value,
-              style: AppTypography.bodySmall(context),
-            ),
+            child: Text(value.isEmpty ? '—' : value, style: AppTypography.bodySmall(context)),
           ),
         ],
       ),
@@ -801,11 +699,7 @@ class _MetaLine extends StatelessWidget {
 
 /// Entrada validada para solicitar un reembolso (HU-059, AP-118).
 class RefundInput {
-  const RefundInput({
-    this.amountMinor,
-    required this.reason,
-    required this.idempotencyKey,
-  });
+  const RefundInput({this.amountMinor, required this.reason, required this.idempotencyKey});
 
   /// `null` indica reembolso total del saldo restante.
   final int? amountMinor;
@@ -818,13 +712,11 @@ class RefundRequestDialog extends StatefulWidget {
 
   final PaymentView payment;
 
-  static Future<RefundInput?> show(
-    BuildContext context, {
-    required PaymentView payment,
-  }) => showShadDialog<RefundInput>(
-    context: context,
-    builder: (_) => RefundRequestDialog(payment: payment),
-  );
+  static Future<RefundInput?> show(BuildContext context, {required PaymentView payment}) =>
+      showShadDialog<RefundInput>(
+        context: context,
+        builder: (_) => RefundRequestDialog(payment: payment),
+      );
 
   @override
   State<RefundRequestDialog> createState() => _RefundRequestDialogState();
@@ -868,38 +760,27 @@ class _RefundRequestDialogState extends State<RefundRequestDialog> {
       amountMinor = parsed;
     }
 
-    Navigator.of(context).pop(
-      RefundInput(
-        amountMinor: amountMinor,
-        reason: reason,
-        idempotencyKey: _idempotencyKey,
-      ),
-    );
+    Navigator.of(
+      context,
+    ).pop(RefundInput(amountMinor: amountMinor, reason: reason, idempotencyKey: _idempotencyKey));
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
+    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
     final p = widget.payment;
 
     return ShadDialog(
       title: const Text('Solicitar reembolso'),
-      description: Text(
-        'Saldo reembolsable: ${formatMoneyMinor(p.refundableMinor, p.currency)}.',
-      ),
+      description: Text('Saldo reembolsable: ${formatMoneyMinor(p.refundableMinor, p.currency)}.'),
       constraints: const BoxConstraints(maxWidth: 480),
       actions: [
         ShadButton.outline(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        ShadButton.destructive(
-          onPressed: _submit,
-          child: const Text('Solicitar reembolso'),
-        ),
+        ShadButton.destructive(onPressed: _submit, child: const Text('Solicitar reembolso')),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -932,12 +813,8 @@ class _RefundRequestDialogState extends State<RefundRequestDialog> {
             ShadInput(
               controller: _amount,
               placeholder: const Text('Monto a reembolsar (ej. 250.00)'),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
               leading: const Text('\$'),
               trailing: Text(p.currency),
               onChanged: (_) => setState(() => _error = null),
@@ -986,9 +863,7 @@ Future<String?> askReconcileReason(
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) {
         final colors = AppColors.of(dialogContext);
-        final muted = AppTypography.bodySmall(
-          dialogContext,
-        ).copyWith(color: colors.textMuted);
+        final muted = AppTypography.bodySmall(dialogContext).copyWith(color: colors.textMuted);
         return ShadDialog(
           title: const Text('Conciliar pago'),
           description: Text(
@@ -1005,10 +880,7 @@ Future<String?> askReconcileReason(
               onPressed: () {
                 final text = controller.text.trim();
                 if (text.length < 5 || text.length > 500) {
-                  setState(
-                    () => error =
-                        'El motivo debe tener entre 5 y 500 caracteres.',
-                  );
+                  setState(() => error = 'El motivo debe tener entre 5 y 500 caracteres.');
                   return;
                 }
                 Navigator.of(dialogContext).pop(text);
@@ -1022,9 +894,7 @@ Future<String?> askReconcileReason(
             children: [
               ShadInput(
                 controller: controller,
-                placeholder: const Text(
-                  'Motivo operativo de la conciliación (obligatorio)',
-                ),
+                placeholder: const Text('Motivo operativo de la conciliación (obligatorio)'),
                 maxLines: 3,
                 onChanged: (_) => setState(() => error = null),
               ),

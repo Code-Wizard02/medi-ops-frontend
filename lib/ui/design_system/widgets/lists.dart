@@ -153,6 +153,84 @@ class _OptionRow extends StatelessWidget {
   }
 }
 
+/// Card for a single choice among a few (doctor, service, clinic): radio, optional
+/// [leading] (avatar), title and detail, and something on the right ([trailing],
+/// e.g. the price). The selected one gets a brand border. Stack them with a gap of 8.
+class UiChoiceCard extends StatelessWidget {
+  const UiChoiceCard({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.detail,
+    this.leading,
+    this.trailing,
+  });
+
+  final String title;
+  final String? detail;
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final radius = BorderRadius.circular(18);
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      child: UiPressable(
+        onTap: onTap,
+        scale: 0.99,
+        focusRadius: radius,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: radius,
+            border: Border.all(color: selected ? c.primary : c.border, width: selected ? 1.6 : 1),
+          ),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.primary : c.border,
+                    width: selected ? 6 : 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: ui.text.item.copyWith(fontSize: 14.5)),
+                    if (detail != null && detail!.isNotEmpty) Text(detail!, style: ui.text.meta),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A label on the left and any control (switch, stepper, value) on the right.
 /// Use it alone (rounded card) or inside a [UiListGroup].
 class UiListRow extends StatelessWidget {

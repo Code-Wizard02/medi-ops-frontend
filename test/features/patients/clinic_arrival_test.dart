@@ -134,6 +134,12 @@ Future<void> _pump(WidgetTester tester, Widget child, {Size size = _phone}) asyn
       GoRoute(
         path: '/citas',
         builder: (_, _) => const Scaffold(body: Text('citas')),
+        routes: [
+          GoRoute(
+            path: 'agendar',
+            builder: (_, _) => const Scaffold(body: Text('agendar')),
+          ),
+        ],
       ),
       GoRoute(
         path: '/profile/patient',
@@ -230,12 +236,12 @@ void main() {
       expect(find.textContaining('Hoy, 15:30'), findsOneWidget);
     });
 
-    testWidgets('sin citas ofrece agendar', (tester) async {
+    testWidgets('sin citas lleva directo a agendar', (tester) async {
       await _pump(tester, _home(withClinic(appointments: const [])));
       expect(find.text('No tienes citas próximas'), findsOneWidget);
       await tester.tap(find.text('Agendar cita'));
       await tester.pumpAndSettle();
-      expect(find.text('citas'), findsOneWidget);
+      expect(find.text('agendar'), findsOneWidget);
     });
 
     testWidgets('el expediente y las clínicas llevan a su lugar', (tester) async {

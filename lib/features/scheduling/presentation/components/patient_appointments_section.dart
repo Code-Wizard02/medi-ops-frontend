@@ -37,7 +37,7 @@ Future<bool> bookAppointmentFor(
         return false;
     }
   }
-  final input = await BookAppointmentDialog.show(
+  final input = await BookingScreen.show(
     context,
     catalog: scope.manages
         ? c

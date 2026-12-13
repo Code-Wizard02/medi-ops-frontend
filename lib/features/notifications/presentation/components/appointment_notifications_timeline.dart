@@ -54,8 +54,10 @@ class _AppointmentNotificationsTimelineState extends State<AppointmentNotificati
   @override
   Widget build(BuildContext context) {
     final text = context.ui.text;
+    final staff = widget.organizationId != null;
     return UiSection(
-      title: 'Avisos al paciente',
+      // El paciente lee «Avisos»: son los suyos.
+      title: staff ? 'Avisos al paciente' : 'Avisos',
       action: UiButton(
         label: 'Actualizar',
         variant: UiButtonVariant.text,
@@ -77,7 +79,9 @@ class _AppointmentNotificationsTimelineState extends State<AppointmentNotificati
                 style: text.support,
               ),
               Success(value: final data) when data.notifications.isEmpty => Text(
-                'Todavía no se le ha enviado ningún aviso.',
+                staff
+                    ? 'Todavía no se le ha enviado ningún aviso.'
+                    : 'Todavía no te hemos enviado avisos de esta cita.',
                 style: text.support,
               ),
               Success(value: final data) => Column(
@@ -85,7 +89,7 @@ class _AppointmentNotificationsTimelineState extends State<AppointmentNotificati
                 children: [
                   for (final (i, item) in data.notifications.indexed) ...[
                     if (i > 0) const SizedBox(height: 14),
-                    _TimelineItem(item: item),
+                    _TimelineItem(item: item, technical: staff),
                   ],
                 ],
               ),
@@ -106,9 +110,12 @@ UiTone _tone(StatusType t) => switch (t) {
 };
 
 class _TimelineItem extends StatelessWidget {
-  const _TimelineItem({required this.item});
+  const _TimelineItem({required this.item, required this.technical});
 
   final NotificationLogItem item;
+
+  /// El detalle técnico de un fallo sólo lo ve el personal.
+  final bool technical;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +143,7 @@ class _TimelineItem extends StatelessWidget {
               Text(item.templateLabel, style: ui.text.item.copyWith(fontSize: 14.5)),
               const SizedBox(height: 2),
               Text(details, style: ui.text.meta),
-              if (item.error != null && item.error!.isNotEmpty) ...[
+              if (technical && item.error != null && item.error!.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
                   'Detalle técnico: ${item.error}',
