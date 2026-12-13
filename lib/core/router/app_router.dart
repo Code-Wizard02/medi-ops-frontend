@@ -168,7 +168,11 @@ final appRouter = GoRouter(
       path: '/onboarding/route-selection',
       builder: (context, state) => const RouteSelectionPage(),
     ),
-    GoRoute(path: '/', builder: (context, state) => const LoginPage()),
+    GoRoute(
+      path: '/',
+      builder: (context, state) =>
+          LoginPage(register: state.uri.queryParameters['registro'] == '1'),
+    ),
     GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
     GoRoute(
       path: '/reset-password',
@@ -242,11 +246,10 @@ final appRouter = GoRouter(
             ),
             GoRoute(
               path: ':patientId',
-              builder: (context, state) =>
-                  PatientDetailPage(
-                    patientId: state.pathParameters['patientId']!,
-                    backLabel: state.extra is String ? state.extra as String : null,
-                  ),
+              builder: (context, state) => PatientDetailPage(
+                patientId: state.pathParameters['patientId']!,
+                backLabel: state.extra is String ? state.extra as String : null,
+              ),
             ),
           ],
         ),

@@ -24,7 +24,10 @@ import '../widgets/sign_in_layout.dart';
 /// cambia el formulario en la misma pantalla. Cuando el servidor pide el segundo paso, la
 /// pantalla muestra la verificación con la flecha para usar otra cuenta.
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.register = false});
+
+  /// Abre directo en «Crear cuenta» (p. ej. desde el enlace de una invitación).
+  final bool register;
 
   @override
   Widget build(BuildContext context) {
@@ -34,17 +37,19 @@ class LoginPage extends StatelessWidget {
         BlocProvider(create: (_) => serviceLocator<OnboardingCubit>()),
         BlocProvider(create: (_) => serviceLocator<PrivacyConfigCubit>()..fetchCurrentConfig()),
       ],
-      child: const _SignInView(),
+      child: _SignInView(register: register),
     );
   }
 }
 
 class _SignInView extends HookWidget {
-  const _SignInView();
+  const _SignInView({this.register = false});
+
+  final bool register;
 
   @override
   Widget build(BuildContext context) {
-    final registering = useState(false);
+    final registering = useState(register);
     final l10n = AppLocalizations.of(context)!;
 
     Future<void> onGoogle() async {
