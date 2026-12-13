@@ -21,7 +21,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInSubtitle => 'Welcome Back, Please enter Your details';
 
   @override
-  String get signUpSubtitle => 'Sign up to start using MediOps.';
+  String get signUpSubtitle =>
+      'To book appointments, see your record or care for your patients.';
 
   @override
   String get signInTab => 'Sign In';
@@ -42,7 +43,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullNameLabel => 'Full name';
 
   @override
-  String get fullNameHint => 'Dr. Laura Lopez';
+  String get fullNameHint => 'First and last name';
 
   @override
   String get fullNameErrorEmpty => 'Enter your full name';
@@ -112,7 +113,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Password reset successfully. Sign in with your new password.';
 
   @override
-  String get verifyEmailTitle => 'Verify your email';
+  String get verifyEmailTitle => 'Check your email';
 
   @override
   String verifyEmailSubtitle(String email) {
@@ -126,11 +127,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyNoticeCheckbox => 'I have read and accept the';
 
   @override
-  String get privacyNoticeLink => 'Privacy Notice';
+  String get privacyNoticeLink => 'Privacy notice';
 
   @override
   String get privacyNoticeRequired =>
-      'You must accept the privacy notice to continue';
+      'Accept the notice to create your account.';
 
   @override
   String get signInHeading => 'Sign in to your account';
@@ -259,4 +260,192 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
+
+  @override
+  String get passwordRuleLength => '8 characters or more';
+
+  @override
+  String get passwordRuleUpper => 'One uppercase letter';
+
+  @override
+  String get passwordRuleLower => 'One lowercase letter';
+
+  @override
+  String get passwordRuleNumber => 'One number';
+
+  @override
+  String get passwordRulesMissing => 'The password is missing something';
+
+  @override
+  String get privacyFullDocument => 'Full document';
+
+  @override
+  String get privacyFullDocumentHint => 'PDF · opens in a new tab';
+
+  @override
+  String get privacyAcceptNotice => 'Accept the notice';
+
+  @override
+  String get privacyContentUnavailable =>
+      'The notice text isn\'t available. Open the full document or contact support.';
+
+  @override
+  String get closeAction => 'Close';
+
+  @override
+  String get codeFieldLabel => '6-digit code';
+
+  @override
+  String get codeMissingAll => 'Enter the 6 digits';
+
+  @override
+  String get verifyEmailCodeHelp =>
+      'You can paste it whole. If you don\'t see it, check your spam folder.';
+
+  @override
+  String get verifyEmailButton => 'Verify email';
+
+  @override
+  String get verifyEmailResendPrompt => 'Didn\'t get it?';
+
+  @override
+  String get verifyEmailResend => 'Send another code';
+
+  @override
+  String get verifyEmailResent => 'We sent you a new code';
+
+  @override
+  String get verifyEmailResendFailed => 'We couldn\'t send the code';
+
+  @override
+  String get verifyEmailWrongPrompt => 'Typed the wrong email?';
+
+  @override
+  String get verifyEmailWrongLink => 'Sign up with another';
+
+  @override
+  String get verifyEmailPendingTitle => 'Your email isn\'t verified yet';
+
+  @override
+  String get verifyEmailPendingBody =>
+      'Enter the code we sent when you signed up, or request a new one.';
+
+  @override
+  String get verifyEmailBack => 'Back to sign in';
+
+  @override
+  String get emailVerifiedTitle => 'Email verified';
+
+  @override
+  String get emailVerifiedBody => 'Sign in with your password to get started.';
+
+  @override
+  String get routeTitle => 'How will you use MediOps?';
+
+  @override
+  String get routeHelp =>
+      'Choose what describes you; we\'ll set up your home with it.';
+
+  @override
+  String get routeGroupCare => 'To get care';
+
+  @override
+  String get routeGroupWork => 'To work in healthcare';
+
+  @override
+  String get routePatient => 'Patient';
+
+  @override
+  String get routePatientHelp => 'Book appointments and see my record';
+
+  @override
+  String get routeGuardian => 'Guardian or representative';
+
+  @override
+  String get routeGuardianHelp =>
+      'Manage the care of a minor or someone in my charge';
+
+  @override
+  String get routeDoctor => 'Independent doctor';
+
+  @override
+  String get routeDoctorHelp => 'My practice, my schedule and my patients';
+
+  @override
+  String get routeOrganization => 'Create a clinic';
+
+  @override
+  String get routeOrganizationHelp => 'Register it and invite its team';
+
+  @override
+  String get routeInvited => 'A clinic invited me';
+
+  @override
+  String get routeInvitedHelp => 'Join with the invitation I received';
+
+  @override
+  String get routeContinue => 'Continue';
+
+  @override
+  String get routeContinuePatient => 'Continue as a patient';
+
+  @override
+  String get routeContinueGuardian => 'Continue as a guardian';
+
+  @override
+  String get routeContinueDoctor => 'Continue as an independent doctor';
+
+  @override
+  String get routeContinueOrganization => 'Create my clinic';
+
+  @override
+  String get routeContinueInvited => 'Find my invitation';
+
+  @override
+  String get routePickOne => 'Choose an option';
+
+  @override
+  String get routeErrorTitle => 'We couldn\'t save your choice';
+
+  @override
+  String get signOutAction => 'Sign out';
+
+  @override
+  String get consentTitle => 'Privacy notice';
+
+  @override
+  String get consentHelp =>
+      'Read it to the end and accept it to keep using MediOps.';
+
+  @override
+  String get consentAccept => 'Accept and continue';
+
+  @override
+  String get consentScrollReason => 'Reach the end of the notice to accept it';
+
+  @override
+  String get consentSignOut => 'Not now, sign out';
+
+  @override
+  String get consentErrorTitle => 'We couldn\'t accept the notice';
+
+  @override
+  String privacyNoticeVersion(String version, String date) {
+    return 'Version $version · in effect since $date';
+  }
+
+  @override
+  String verifyEmailHelp(String email) {
+    return 'We sent a 6-digit code to $email.';
+  }
+
+  @override
+  String verifyEmailResendIn(String time) {
+    return 'Request another in $time';
+  }
+
+  @override
+  String signedInAs(String email) {
+    return 'Signed in as $email.';
+  }
 }

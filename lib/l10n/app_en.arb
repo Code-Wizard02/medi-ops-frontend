@@ -4,14 +4,14 @@
     "signInTitle": "Welcome Back",
     "signUpTitle": "Create your account",
     "signInSubtitle": "Welcome Back, Please enter Your details",
-    "signUpSubtitle": "Sign up to start using MediOps.",
+    "signUpSubtitle": "To book appointments, see your record or care for your patients.",
     "signInTab": "Sign In",
     "signUpTab": "Signup",
     "emailLabel": "Email Address",
     "emailHint": "name@company.com",
     "emailErrorEmpty": "Enter a valid email address",
     "fullNameLabel": "Full name",
-    "fullNameHint": "Dr. Laura Lopez",
+    "fullNameHint": "First and last name",
     "fullNameErrorEmpty": "Enter your full name",
     "passwordLabel": "Password",
     "passwordHint": "••••••••",
@@ -33,7 +33,7 @@
     "newPasswordLabel": "New Password",
     "resetButton": "Reset Password",
     "resetSuccess": "Password reset successfully. Sign in with your new password.",
-    "verifyEmailTitle": "Verify your email",
+    "verifyEmailTitle": "Check your email",
     "verifyEmailSubtitle": "We have sent a code to {email}",
     "@verifyEmailSubtitle": {
         "placeholders": {
@@ -44,8 +44,8 @@
     },
     "privacyNoticeTitle": "Privacy Notice",
     "privacyNoticeCheckbox": "I have read and accept the",
-    "privacyNoticeLink": "Privacy Notice",
-    "privacyNoticeRequired": "You must accept the privacy notice to continue",
+    "privacyNoticeLink": "Privacy notice",
+    "privacyNoticeRequired": "Accept the notice to create your account.",
     "signInHeading": "Sign in to your account",
     "signInHelp": "Use the email you signed up with.",
     "signInButton": "Sign in",
@@ -97,5 +97,94 @@
     "signUpErrorTitle": "We couldn't create your account",
     "privacyLoadErrorTitle": "Couldn't load the privacy notice",
     "privacyLoadingReason": "Loading the privacy notice…",
-    "retry": "Retry"
+    "retry": "Retry",
+    "passwordRuleLength": "8 characters or more",
+    "passwordRuleUpper": "One uppercase letter",
+    "passwordRuleLower": "One lowercase letter",
+    "passwordRuleNumber": "One number",
+    "passwordRulesMissing": "The password is missing something",
+    "privacyFullDocument": "Full document",
+    "privacyFullDocumentHint": "PDF · opens in a new tab",
+    "privacyAcceptNotice": "Accept the notice",
+    "privacyContentUnavailable": "The notice text isn't available. Open the full document or contact support.",
+    "closeAction": "Close",
+    "codeFieldLabel": "6-digit code",
+    "codeMissingAll": "Enter the 6 digits",
+    "verifyEmailCodeHelp": "You can paste it whole. If you don't see it, check your spam folder.",
+    "verifyEmailButton": "Verify email",
+    "verifyEmailResendPrompt": "Didn't get it?",
+    "verifyEmailResend": "Send another code",
+    "verifyEmailResent": "We sent you a new code",
+    "verifyEmailResendFailed": "We couldn't send the code",
+    "verifyEmailWrongPrompt": "Typed the wrong email?",
+    "verifyEmailWrongLink": "Sign up with another",
+    "verifyEmailPendingTitle": "Your email isn't verified yet",
+    "verifyEmailPendingBody": "Enter the code we sent when you signed up, or request a new one.",
+    "verifyEmailBack": "Back to sign in",
+    "emailVerifiedTitle": "Email verified",
+    "emailVerifiedBody": "Sign in with your password to get started.",
+    "routeTitle": "How will you use MediOps?",
+    "routeHelp": "Choose what describes you; we'll set up your home with it.",
+    "routeGroupCare": "To get care",
+    "routeGroupWork": "To work in healthcare",
+    "routePatient": "Patient",
+    "routePatientHelp": "Book appointments and see my record",
+    "routeGuardian": "Guardian or representative",
+    "routeGuardianHelp": "Manage the care of a minor or someone in my charge",
+    "routeDoctor": "Independent doctor",
+    "routeDoctorHelp": "My practice, my schedule and my patients",
+    "routeOrganization": "Create a clinic",
+    "routeOrganizationHelp": "Register it and invite its team",
+    "routeInvited": "A clinic invited me",
+    "routeInvitedHelp": "Join with the invitation I received",
+    "routeContinue": "Continue",
+    "routeContinuePatient": "Continue as a patient",
+    "routeContinueGuardian": "Continue as a guardian",
+    "routeContinueDoctor": "Continue as an independent doctor",
+    "routeContinueOrganization": "Create my clinic",
+    "routeContinueInvited": "Find my invitation",
+    "routePickOne": "Choose an option",
+    "routeErrorTitle": "We couldn't save your choice",
+    "signOutAction": "Sign out",
+    "consentTitle": "Privacy notice",
+    "consentHelp": "Read it to the end and accept it to keep using MediOps.",
+    "consentAccept": "Accept and continue",
+    "consentScrollReason": "Reach the end of the notice to accept it",
+    "consentSignOut": "Not now, sign out",
+    "consentErrorTitle": "We couldn't accept the notice",
+    "privacyNoticeVersion": "Version {version} · in effect since {date}",
+    "@privacyNoticeVersion": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "verifyEmailHelp": "We sent a 6-digit code to {email}.",
+    "@verifyEmailHelp": {
+        "placeholders": {
+            "email": {
+                "type": "String"
+            }
+        }
+    },
+    "verifyEmailResendIn": "Request another in {time}",
+    "@verifyEmailResendIn": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "signedInAs": "Signed in as {email}.",
+    "@signedInAs": {
+        "placeholders": {
+            "email": {
+                "type": "String"
+            }
+        }
+    }
 }

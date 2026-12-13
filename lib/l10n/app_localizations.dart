@@ -125,7 +125,7 @@ abstract class AppLocalizations {
   /// No description provided for @signUpSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign up to start using MediOps.'**
+  /// **'To book appointments, see your record or care for your patients.'**
   String get signUpSubtitle;
 
   /// No description provided for @signInTab.
@@ -167,7 +167,7 @@ abstract class AppLocalizations {
   /// No description provided for @fullNameHint.
   ///
   /// In en, this message translates to:
-  /// **'Dr. Laura Lopez'**
+  /// **'First and last name'**
   String get fullNameHint;
 
   /// No description provided for @fullNameErrorEmpty.
@@ -299,7 +299,7 @@ abstract class AppLocalizations {
   /// No description provided for @verifyEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'Verify your email'**
+  /// **'Check your email'**
   String get verifyEmailTitle;
 
   /// No description provided for @verifyEmailSubtitle.
@@ -323,13 +323,13 @@ abstract class AppLocalizations {
   /// No description provided for @privacyNoticeLink.
   ///
   /// In en, this message translates to:
-  /// **'Privacy Notice'**
+  /// **'Privacy notice'**
   String get privacyNoticeLink;
 
   /// No description provided for @privacyNoticeRequired.
   ///
   /// In en, this message translates to:
-  /// **'You must accept the privacy notice to continue'**
+  /// **'Accept the notice to create your account.'**
   String get privacyNoticeRequired;
 
   /// No description provided for @signInHeading.
@@ -559,6 +559,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get retry;
+
+  /// No description provided for @passwordRuleLength.
+  ///
+  /// In en, this message translates to:
+  /// **'8 characters or more'**
+  String get passwordRuleLength;
+
+  /// No description provided for @passwordRuleUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'One uppercase letter'**
+  String get passwordRuleUpper;
+
+  /// No description provided for @passwordRuleLower.
+  ///
+  /// In en, this message translates to:
+  /// **'One lowercase letter'**
+  String get passwordRuleLower;
+
+  /// No description provided for @passwordRuleNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'One number'**
+  String get passwordRuleNumber;
+
+  /// No description provided for @passwordRulesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is missing something'**
+  String get passwordRulesMissing;
+
+  /// No description provided for @privacyFullDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Full document'**
+  String get privacyFullDocument;
+
+  /// No description provided for @privacyFullDocumentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF · opens in a new tab'**
+  String get privacyFullDocumentHint;
+
+  /// No description provided for @privacyAcceptNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the notice'**
+  String get privacyAcceptNotice;
+
+  /// No description provided for @privacyContentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The notice text isn\'t available. Open the full document or contact support.'**
+  String get privacyContentUnavailable;
+
+  /// No description provided for @closeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closeAction;
+
+  /// No description provided for @codeFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit code'**
+  String get codeFieldLabel;
+
+  /// No description provided for @codeMissingAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6 digits'**
+  String get codeMissingAll;
+
+  /// No description provided for @verifyEmailCodeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'You can paste it whole. If you don\'t see it, check your spam folder.'**
+  String get verifyEmailCodeHelp;
+
+  /// No description provided for @verifyEmailButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify email'**
+  String get verifyEmailButton;
+
+  /// No description provided for @verifyEmailResendPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t get it?'**
+  String get verifyEmailResendPrompt;
+
+  /// No description provided for @verifyEmailResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send another code'**
+  String get verifyEmailResend;
+
+  /// No description provided for @verifyEmailResent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent you a new code'**
+  String get verifyEmailResent;
+
+  /// No description provided for @verifyEmailResendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t send the code'**
+  String get verifyEmailResendFailed;
+
+  /// No description provided for @verifyEmailWrongPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed the wrong email?'**
+  String get verifyEmailWrongPrompt;
+
+  /// No description provided for @verifyEmailWrongLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up with another'**
+  String get verifyEmailWrongLink;
+
+  /// No description provided for @verifyEmailPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email isn\'t verified yet'**
+  String get verifyEmailPendingTitle;
+
+  /// No description provided for @verifyEmailPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code we sent when you signed up, or request a new one.'**
+  String get verifyEmailPendingBody;
+
+  /// No description provided for @verifyEmailBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get verifyEmailBack;
+
+  /// No description provided for @emailVerifiedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verified'**
+  String get emailVerifiedTitle;
+
+  /// No description provided for @emailVerifiedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your password to get started.'**
+  String get emailVerifiedBody;
+
+  /// No description provided for @routeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How will you use MediOps?'**
+  String get routeTitle;
+
+  /// No description provided for @routeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what describes you; we\'ll set up your home with it.'**
+  String get routeHelp;
+
+  /// No description provided for @routeGroupCare.
+  ///
+  /// In en, this message translates to:
+  /// **'To get care'**
+  String get routeGroupCare;
+
+  /// No description provided for @routeGroupWork.
+  ///
+  /// In en, this message translates to:
+  /// **'To work in healthcare'**
+  String get routeGroupWork;
+
+  /// No description provided for @routePatient.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient'**
+  String get routePatient;
+
+  /// No description provided for @routePatientHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Book appointments and see my record'**
+  String get routePatientHelp;
+
+  /// No description provided for @routeGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian or representative'**
+  String get routeGuardian;
+
+  /// No description provided for @routeGuardianHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage the care of a minor or someone in my charge'**
+  String get routeGuardianHelp;
+
+  /// No description provided for @routeDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent doctor'**
+  String get routeDoctor;
+
+  /// No description provided for @routeDoctorHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'My practice, my schedule and my patients'**
+  String get routeDoctorHelp;
+
+  /// No description provided for @routeOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a clinic'**
+  String get routeOrganization;
+
+  /// No description provided for @routeOrganizationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Register it and invite its team'**
+  String get routeOrganizationHelp;
+
+  /// No description provided for @routeInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'A clinic invited me'**
+  String get routeInvited;
+
+  /// No description provided for @routeInvitedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with the invitation I received'**
+  String get routeInvitedHelp;
+
+  /// No description provided for @routeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get routeContinue;
+
+  /// No description provided for @routeContinuePatient.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as a patient'**
+  String get routeContinuePatient;
+
+  /// No description provided for @routeContinueGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as a guardian'**
+  String get routeContinueGuardian;
+
+  /// No description provided for @routeContinueDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as an independent doctor'**
+  String get routeContinueDoctor;
+
+  /// No description provided for @routeContinueOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Create my clinic'**
+  String get routeContinueOrganization;
+
+  /// No description provided for @routeContinueInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my invitation'**
+  String get routeContinueInvited;
+
+  /// No description provided for @routePickOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an option'**
+  String get routePickOne;
+
+  /// No description provided for @routeErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t save your choice'**
+  String get routeErrorTitle;
+
+  /// No description provided for @signOutAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOutAction;
+
+  /// No description provided for @consentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy notice'**
+  String get consentTitle;
+
+  /// No description provided for @consentHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Read it to the end and accept it to keep using MediOps.'**
+  String get consentHelp;
+
+  /// No description provided for @consentAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept and continue'**
+  String get consentAccept;
+
+  /// No description provided for @consentScrollReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach the end of the notice to accept it'**
+  String get consentScrollReason;
+
+  /// No description provided for @consentSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now, sign out'**
+  String get consentSignOut;
+
+  /// No description provided for @consentErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t accept the notice'**
+  String get consentErrorTitle;
+
+  /// No description provided for @privacyNoticeVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} · in effect since {date}'**
+  String privacyNoticeVersion(String version, String date);
+
+  /// No description provided for @verifyEmailHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code to {email}.'**
+  String verifyEmailHelp(String email);
+
+  /// No description provided for @verifyEmailResendIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Request another in {time}'**
+  String verifyEmailResendIn(String time);
+
+  /// No description provided for @signedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {email}.'**
+  String signedInAs(String email);
 }
 
 class _AppLocalizationsDelegate

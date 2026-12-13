@@ -221,6 +221,75 @@ void main() {
     await tester.enterText(fields.at(2), 'Clave-Segura1');
     await tester.tap(find.text('Crear cuenta'));
     await tester.pump();
-    expect(find.text('Debes aceptar el aviso de privacidad para continuar'), findsOneWidget);
+    expect(find.text('Acepta el aviso para crear tu cuenta.'), findsOneWidget);
   });
+
+  testWidgets('registro: la contraseña dice qué le falta y, al enviar, lo marca en rojo', (
+    tester,
+  ) async {
+    await _pump(tester, const _Registro(RegisterInitial()), _phone);
+    expect(find.bySemanticsLabel('8 caracteres o más: ✗'), findsOneWidget);
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.at(2), 'lucia2026');
+    await tester.pump();
+    expect(find.bySemanticsLabel('8 caracteres o más: ✓'), findsOneWidget);
+    expect(find.bySemanticsLabel('Una minúscula: ✓'), findsOneWidget);
+    expect(find.bySemanticsLabel('Un número: ✓'), findsOneWidget);
+    expect(find.bySemanticsLabel('Una mayúscula: ✗'), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+    await tester.tap(find.text('Crear cuenta'));
+    await tester.pump();
+    // Lo que falta se marca con una ✗ roja.
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+  });
+
+  testWidgets('registro: el aviso vigente se abre en una hoja y aceptarlo marca la casilla', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Registro(
+        const RegisterInitial(),
+        privacy: PrivacyConfigLoaded(
+          PrivacyConfig(
+            version: '2026.1',
+            vigenteDesde: DateTime.utc(2026),
+            exigeRenovacion: true,
+            titulo: 'Aviso de Privacidad Integral de MediOps',
+            urlDocumento: 'https://mediops.io/legal/aviso.pdf',
+            contenidoMarkdown: '## Datos que recabamos\n\nNombre, CURP y correo.',
+          ),
+        ),
+      ),
+      _phone,
+    );
+    final check = find.bySemanticsLabel('Leí y acepto el Aviso de privacidad');
+    expect(tester.getSemantics(check), isSemantics(isChecked: false));
+    await tester.tap(find.text('Aviso de privacidad'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aviso de Privacidad Integral de MediOps'), findsOneWidget);
+    expect(find.text('Versión 2026.1 · vigente desde el 1 ene 2026'), findsOneWidget);
+    expect(find.text('Datos que recabamos'), findsOneWidget);
+    expect(find.text('Documento completo'), findsOneWidget);
+    expect(find.textContaining('TEMPLATE'), findsNothing);
+    await tester.tap(find.text('Aceptar el aviso'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(check), isSemantics(isChecked: true));
+  });
+
+  testWidgets(
+    'dos pasos: sin la etiqueta «Código» y cada dígito se oculta al escribir el siguiente',
+    (tester) async {
+      await _pump(tester, _mfa, _phone);
+      expect(find.text('Código'), findsNothing);
+      await tester.enterText(find.byType(EditableText), '4821');
+      await tester.pump();
+      expect(find.text('•'), findsNWidgets(3));
+      expect(find.text('1'), findsOneWidget);
+      // A los 5 s también se oculta el último.
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('•'), findsNWidgets(4));
+      expect(find.text('1'), findsNothing);
+    },
+  );
 }

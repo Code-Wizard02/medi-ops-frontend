@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_card.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
+import '../../../auth/presentation/cubits/auth_state.dart';
+import '../../../auth/presentation/widgets/sign_in_layout.dart';
 import '../../domain/entities/onboarding_status.dart';
 import '../cubits/onboarding_cubit.dart';
 import '../cubits/onboarding_state.dart';
 
+/// ¿Cómo usarás MediOps? (propuesta P04, aprobada el 13-dic), en el marco de Ingresar.
+///
+/// Cinco opciones compactas en dos grupos; nada se envía hasta tocar «Continuar», que dice
+/// qué se eligió. Abajo, con qué correo se entró y cómo cerrar la sesión.
 class RouteSelectionPage extends StatelessWidget {
   const RouteSelectionPage({super.key});
 
@@ -25,246 +28,252 @@ class RouteSelectionPage extends StatelessWidget {
   }
 }
 
-class _RouteSelectionView extends StatelessWidget {
+/// Una ruta de alta: el valor que entiende el servidor y sus textos.
+class _Route {
+  const _Route(this.value, this.icon, this.title, this.help, this.action);
+
+  final String value;
+  final IconData icon;
+  final String title;
+  final String help;
+  final String action;
+}
+
+class _RouteSelectionView extends StatefulWidget {
   const _RouteSelectionView();
 
   @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+  State<_RouteSelectionView> createState() => _RouteSelectionViewState();
+}
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: SafeArea(
-        child: BlocConsumer<OnboardingCubit, OnboardingState>(
-          listener: (context, state) {
-            if (state is OnboardingFailureState) {
-              ShadToaster.of(context).show(
-                ShadToast.destructive(
-                  title: const Text('Error al seleccionar ruta'),
-                  description: Text(state.message),
-                ),
-              );
-            } else if (state is OnboardingRouteActionSuccess) {
-              final currentStep = state.status.currentStep;
-              if (currentStep == OnboardingSteps.routeSelected) {
-                final route = state.status.selectedRoute;
-                if (route == 'SOLO_DOCTOR') {
-                  context.go('/onboarding/independent-doctor');
-                } else if (route == 'ORGANIZATION_OWNER') {
-                  context.go('/onboarding/create-organization');
-                } else if (route == 'INVITED_STAFF') {
-                  context.go('/onboarding/accept-invitation');
-                } else if (route == 'PATIENT' || route == 'GUARDIAN') {
-                  context.read<OnboardingCubit>().advanceStep(
-                        expectedStep: 'ROUTE_SELECTED',
-                        nextStep: 'COMPLETED',
-                      );
-                } else {
-                  context.read<AuthCubit>().initialize();
-                }
-              } else if (currentStep == OnboardingSteps.completed) {
-                context.read<AuthCubit>().initialize();
-              }
-            } else if (state is OnboardingLoaded) {
-              if (state.status.currentStep == OnboardingSteps.completed) {
-                context.read<AuthCubit>().initialize();
-              }
-            }
-          },
-          builder: (context, state) {
-            final isLoading = state is OnboardingLoading;
+class _RouteSelectionViewState extends State<_RouteSelectionView> {
+  String? _selected;
 
-            return Center(
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: AppDimensions.maxWidthWide),
-                child: Padding(
-                  padding: AppDimensions.paddingPage,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // ── Hero Icon ──
-                      Container(
-                        width: AppDimensions.iconHero + AppDimensions.space24,
-                        height: AppDimensions.iconHero + AppDimensions.space24,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: AppDimensions.borderRadiusXl,
-                        ),
-                        child: Icon(
-                          LucideIcons.compass,
-                          size: AppDimensions.iconHero,
-                          color: colors.primary,
-                        ),
-                      ),
-                      AppDimensions.gap24,
-                      Text(
-                        '¿Cómo deseas usar MediOps?',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.heading1(context),
-                      ),
-                      AppDimensions.gap8,
-                      Text(
-                        'Selecciona el perfil que mejor describa tu situación actual.',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.bodyMedium(context).copyWith(
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      AppDimensions.gap48,
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isMobile = constraints.maxWidth <=
-                                  AppDimensions.breakpointMobile;
-                              final cardWidth = isMobile
-                                  ? constraints.maxWidth
-                                  : (constraints.maxWidth -
-                                          AppDimensions.space16) /
-                                      2;
-
-                              Widget buildCard(Widget card) {
-                                return SizedBox(
-                                  width: cardWidth,
-                                  child: card,
-                                );
-                              }
-
-                              return Wrap(
-                                spacing: AppDimensions.space16,
-                                runSpacing: AppDimensions.space16,
-                                children: [
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Médico Independiente',
-                                      description:
-                                          'Quiero crear mi propia práctica médica, administrar mi agenda y pacientes.',
-                                      icon: LucideIcons.stethoscope,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('SOLO_DOCTOR'),
-                                    ),
-                                  ),
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Crear Clínica',
-                                      description:
-                                          'Quiero registrar una nueva organización médica para invitar a otros profesionales.',
-                                      icon: LucideIcons.building2,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('ORGANIZATION_OWNER'),
-                                    ),
-                                  ),
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Staff Invitado',
-                                      description:
-                                          'He recibido una invitación de una clínica para unirme como personal.',
-                                      icon: LucideIcons.mailOpen,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('INVITED_STAFF'),
-                                    ),
-                                  ),
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Paciente',
-                                      description:
-                                          'Quiero gestionar mis citas, expedientes y comunicarme con mis médicos.',
-                                      icon: LucideIcons.heartPulse,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('PATIENT'),
-                                    ),
-                                  ),
-                                  buildCard(
-                                    _RouteCard(
-                                      title: 'Tutor / Representante',
-                                      description:
-                                          'Soy padre o tutor y quiero gestionar la atención médica de un menor o dependiente.',
-                                      icon: LucideIcons.users,
-                                      isLoading: isLoading,
-                                      onTap: () => context
-                                          .read<OnboardingCubit>()
-                                          .selectRoute('GUARDIAN'),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+  void _onState(BuildContext context, OnboardingState state) {
+    final l10n = AppLocalizations.of(context)!;
+    if (state is OnboardingFailureState) {
+      showUiToast(
+        context,
+        l10n.routeErrorTitle,
+        subtitle: state.message,
+        icon: Icons.error_outline_rounded,
+        tone: UiTone.error,
+      );
+    } else if (state is OnboardingRouteActionSuccess) {
+      final step = state.status.currentStep;
+      if (step == OnboardingSteps.routeSelected) {
+        switch (state.status.selectedRoute) {
+          case 'SOLO_DOCTOR':
+            context.go('/onboarding/independent-doctor');
+          case 'ORGANIZATION_OWNER':
+            context.go('/onboarding/create-organization');
+          case 'INVITED_STAFF':
+            context.go('/onboarding/accept-invitation');
+          case 'PATIENT' || 'GUARDIAN':
+            context.read<OnboardingCubit>().advanceStep(
+              expectedStep: 'ROUTE_SELECTED',
+              nextStep: 'COMPLETED',
             );
-          },
-        ),
+          default:
+            context.read<AuthCubit>().initialize();
+        }
+      } else if (step == OnboardingSteps.completed) {
+        context.read<AuthCubit>().initialize();
+      }
+    } else if (state is OnboardingLoaded && state.status.currentStep == OnboardingSteps.completed) {
+      context.read<AuthCubit>().initialize();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final ui = context.ui;
+    final care = [
+      _Route(
+        'PATIENT',
+        Icons.monitor_heart_outlined,
+        l10n.routePatient,
+        l10n.routePatientHelp,
+        l10n.routeContinuePatient,
       ),
+      _Route(
+        'GUARDIAN',
+        Icons.family_restroom_rounded,
+        l10n.routeGuardian,
+        l10n.routeGuardianHelp,
+        l10n.routeContinueGuardian,
+      ),
+    ];
+    final work = [
+      _Route(
+        'SOLO_DOCTOR',
+        Icons.medical_services_outlined,
+        l10n.routeDoctor,
+        l10n.routeDoctorHelp,
+        l10n.routeContinueDoctor,
+      ),
+      _Route(
+        'ORGANIZATION_OWNER',
+        Icons.domain_add_rounded,
+        l10n.routeOrganization,
+        l10n.routeOrganizationHelp,
+        l10n.routeContinueOrganization,
+      ),
+      _Route(
+        'INVITED_STAFF',
+        Icons.drafts_outlined,
+        l10n.routeInvited,
+        l10n.routeInvitedHelp,
+        l10n.routeContinueInvited,
+      ),
+    ];
+    final chosen = [...care, ...work].where((r) => r.value == _selected).firstOrNull;
+    final email = context.select<AuthCubit, String?>(
+      (c) => switch (c.state) {
+        OnboardingRequired(:final email) => email,
+        _ => null,
+      },
+    );
+
+    Widget group(String title, List<_Route> routes) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(title.toUpperCase(), style: ui.text.group),
+        ),
+        for (final (i, r) in routes.indexed) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _RouteOption(
+            route: r,
+            selected: r.value == _selected,
+            onTap: () => setState(() => _selected = r.value),
+          ),
+        ],
+      ],
+    );
+
+    return BlocConsumer<OnboardingCubit, OnboardingState>(
+      listener: _onState,
+      builder: (context, state) {
+        final loading = state is OnboardingLoading;
+        return SignInLayout(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SignInHeading(
+                icon: const UiIconBox(icon: Icons.explore_outlined, size: 56),
+                title: l10n.routeTitle,
+                help: Text(l10n.routeHelp),
+              ),
+              group(l10n.routeGroupCare, care),
+              const SizedBox(height: 20),
+              group(l10n.routeGroupWork, work),
+              const SizedBox(height: 22),
+              UiButton(
+                label: chosen?.action ?? l10n.routeContinue,
+                expand: true,
+                loading: loading,
+                onPressed: chosen == null || loading
+                    ? null
+                    : () => context.read<OnboardingCubit>().selectRoute(chosen.value),
+                reason: chosen == null ? l10n.routePickOne : null,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  if (email != null) Text(l10n.signedInAs(email), style: ui.text.meta),
+                  UiPressable(
+                    onTap: () => context.read<AuthCubit>().signOut(),
+                    semanticLabel: l10n.signOutAction,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.logout_rounded, size: 14, color: ui.colors.primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.signOutAction,
+                            style: ui.text.meta.copyWith(
+                              color: ui.colors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-class _RouteCard extends StatelessWidget {
-  const _RouteCard({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.isLoading,
-    required this.onTap,
-  });
+/// Opción de una sola elección: icono, nombre, para qué sirve y el círculo a la derecha.
+class _RouteOption extends StatelessWidget {
+  const _RouteOption({required this.route, required this.selected, required this.onTap});
 
-  final String title;
-  final String description;
-  final IconData icon;
-  final bool isLoading;
+  final _Route route;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-
-    return AppCard(
-      onTap: isLoading ? null : onTap,
-      padding: const EdgeInsets.all(AppDimensions.space20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.space8),
-            decoration: BoxDecoration(
-              color: colors.primaryContainer,
-              borderRadius: AppDimensions.borderRadiusMd,
-            ),
-            child:
-                Icon(icon, size: AppDimensions.iconLg, color: colors.primary),
+    final ui = context.ui;
+    final c = ui.colors;
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: UiPressable(
+        onTap: onTap,
+        semanticLabel: '${route.title}. ${route.help}',
+        focusRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? c.primary : c.border, width: selected ? 1.6 : 1),
           ),
-          AppDimensions.gap12,
-          Text(
-            title,
-            style: AppTypography.labelLarge(context).copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          child: Row(
+            children: [
+              UiIconBox(icon: route.icon, size: 38, tone: selected ? UiTone.brand : UiTone.neutral),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(route.title, style: ui.text.item.copyWith(fontSize: 14.5)),
+                    Text(route.help, style: ui.text.meta),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.primary : c.border,
+                    width: selected ? 6 : 1.6,
+                  ),
+                ),
+              ),
+            ],
           ),
-          AppDimensions.gap4,
-          Text(
-            description,
-            style: AppTypography.bodySmall(context),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+        ),
       ),
     );
   }

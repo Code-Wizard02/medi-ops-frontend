@@ -22,7 +22,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Bienvenido de nuevo, por favor ingresa tus datos';
 
   @override
-  String get signUpSubtitle => 'Regístrate para empezar a usar MediOps.';
+  String get signUpSubtitle =>
+      'Para pedir citas, ver tu expediente o atender a tus pacientes.';
 
   @override
   String get signInTab => 'Ingresar';
@@ -43,7 +44,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fullNameLabel => 'Nombre completo';
 
   @override
-  String get fullNameHint => 'Dra. Laura López';
+  String get fullNameHint => 'Nombre y apellidos';
 
   @override
   String get fullNameErrorEmpty => 'Ingresa tu nombre completo';
@@ -114,7 +115,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña.';
 
   @override
-  String get verifyEmailTitle => 'Verifica tu correo electrónico';
+  String get verifyEmailTitle => 'Revisa tu correo';
 
   @override
   String verifyEmailSubtitle(String email) {
@@ -125,14 +126,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get privacyNoticeTitle => 'Aviso de Privacidad';
 
   @override
-  String get privacyNoticeCheckbox => 'He leído y acepto el';
+  String get privacyNoticeCheckbox => 'Leí y acepto el';
 
   @override
-  String get privacyNoticeLink => 'Aviso de Privacidad';
+  String get privacyNoticeLink => 'Aviso de privacidad';
 
   @override
-  String get privacyNoticeRequired =>
-      'Debes aceptar el aviso de privacidad para continuar';
+  String get privacyNoticeRequired => 'Acepta el aviso para crear tu cuenta.';
 
   @override
   String get signInHeading => 'Ingresa a tu cuenta';
@@ -265,4 +265,192 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get retry => 'Reintentar';
+
+  @override
+  String get passwordRuleLength => '8 caracteres o más';
+
+  @override
+  String get passwordRuleUpper => 'Una mayúscula';
+
+  @override
+  String get passwordRuleLower => 'Una minúscula';
+
+  @override
+  String get passwordRuleNumber => 'Un número';
+
+  @override
+  String get passwordRulesMissing => 'A la contraseña le falta algo';
+
+  @override
+  String get privacyFullDocument => 'Documento completo';
+
+  @override
+  String get privacyFullDocumentHint => 'PDF · se abre en otra pestaña';
+
+  @override
+  String get privacyAcceptNotice => 'Aceptar el aviso';
+
+  @override
+  String get privacyContentUnavailable =>
+      'El texto del aviso no está disponible. Abre el documento completo o escribe a soporte.';
+
+  @override
+  String get closeAction => 'Cerrar';
+
+  @override
+  String get codeFieldLabel => 'Código de 6 dígitos';
+
+  @override
+  String get codeMissingAll => 'Escribe los 6 dígitos';
+
+  @override
+  String get verifyEmailCodeHelp =>
+      'Puedes pegarlo completo. Si no lo ves, revisa la carpeta de spam.';
+
+  @override
+  String get verifyEmailButton => 'Verificar correo';
+
+  @override
+  String get verifyEmailResendPrompt => '¿No te llegó?';
+
+  @override
+  String get verifyEmailResend => 'Enviar otro código';
+
+  @override
+  String get verifyEmailResent => 'Te enviamos un código nuevo';
+
+  @override
+  String get verifyEmailResendFailed => 'No pudimos enviar el código';
+
+  @override
+  String get verifyEmailWrongPrompt => '¿Escribiste mal el correo?';
+
+  @override
+  String get verifyEmailWrongLink => 'Registrarte con otro';
+
+  @override
+  String get verifyEmailPendingTitle => 'Falta verificar tu correo';
+
+  @override
+  String get verifyEmailPendingBody =>
+      'Escribe el código que te enviamos al registrarte o pide uno nuevo.';
+
+  @override
+  String get verifyEmailBack => 'Volver a ingresar';
+
+  @override
+  String get emailVerifiedTitle => 'Correo verificado';
+
+  @override
+  String get emailVerifiedBody => 'Ingresa con tu contraseña para empezar.';
+
+  @override
+  String get routeTitle => '¿Cómo usarás MediOps?';
+
+  @override
+  String get routeHelp =>
+      'Elige lo que te describe; con eso preparamos tu inicio.';
+
+  @override
+  String get routeGroupCare => 'Para atenderme';
+
+  @override
+  String get routeGroupWork => 'Para trabajar en salud';
+
+  @override
+  String get routePatient => 'Paciente';
+
+  @override
+  String get routePatientHelp => 'Pedir citas y ver mi expediente';
+
+  @override
+  String get routeGuardian => 'Tutor o representante';
+
+  @override
+  String get routeGuardianHelp =>
+      'Llevar la atención de un menor o de alguien a mi cargo';
+
+  @override
+  String get routeDoctor => 'Médico independiente';
+
+  @override
+  String get routeDoctorHelp => 'Mi consultorio, mi agenda y mis pacientes';
+
+  @override
+  String get routeOrganization => 'Crear una clínica';
+
+  @override
+  String get routeOrganizationHelp => 'Registrarla e invitar a su equipo';
+
+  @override
+  String get routeInvited => 'Me invitaron a una clínica';
+
+  @override
+  String get routeInvitedHelp => 'Unirme con la invitación que recibí';
+
+  @override
+  String get routeContinue => 'Continuar';
+
+  @override
+  String get routeContinuePatient => 'Continuar como paciente';
+
+  @override
+  String get routeContinueGuardian => 'Continuar como tutor';
+
+  @override
+  String get routeContinueDoctor => 'Continuar como médico independiente';
+
+  @override
+  String get routeContinueOrganization => 'Crear mi clínica';
+
+  @override
+  String get routeContinueInvited => 'Buscar mi invitación';
+
+  @override
+  String get routePickOne => 'Elige una opción';
+
+  @override
+  String get routeErrorTitle => 'No se pudo guardar tu elección';
+
+  @override
+  String get signOutAction => 'Cerrar sesión';
+
+  @override
+  String get consentTitle => 'Aviso de privacidad';
+
+  @override
+  String get consentHelp =>
+      'Léelo hasta el final y acéptalo para seguir usando MediOps.';
+
+  @override
+  String get consentAccept => 'Aceptar y continuar';
+
+  @override
+  String get consentScrollReason => 'Llega al final del aviso para aceptarlo';
+
+  @override
+  String get consentSignOut => 'Ahora no, cerrar sesión';
+
+  @override
+  String get consentErrorTitle => 'No se pudo aceptar el aviso';
+
+  @override
+  String privacyNoticeVersion(String version, String date) {
+    return 'Versión $version · vigente desde el $date';
+  }
+
+  @override
+  String verifyEmailHelp(String email) {
+    return 'Enviamos un código de 6 dígitos a $email.';
+  }
+
+  @override
+  String verifyEmailResendIn(String time) {
+    return 'Pide otro en $time';
+  }
+
+  @override
+  String signedInAs(String email) {
+    return 'Entraste como $email.';
+  }
 }

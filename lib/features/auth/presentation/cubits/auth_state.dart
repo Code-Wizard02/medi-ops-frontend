@@ -63,11 +63,23 @@ final class RegistrationSucceeded extends AuthState {
 }
 
 final class PrivacyConsentRequired extends AuthState {
-  const PrivacyConsentRequired();
+  const PrivacyConsentRequired({this.email});
+
+  /// Correo de la sesión, para decir con qué cuenta se entró (si se conoce).
+  final String? email;
+
+  @override
+  List<Object?> get props => [email];
 }
 
 final class OnboardingRequired extends AuthState {
-  const OnboardingRequired();
+  const OnboardingRequired({this.email});
+
+  /// Correo de la sesión, para decir con qué cuenta se entró (si se conoce).
+  final String? email;
+
+  @override
+  List<Object?> get props => [email];
 }
 
 /// Desafío MFA TOTP pendiente durante el inicio de sesión (HU-002d).

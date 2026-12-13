@@ -170,8 +170,13 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/',
-      builder: (context, state) =>
-          LoginPage(register: state.uri.queryParameters['registro'] == '1'),
+      builder: (context, state) => LoginPage(
+        register: state.uri.queryParameters['registro'] == '1',
+        verifiedEmail: switch (state.extra) {
+          VerifiedEmail(:final email) => email,
+          _ => null,
+        },
+      ),
     ),
     GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
     GoRoute(
@@ -184,8 +189,12 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/verify-email',
       builder: (context, state) {
-        final email = state.extra as String? ?? '';
-        return VerifyEmailPage(email: email);
+        final extra = state.extra;
+        return switch (extra) {
+          VerifyEmailArgs() => VerifyEmailPage(email: extra.email, fromSignIn: extra.fromSignIn),
+          String() => VerifyEmailPage(email: extra),
+          _ => const VerifyEmailPage(email: ''),
+        };
       },
     ),
     ShellRoute(

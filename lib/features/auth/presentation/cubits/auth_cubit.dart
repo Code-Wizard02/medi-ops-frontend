@@ -38,10 +38,10 @@ class AuthCubit extends Cubit<AuthState> {
       emit(const Unauthenticated());
     });
     _privacySubscription = privacyPendingStream.listen((_) {
-      emit(const PrivacyConsentRequired());
+      emit(PrivacyConsentRequired(email: _email));
     });
     _onboardingSubscription = onboardingPendingStream.listen((_) {
-      emit(const OnboardingRequired());
+      emit(OnboardingRequired(email: _email));
     });
   }
 
@@ -208,7 +208,11 @@ class AuthCubit extends Cubit<AuthState> {
     );
   }
 
+  /// Correo de la última sesión conocida: las pantallas de alta dicen con qué cuenta se entró.
+  String? _email;
+
   Future<void> _fetchProfileAndEmitState(AuthSession session) async {
+    _email = session.user.email;
     final profileResult = await _getMyProfileUseCase(const NoParams());
     profileResult.fold(
       (profile) {
@@ -217,10 +221,10 @@ class AuthCubit extends Cubit<AuthState> {
             emit(Authenticated(session, profile));
             break;
           case UserProfileStatus.privacyPending:
-            emit(const PrivacyConsentRequired());
+            emit(PrivacyConsentRequired(email: _email));
             break;
           case UserProfileStatus.onboardingPending:
-            emit(const OnboardingRequired());
+            emit(OnboardingRequired(email: _email));
             break;
           case UserProfileStatus.pendingVerification:
             emit(AccountNotVerified(profile.email));

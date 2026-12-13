@@ -13,12 +13,15 @@ import '../../domain/value_objects/full_name.dart';
 import '../../domain/value_objects/password.dart';
 import '../cubits/register_cubit.dart';
 import '../cubits/register_state.dart';
-import 'privacy_notice_dialog.dart';
+import '../../../privacy/presentation/widgets/privacy_notice_view.dart';
 import 'sign_in_layout.dart';
 
-/// Crear cuenta, con el mismo marco que Ingresar: encabezado centrado, campos con
-/// etiqueta, el aviso de privacidad como casilla cuadrada y los errores en un aviso
-/// arriba de los campos, que conservan lo escrito.
+/// Crear cuenta (propuesta P01, aprobada el 13-dic), con el mismo marco que Ingresar.
+///
+/// La contraseña dice qué le falta mientras se escribe; la casilla del aviso es cuadrada,
+/// con aire, y toda la frase la marca; el enlace abre el aviso vigente en una hoja, cuyo
+/// «Aceptar el aviso» marca la casilla. Los errores del servidor van en un aviso arriba de
+/// los campos, que conservan lo escrito.
 class RegisterFormWidget extends HookWidget {
   const RegisterFormWidget({super.key});
 
@@ -31,7 +34,8 @@ class RegisterFormWidget extends HookWidget {
     final accepted = useState(false);
     final nameError = useState<String?>(null);
     final emailError = useState<String?>(null);
-    final passwordError = useState<String?>(null);
+    final passwordText = useValueListenable(password).text;
+    final tried = useState(false);
     final privacyError = useState<String?>(null);
     final l10n = AppLocalizations.of(context)!;
 
@@ -42,7 +46,7 @@ class RegisterFormWidget extends HookWidget {
       final a = accepted.value ? null : l10n.privacyNoticeRequired;
       nameError.value = n;
       emailError.value = e;
-      passwordError.value = p;
+      tried.value = true;
       privacyError.value = a;
       if (n != null || e != null || p != null || a != null) return;
       final privacy = context.read<PrivacyConfigCubit>().state;
@@ -128,9 +132,7 @@ class RegisterFormWidget extends HookWidget {
                 obscureText: hidden.value,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.newPassword],
-                help: l10n.passwordRulesHelp,
-                error: passwordError.value,
-                onChanged: (_) => passwordError.value = null,
+                error: tried.value && !PasswordRules.of(passwordText).all ? '' : null,
                 onSubmitted: (_) => loading ? null : submit(),
                 suffix: UiButton(
                   label: hidden.value ? l10n.showPassword : l10n.hidePassword,
@@ -139,7 +141,8 @@ class RegisterFormWidget extends HookWidget {
                   onPressed: () => hidden.value = !hidden.value,
                 ),
               ),
-              const SizedBox(height: 18),
+              PasswordRulesView(password: passwordText, showMissing: tried.value),
+              const SizedBox(height: 20),
               _PrivacyCheck(
                 value: accepted.value,
                 error: privacyError.value,
@@ -164,6 +167,99 @@ class RegisterFormWidget extends HookWidget {
   }
 }
 
+/// Lo que pide la contraseña, marcado conforme se cumple. Tras intentar crear la cuenta,
+/// lo que falta se marca en rojo.
+class PasswordRules {
+  const PasswordRules._(this.length, this.upper, this.lower, this.number);
+
+  factory PasswordRules.of(String value) => PasswordRules._(
+    value.length >= 8,
+    RegExp('[A-Z]').hasMatch(value),
+    RegExp('[a-z]').hasMatch(value),
+    RegExp('[0-9]').hasMatch(value),
+  );
+
+  final bool length;
+  final bool upper;
+  final bool lower;
+  final bool number;
+
+  bool get all => length && upper && lower && number;
+}
+
+class PasswordRulesView extends StatelessWidget {
+  const PasswordRulesView({super.key, required this.password, this.showMissing = false});
+
+  final String password;
+  final bool showMissing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final l10n = AppLocalizations.of(context)!;
+    final r = PasswordRules.of(password);
+    final rules = [
+      (r.length, l10n.passwordRuleLength),
+      (r.upper, l10n.passwordRuleUpper),
+      (r.lower, l10n.passwordRuleLower),
+      (r.number, l10n.passwordRuleNumber),
+    ];
+    Widget rule(bool ok, String label) {
+      final missing = showMissing && !ok;
+      final color = ok ? c.success : (missing ? c.danger : c.textTertiary);
+      return Semantics(
+        label: '$label: ${ok ? '✓' : '✗'}',
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              child: ok || missing
+                  ? Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: 15, color: color)
+                  : Center(
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: ui.text.meta.copyWith(
+                  color: ok ? c.textSecondary : (missing ? c.danger : null),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          for (var i = 0; i < rules.length; i += 2)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+              child: Row(
+                children: [
+                  Expanded(child: rule(rules[i].$1, rules[i].$2)),
+                  const SizedBox(width: 12),
+                  Expanded(child: rule(rules[i + 1].$1, rules[i + 1].$2)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Casilla cuadrada para aceptar el aviso de privacidad. Toda la frase marca la casilla;
 /// el enlace abre el aviso.
 class _PrivacyCheck extends StatelessWidget {
@@ -183,7 +279,7 @@ class _PrivacyCheck extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(
               checked: value,
@@ -192,14 +288,14 @@ class _PrivacyCheck extends StatelessWidget {
                 onTap: () => onChanged(!value),
                 focusRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
                       color: value ? c.primary : c.surface,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(7),
                       border: Border.all(
                         color: value ? c.primary : (hasError ? c.danger : c.border),
                         width: 1.6,
@@ -217,10 +313,15 @@ class _PrivacyCheck extends StatelessWidget {
                 children: [
                   GestureDetector(
                     onTap: () => onChanged(!value),
-                    child: Text('${l10n.privacyNoticeCheckbox} ', style: ui.text.support),
+                    child: Text(
+                      '${l10n.privacyNoticeCheckbox} ',
+                      style: ui.text.support.copyWith(color: c.text),
+                    ),
                   ),
                   UiPressable(
-                    onTap: () => PrivacyNoticeDialog.show(context),
+                    onTap: () async {
+                      if (await showPrivacyNoticeSheet(context)) onChanged(true);
+                    },
                     semanticLabel: l10n.privacyNoticeLink,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -229,6 +330,8 @@ class _PrivacyCheck extends StatelessWidget {
                         style: ui.text.support.copyWith(
                           color: c.primary,
                           fontWeight: FontWeight.w800,
+                          decoration: TextDecoration.underline,
+                          decorationColor: c.primary,
                         ),
                       ),
                     ),
@@ -240,7 +343,7 @@ class _PrivacyCheck extends StatelessWidget {
         ),
         if (hasError)
           Padding(
-            padding: const EdgeInsets.only(left: 38, top: 2),
+            padding: const EdgeInsets.only(left: 34, top: 2),
             child: Text(error!, style: ui.text.meta.copyWith(color: c.danger)),
           ),
       ],

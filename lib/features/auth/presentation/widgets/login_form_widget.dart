@@ -10,20 +10,29 @@ import '../../domain/value_objects/email.dart';
 import '../../domain/value_objects/password.dart';
 import '../cubits/auth_cubit.dart';
 import '../cubits/auth_state.dart';
+import '../pages/verify_email_page.dart';
 import 'sign_in_layout.dart';
 
 /// Formulario de ingreso (propuesta M01): un título, campos con etiqueta, «Ingresar»,
 /// Google y el enlace para crear cuenta. El error del servidor va en un aviso arriba de
 /// los campos, que conservan lo escrito.
 class LoginFormWidget extends HookWidget {
-  const LoginFormWidget({super.key, required this.onGoogle, required this.onCreateAccount});
+  const LoginFormWidget({
+    super.key,
+    required this.onGoogle,
+    required this.onCreateAccount,
+    this.verifiedEmail,
+  });
 
   final VoidCallback onGoogle;
   final VoidCallback onCreateAccount;
 
+  /// Recién verificado: el correo va escrito y la contraseña lista para escribirse.
+  final String? verifiedEmail;
+
   @override
   Widget build(BuildContext context) {
-    final email = useTextEditingController();
+    final email = useTextEditingController(text: verifiedEmail ?? '');
     final password = useTextEditingController();
     final hidden = useState(true);
     final emailError = useState<String?>(null);
@@ -45,7 +54,9 @@ class LoginFormWidget extends HookWidget {
 
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
-        if (state is AccountNotVerified) context.go('/verify-email', extra: state.email);
+        if (state is AccountNotVerified) {
+          context.go('/verify-email', extra: VerifyEmailArgs(state.email, fromSignIn: true));
+        }
       },
       builder: (context, state) {
         final loading = state is AuthSigningIn || state is Authenticated;
@@ -61,6 +72,14 @@ class LoginFormWidget extends HookWidget {
                   icon: Icons.warning_amber_rounded,
                   title: l10n.signInErrorTitle,
                   body: serverError,
+                ),
+                const SizedBox(height: 18),
+              ] else if (verifiedEmail != null) ...[
+                UiNotice(
+                  tone: UiTone.success,
+                  icon: Icons.check_circle_outline_rounded,
+                  title: l10n.emailVerifiedTitle,
+                  body: l10n.emailVerifiedBody,
                 ),
                 const SizedBox(height: 18),
               ],
@@ -81,6 +100,7 @@ class LoginFormWidget extends HookWidget {
                 controller: password,
                 prefixIcon: Icons.lock_outline_rounded,
                 obscureText: hidden.value,
+                autofocus: verifiedEmail != null,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
                 error:
