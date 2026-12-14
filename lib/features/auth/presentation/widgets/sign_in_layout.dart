@@ -188,7 +188,9 @@ class _PreferencePill extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// Null la muestra sin poder tocarse.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +375,7 @@ class SignInOption extends StatelessWidget {
   final String title;
   final String help;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

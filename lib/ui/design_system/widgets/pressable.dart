@@ -93,7 +93,10 @@ class _UiPressableState extends State<UiPressable> {
           },
         ),
       },
+      // Nodo propio: si no, un botón junto a textos sin acción se funde con ellos y el
+      // lector de pantalla lee «título, subtítulo, Invitar» como un solo botón.
       child: Semantics(
+        container: true,
         button: true,
         enabled: enabled,
         label: widget.semanticLabel,

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/result/app_result.dart';
+import '../../domain/entities/membership.dart';
 import '../../domain/repositories/memberships_repository.dart';
 import 'members_state.dart';
 
@@ -9,81 +10,33 @@ class MembersCubit extends Cubit<MembersState> {
 
   final MembershipsRepository _repository;
 
-  // Filtros vigentes (HU-007): se conservan al refrescar tras un cambio.
-  String? statusFilter;
-  String? governanceRoleFilter;
-  String? operationalRoleFilter;
+  /// Páginas de 100 como máximo; un equipo no pasa de unas cuantas.
+  static const _pageSize = 100;
+  static const _maxPages = 10;
 
-  bool get hasFilters =>
-      statusFilter != null ||
-      governanceRoleFilter != null ||
-      operationalRoleFilter != null;
-
-  Future<void> applyFilters({
-    required String organizationId,
-    String? status,
-    String? governanceRole,
-    String? operationalRole,
-  }) {
-    statusFilter = status;
-    governanceRoleFilter = governanceRole;
-    operationalRoleFilter = operationalRole;
-    return fetchMembers(organizationId: organizationId);
-  }
-
-  Future<void> fetchMembers({
-    required String organizationId,
-    int limit = 20,
-    String? nextToken,
-  }) async {
-    emit(const MembersLoading());
-
-    final result = await _repository.getMembers(
-      organizationId: organizationId,
-      status: statusFilter,
-      governanceRole: governanceRoleFilter,
-      operationalRole: operationalRoleFilter,
-      limit: limit,
-      nextToken: nextToken,
-    );
-
-    switch (result) {
-      case Success(value: final paginatedList):
-        emit(MembersLoaded(paginatedList));
-      case FailureResult(failure: final failure):
-        emit(MembersFailureState(failure.message));
+  /// Carga el equipo completo. Con [silent] no pasa por «cargando» (tras un cambio).
+  Future<void> load(String organizationId, {bool silent = false}) async {
+    if (!silent || state is! MembersLoaded) emit(const MembersLoading());
+    final members = <Membership>[];
+    String? next;
+    for (var page = 0; page < _maxPages; page++) {
+      final result = await _repository.getMembers(
+        organizationId: organizationId,
+        limit: _pageSize,
+        nextToken: next,
+      );
+      switch (result) {
+        case Success(value: final list):
+          members.addAll(list.items);
+          next = list.nextToken;
+        case FailureResult(failure: final failure):
+          if (!silent || state is! MembersLoaded) emit(MembersFailureState(failure.message));
+          return;
+      }
+      if (next == null) break;
     }
-  }
-
-  Future<void> loadMore({
-    required String organizationId,
-    int limit = 20,
-  }) async {
-    final currentState = state;
-    if (currentState is! MembersLoaded ||
-        currentState.paginatedList.nextToken == null) {
-      return;
-    }
-
-    final result = await _repository.getMembers(
-      organizationId: organizationId,
-      status: statusFilter,
-      governanceRole: governanceRoleFilter,
-      operationalRole: operationalRoleFilter,
-      limit: limit,
-      nextToken: currentState.paginatedList.nextToken,
-    );
-
-    switch (result) {
-      case Success(value: final paginatedList):
-        final newItems = [
-          ...currentState.paginatedList.items,
-          ...paginatedList.items
-        ];
-        emit(MembersLoaded(paginatedList.copyWith(items: newItems)));
-      case FailureResult(failure: final failure):
-        emit(MembersFailureState(failure.message));
-    }
+    members.sort((a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
+    emit(MembersLoaded(members));
   }
 
   /// Devuelve el mensaje de error, o null si el cambio se aplicó.
@@ -101,10 +54,9 @@ class MembersCubit extends Cubit<MembersState> {
       operationalRole: operationalRole,
       reason: reason,
     );
-
     switch (result) {
       case Success():
-        await fetchMembers(organizationId: organizationId);
+        await load(organizationId, silent: true);
         return null;
       case FailureResult(failure: final failure):
         return failure.message;
@@ -124,10 +76,9 @@ class MembersCubit extends Cubit<MembersState> {
       status: status,
       reason: reason,
     );
-
     switch (result) {
       case Success():
-        await fetchMembers(organizationId: organizationId);
+        await load(organizationId, silent: true);
         return null;
       case FailureResult(failure: final failure):
         return failure.message;

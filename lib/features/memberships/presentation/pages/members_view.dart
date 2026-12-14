@@ -1,465 +1,317 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../cubits/members_cubit.dart';
-import '../cubits/members_state.dart';
+import '../../../../ui/design_system/design_system.dart';
+import '../../domain/entities/membership.dart';
+import '../components/team_labels.dart';
 
-class MembersView extends StatelessWidget {
-  const MembersView({
+/// Personas de la clínica: chips por área, las activas y, aparte, las suspendidas.
+/// Si sólo está quien administra, explica cómo invitar.
+class TeamPeopleView extends StatefulWidget {
+  const TeamPeopleView({
     super.key,
-    required this.organizationId,
+    required this.members,
+    required this.selfId,
+    required this.onInvite,
+    required this.onOpen,
+    this.now,
   });
 
-  final String organizationId;
+  final List<Membership> members;
+  final String selfId;
+  final VoidCallback onInvite;
+  final ValueChanged<Membership> onOpen;
+  final DateTime? now;
+
+  @override
+  State<TeamPeopleView> createState() => _TeamPeopleViewState();
+}
+
+class _TeamPeopleViewState extends State<TeamPeopleView> {
+  /// Área elegida en los chips; null = todas.
+  String? _area;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final now = widget.now ?? DateTime.now();
+    final active = widget.members.where((m) => m.status != 'SUSPENDED').toList()
+      // Las nuevas primero, para que se vean al volver.
+      ..sort((a, b) {
+        final na = isNewMember(a, now), nb = isNewMember(b, now);
+        if (na != nb) return na ? -1 : 1;
+        return 0;
+      });
+    final suspended = widget.members.where((m) => m.status == 'SUSPENDED').toList();
+    final alone = active.where((m) => m.userId != widget.selfId).isEmpty;
+    final counts = {
+      for (final a in teamAreaOrder) a: active.where((m) => m.operationalRole == a).length,
+    };
+    final area = counts[_area] == 0 ? null : _area;
+    final shown = area == null ? active : active.where((m) => m.operationalRole == area).toList();
 
-    return Column(
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MembersFilterBar(organizationId: organizationId),
-        Expanded(child: _buildList(context, colors)),
+        if (alone) ...[
+          UiItemList(children: [for (final m in active) _row(m, now)]),
+          const SizedBox(height: 16),
+          _Invite(onInvite: widget.onInvite),
+        ] else ...[
+          _AreaChips(
+            total: active.length,
+            counts: counts,
+            selected: area,
+            onSelect: (a) => setState(() => _area = a),
+          ),
+          const SizedBox(height: 12),
+          UiItemList(children: [for (final m in shown) _row(m, now)]),
+        ],
+        if (suspended.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(
+            'Suspendidas · ${suspended.length}',
+            style: context.ui.text.item.copyWith(fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'No pueden entrar a la clínica. Su historial se conserva.',
+            style: context.ui.text.meta,
+          ),
+          const SizedBox(height: 12),
+          UiItemList(children: [for (final m in suspended) _row(m, now)]),
+        ],
+      ],
+    );
+
+    if (!context.uiWide) return list;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: list),
+          ),
+        ),
+        const SizedBox(width: 24),
+        const SizedBox(width: 340, child: TeamPermissionsGuide()),
       ],
     );
   }
 
-  Widget _buildList(BuildContext context, AppColors colors) {
-    return BlocBuilder<MembersCubit, MembersState>(
-      builder: (context, state) {
-        if (state is MembersInitial || state is MembersLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (state is MembersFailureState) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(state.message, style: AppTypography.bodyMedium(context)),
-                AppDimensions.gap16,
-                ShadButton(
-                  onPressed: () {
-                    context
-                        .read<MembersCubit>()
-                        .fetchMembers(organizationId: organizationId);
-                  },
-                  child: const Text('Reintentar'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        if (state is MembersLoaded) {
-          final items = state.paginatedList.items;
-          final cubit = context.read<MembersCubit>();
-          if (items.isEmpty && cubit.hasFilters) {
-            return Center(
-              child: Text('Ningún miembro coincide con los filtros.',
-                  style: AppTypography.bodyMedium(context)
-                      .copyWith(color: colors.textMuted)),
-            );
-          }
-          if (items.isEmpty) {
-            return SingleChildScrollView(
-              padding: AppDimensions.paddingPage,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppDimensions.space32),
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer.withValues(alpha: 0.3),
-                      borderRadius: AppDimensions.borderRadiusLg,
-                      border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.2),
-                        style: BorderStyle.solid,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(LucideIcons.users,
-                            size: 48, color: colors.primary),
-                        AppDimensions.gap16,
-                        Text(
-                          'Aún no hay miembros en tu equipo',
-                          style: AppTypography.heading3(context),
-                          textAlign: TextAlign.center,
-                        ),
-                        AppDimensions.gap8,
-                        Text(
-                          'Invita a doctores, administradores y otros miembros para empezar a colaborar. Así es como se verá tu equipo:',
-                          style: AppTypography.bodyMedium(context)
-                              .copyWith(color: colors.textMuted),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                  AppDimensions.gap32,
-                  Text('Vista previa',
-                      style: AppTypography.labelLarge(context)),
-                  AppDimensions.gap12,
-                  Opacity(
-                    opacity: 0.5,
-                    child: Column(
-                      children: [
-                        _MockMemberTile(
-                          name: 'Dra. Sarah Jenkins',
-                          role: 'Médico (Atiende pacientes)',
-                          status: 'Activo',
-                          colors: colors,
-                        ),
-                        const Divider(),
-                        _MockMemberTile(
-                          name: 'Carlos Mendoza',
-                          role: 'Administrador',
-                          status: 'Activo',
-                          colors: colors,
-                        ),
-                        const Divider(),
-                        _MockMemberTile(
-                          name: 'Lucía Fernández',
-                          role: 'Recepcionista',
-                          status: 'Invitado',
-                          colors: colors,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.separated(
-            padding: AppDimensions.paddingPage,
-            itemCount:
-                items.length + (state.paginatedList.nextToken != null ? 1 : 0),
-            separatorBuilder: (context, index) => const Divider(),
-            itemBuilder: (context, index) {
-              if (index == items.length) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    child: ShadButton.outline(
-                      onPressed: () {
-                        context
-                            .read<MembersCubit>()
-                            .loadMore(organizationId: organizationId);
-                      },
-                      child: const Text('Cargar más'),
-                    ),
-                  ),
-                );
-              }
-
-              final member = items[index];
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: colors.primaryContainer,
-                  child: Text(
-                    member.fullName.isNotEmpty
-                        ? member.fullName[0].toUpperCase()
-                        : '?',
-                    style: TextStyle(color: colors.primary),
-                  ),
-                ),
-                title: Text(member.fullName),
-                subtitle: Text(
-                    '${member.governanceRole} • ${member.operationalRole}'),
-                trailing: Text(
-                  member.status,
-                  style: TextStyle(
-                    color: member.status == 'ACTIVE'
-                        ? Colors.green
-                        : colors.textMuted,
-                  ),
-                ),
-                onTap: () => _showManageMemberDialog(context, member),
-              );
-            },
-          );
-        }
-
-        return const SizedBox.shrink();
-      },
-    );
-  }
-
-  void _showManageMemberDialog(BuildContext context, dynamic member) {
-    final cubit = context.read<MembersCubit>();
-    final toaster = ShadToaster.of(context);
-
-    Future<void> run(Future<String?> action, String successMessage) async {
-      final error = await action;
-      toaster.show(error == null
-          ? ShadToast(title: Text(successMessage))
-          : ShadToast.destructive(
-              title: const Text('No se pudo aplicar el cambio'),
-              description: Text(error),
-            ));
-    }
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        String selectedGovernance = member.governanceRole;
-        String selectedOperational = member.operationalRole;
-
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return ShadDialog(
-              title: Text('Gestionar a ${member.fullName}'),
-              description: const Text(
-                  'Modifica los roles o cambia el estado de este miembro.'),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppDimensions.gap16,
-                  ShadSelect<String>(
-                    initialValue: selectedGovernance,
-                    placeholder: const Text('Rol de Gobernanza'),
-                    options: const [
-                      ShadOption(
-                          value: 'MEMBER', child: Text('Miembro regular')),
-                      ShadOption(value: 'ADMIN', child: Text('Administrador')),
-                      ShadOption(value: 'OWNER', child: Text('Propietario')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => selectedGovernance = val);
-                      }
-                    },
-                    selectedOptionBuilder: (context, value) => Text(value),
-                  ),
-                  AppDimensions.gap16,
-                  ShadSelect<String>(
-                    initialValue: selectedOperational,
-                    placeholder: const Text('Rol Operativo'),
-                    options: const [
-                      ShadOption(
-                          value: 'NONE', child: Text('Ninguno (Sólo gestión)')),
-                      ShadOption(value: 'DOCTOR', child: Text('Médico')),
-                      ShadOption(value: 'NURSE', child: Text('Enfermero/a')),
-                      ShadOption(
-                          value: 'RECEPTIONIST', child: Text('Recepcionista')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => selectedOperational = val);
-                      }
-                    },
-                    selectedOptionBuilder: (context, value) => Text(value),
-                  ),
-                  AppDimensions.gap24,
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (member.status == 'ACTIVE')
-                        ShadButton.destructive(
-                          onPressed: () {
-                            Navigator.pop(dialogContext);
-                            run(
-                              cubit.updateMemberStatus(
-                                organizationId: organizationId,
-                                userId: member.userId,
-                                status: 'SUSPENDED',
-                              ),
-                              'Membresía suspendida.',
-                            );
-                          },
-                          child: const Text('Suspender'),
-                        )
-                      else if (member.status == 'SUSPENDED')
-                        ShadButton.outline(
-                          onPressed: () {
-                            Navigator.pop(dialogContext);
-                            run(
-                              cubit.updateMemberStatus(
-                                organizationId: organizationId,
-                                userId: member.userId,
-                                status: 'ACTIVE',
-                              ),
-                              'Membresía reactivada.',
-                            );
-                          },
-                          child: const Text('Reactivar'),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      Row(
-                        children: [
-                          ShadButton.outline(
-                            onPressed: () => Navigator.pop(dialogContext),
-                            child: const Text('Cancelar'),
-                          ),
-                          AppDimensions.gap8,
-                          ShadButton(
-                            onPressed: () {
-                              Navigator.pop(dialogContext);
-                              final governanceChanged =
-                                  selectedGovernance != member.governanceRole;
-                              final operationalChanged =
-                                  selectedOperational != member.operationalRole;
-                              if (!governanceChanged && !operationalChanged) {
-                                return;
-                              }
-                              run(
-                                cubit.updateMemberRoles(
-                                  organizationId: organizationId,
-                                  userId: member.userId,
-                                  governanceRole: governanceChanged
-                                      ? selectedGovernance
-                                      : null,
-                                  operationalRole: operationalChanged
-                                      ? selectedOperational
-                                      : null,
-                                ),
-                                'Roles actualizados.',
-                              );
-                            },
-                            child: const Text('Guardar'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-// Filtros de HU-007: estado de la membresía, rol de gobierno y rol operativo.
-class _MembersFilterBar extends StatelessWidget {
-  const _MembersFilterBar({required this.organizationId});
-
-  final String organizationId;
-
-  static const _statuses = {
-    'ACTIVE': 'Activos',
-    'SUSPENDED': 'Suspendidos',
-    'PENDING': 'Pendientes',
-  };
-  static const _governance = {
-    'OWNER': 'Propietarios',
-    'ADMIN': 'Administradores',
-    'MEMBER': 'Miembros',
-  };
-  static const _roles = {
-    'DOCTOR': 'Médicos',
-    'NURSE': 'Enfermería',
-    'RECEPTIONIST': 'Recepción',
-    'NONE': 'Sólo gestión',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<MembersCubit>();
-
-    Widget select(
-      String allLabel,
-      Map<String, String> options,
-      String? value,
-      void Function(String?) onChanged,
-    ) {
-      return ShadSelect<String>(
-        initialValue: value ?? '',
-        minWidth: 170,
-        options: [
-          ShadOption(value: '', child: Text(allLabel)),
-          for (final e in options.entries)
-            ShadOption(value: e.key, child: Text(e.value)),
-        ],
-        selectedOptionBuilder: (context, v) =>
-            Text(v.isEmpty ? allLabel : options[v] ?? v),
-        onChanged: (v) => onChanged(v == null || v.isEmpty ? null : v),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppDimensions.space16,
-          AppDimensions.space16, AppDimensions.space16, 0),
-      child: Wrap(
-        spacing: AppDimensions.space12,
-        runSpacing: AppDimensions.space8,
-        children: [
-          select(
-              'Todos los estados',
-              _statuses,
-              cubit.statusFilter,
-              (v) => cubit.applyFilters(
-                    organizationId: organizationId,
-                    status: v,
-                    governanceRole: cubit.governanceRoleFilter,
-                    operationalRole: cubit.operationalRoleFilter,
-                  )),
-          select(
-              'Toda la gobernanza',
-              _governance,
-              cubit.governanceRoleFilter,
-              (v) => cubit.applyFilters(
-                    organizationId: organizationId,
-                    status: cubit.statusFilter,
-                    governanceRole: v,
-                    operationalRole: cubit.operationalRoleFilter,
-                  )),
-          select(
-              'Todos los roles',
-              _roles,
-              cubit.operationalRoleFilter,
-              (v) => cubit.applyFilters(
-                    organizationId: organizationId,
-                    status: cubit.statusFilter,
-                    governanceRole: cubit.governanceRoleFilter,
-                    operationalRole: v,
-                  )),
-        ],
+  Widget _row(Membership m, DateTime now) {
+    final c = context.ui.colors;
+    final self = m.userId == widget.selfId;
+    final suspended = m.status == 'SUSPENDED';
+    final fresh = isNewMember(m, now) && !self;
+    final item = UiListItem(
+      leading: UiAvatar(
+        name: m.fullName,
+        tone: suspended
+            ? UiTone.neutral
+            : self
+            ? UiTone.brand
+            : UiTone.info,
       ),
+      title: m.fullName,
+      detail: memberSummary(m),
+      meta: m.email,
+      trailing: suspended
+          ? const UiStatusChip('Suspendida', tone: UiTone.error)
+          : fresh
+          ? const UiStatusChip('Nueva', tone: UiTone.info)
+          : self
+          ? const UiStatusChip('Tú')
+          : null,
+      chevron: true,
+      onTap: () => widget.onOpen(m),
     );
+    if (fresh) return ColoredBox(color: UiTone.brand.container(c), child: item);
+    if (suspended) return Opacity(opacity: 0.8, child: item);
+    return item;
   }
 }
 
-class _MockMemberTile extends StatelessWidget {
-  final String name;
-  final String role;
-  final String status;
-  final AppColors colors;
-
-  const _MockMemberTile({
-    required this.name,
-    required this.role,
-    required this.status,
-    required this.colors,
+class _AreaChips extends StatelessWidget {
+  const _AreaChips({
+    required this.total,
+    required this.counts,
+    required this.selected,
+    required this.onSelect,
   });
 
+  final int total;
+  final Map<String, int> counts;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: colors.primaryContainer,
-        child: Text(
-          name[0],
-          style: TextStyle(color: colors.primary),
+    final options = <(String?, String, int)>[
+      (null, 'Todas', total),
+      for (final a in teamAreaOrder)
+        if (counts[a]! > 0) (a, teamAreas[a]!.label, counts[a]!),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final (id, label, n) in options) ...[
+            if (id != null) const SizedBox(width: 6),
+            _Chip(label: label, count: n, on: id == selected, onTap: () => onSelect(id)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.count, required this.on, required this.onTap});
+
+  final String label;
+  final int count;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return Semantics(
+      selected: on,
+      button: true,
+      label: '$label, $count',
+      excludeSemantics: true,
+      child: UiPressable(
+        onTap: onTap,
+        focusRadius: ui.shape.pillRadius,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            color: on ? UiTone.brand.container(c) : c.surface,
+            borderRadius: ui.shape.pillRadius,
+            border: Border.all(color: on ? c.primary : c.border, width: on ? 1.4 : 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: ui.text.meta.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: on ? c.primary : c.text,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$count',
+                style: ui.text.meta.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: on ? c.primary : c.textTertiary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      title: Text(name),
-      subtitle: Text(role),
-      trailing: Text(
-        status,
-        style: TextStyle(
-          color: status == 'Activo' ? Colors.green : colors.textMuted,
+    );
+  }
+}
+
+/// Sin nadie más: cómo funciona invitar.
+class _Invite extends StatelessWidget {
+  const _Invite({required this.onInvite});
+
+  final VoidCallback onInvite;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    const steps = [
+      'Escribe su correo y elige qué hará.',
+      'Le llega un enlace para unirse; vence en 7 días.',
+      'Al aceptar, aparece aquí con la etiqueta «Nueva».',
+    ];
+    return UiCard(
+      padding: EdgeInsets.all(context.uiWide ? 24 : 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const UiIconBox(icon: Icons.group_outlined, size: 44),
+          const SizedBox(height: 12),
+          Text('Aún no invitas a nadie', style: ui.text.section),
+          const SizedBox(height: 4),
+          Text(
+            'Suma a quien atiende, a enfermería o a recepción. Cada quien entra con su propia cuenta.',
+            style: context.ui.text.body.copyWith(color: uiBodyText(context.ui.colors)),
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: UiTone.brand.container(c),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: ui.text.meta.copyWith(color: c.primary, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(steps[i], style: ui.text.meta.copyWith(fontSize: 13.5))),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          UiButton(
+            label: 'Invitar a alguien',
+            icon: Icons.person_add_alt_rounded,
+            expand: !context.uiWide,
+            onPressed: onInvite,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Qué permite cada permiso (al lado de la lista en ventanas anchas).
+class TeamPermissionsGuide extends StatelessWidget {
+  const TeamPermissionsGuide({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return UiSection(
+      title: 'Quién puede qué',
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final id in teamPermissionOrder) ...[
+              Text(teamPermissions[id]!.label, style: ui.text.item.copyWith(fontSize: 14)),
+              Text(teamPermissions[id]!.detail, style: ui.text.meta),
+              const SizedBox(height: 12),
+            ],
+            Container(height: 1, color: uiSubtleBorder(ui.colors)),
+            const SizedBox(height: 10),
+            Text(
+              'Los expedientes sólo los ven Medicina y Enfermería, aunque tengas administración.',
+              style: ui.text.meta,
+            ),
+          ],
         ),
       ),
     );

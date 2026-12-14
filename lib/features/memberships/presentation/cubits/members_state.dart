@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-import '../../../../core/domain/entities/paginated_list.dart';
 import '../../domain/entities/membership.dart';
 
 sealed class MembersState extends Equatable {
@@ -18,13 +17,17 @@ class MembersLoading extends MembersState {
   const MembersLoading();
 }
 
+/// El equipo completo de la clínica (activas y suspendidas).
 class MembersLoaded extends MembersState {
-  const MembersLoaded(this.paginatedList);
+  const MembersLoaded(this.members);
 
-  final PaginatedList<Membership> paginatedList;
+  final List<Membership> members;
+
+  List<Membership> get active => members.where((m) => m.status != 'SUSPENDED').toList();
+  List<Membership> get suspended => members.where((m) => m.status == 'SUSPENDED').toList();
 
   @override
-  List<Object?> get props => [paginatedList];
+  List<Object?> get props => [members];
 }
 
 class MembersFailureState extends MembersState {
