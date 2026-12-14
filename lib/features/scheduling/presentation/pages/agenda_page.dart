@@ -436,7 +436,7 @@ class _AgendaPageState extends State<AgendaPage> {
                     )
                   : _IconAction(
                       icon: Icons.tune_rounded,
-                      label: 'Servicios y confirmación',
+                      label: 'Servicios',
                       onTap: () => context.push('/agenda/servicios'),
                     ),
             if (operates && wide)

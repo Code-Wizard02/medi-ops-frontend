@@ -298,6 +298,7 @@ class UiSubpageHeader extends StatelessWidget {
     this.below,
     this.actions = const [],
     this.phoneAction,
+    this.titleAction,
   });
 
   final String title;
@@ -315,6 +316,10 @@ class UiSubpageHeader extends StatelessWidget {
 
   /// En el teléfono, una acción a la derecha de la flecha («Mis datos»).
   final Widget? phoneAction;
+
+  /// La acción principal de la pantalla («Nuevo servicio»): en el teléfono, a la derecha
+  /// del título; en ventana ancha, junto a las [actions].
+  final Widget? titleAction;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +370,16 @@ class UiSubpageHeader extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: ui.text.screen.copyWith(fontSize: wide ? 28 : 24)),
+        if (!wide && titleAction != null)
+          Row(
+            children: [
+              Expanded(child: Text(title, style: ui.text.screen.copyWith(fontSize: 24))),
+              const SizedBox(width: 12),
+              titleAction!,
+            ],
+          )
+        else
+          Text(title, style: ui.text.screen.copyWith(fontSize: wide ? 28 : 24)),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
           Text(subtitle!, style: ui.text.support),
@@ -383,13 +397,16 @@ class UiSubpageHeader extends StatelessWidget {
           else
             back,
           const SizedBox(height: 8),
-          if (wide && actions.isNotEmpty)
+          if (wide && (actions.isNotEmpty || titleAction != null))
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(child: heading),
                 const SizedBox(width: 16),
-                for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+                for (final (i, a) in [...actions, ?titleAction].indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  a,
+                ],
               ],
             )
           else

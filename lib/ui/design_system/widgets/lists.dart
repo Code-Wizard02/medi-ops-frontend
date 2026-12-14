@@ -616,3 +616,104 @@ class UiCheckRow extends StatelessWidget {
     );
   }
 }
+
+/// Casilla cuadrada sólo visual (la fila que la contiene es la que se toca y la que
+/// anuncia `checked` al lector de pantalla).
+class UiCheckBox extends StatelessWidget {
+  const UiCheckBox({super.key, required this.value, this.enabled = true});
+
+  final bool value;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui.colors;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: value ? c.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: value ? c.primary : c.border, width: 1.6),
+        ),
+        child: value ? Icon(Icons.check_rounded, size: 16, color: c.onPrimary) : null,
+      ),
+    );
+  }
+}
+
+/// Una opción de una elección única: círculo, título y una línea que la explica. Va dentro
+/// de una tarjeta, separada de las demás por una línea ([divider]).
+class UiRadioRow extends StatelessWidget {
+  const UiRadioRow({
+    super.key,
+    required this.title,
+    required this.help,
+    required this.selected,
+    required this.onTap,
+    this.divider = false,
+  });
+
+  final String title;
+  final String help;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  /// Línea arriba, para separarla de la opción anterior.
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: divider ? Border(top: BorderSide(color: uiSubtleBorder(c))) : null,
+      ),
+      child: UiPressable(
+        onTap: onTap,
+        scale: 1,
+        focusRadius: BorderRadius.circular(12),
+        checked: selected,
+        inMutuallyExclusiveGroup: true,
+        semanticLabel: '$title. $help',
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 20,
+                  height: 20,
+                  margin: const EdgeInsets.only(top: 1),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? c.primary : c.border,
+                      width: selected ? 6 : 1.6,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: ui.text.item.copyWith(fontSize: 14.5)),
+                      Text(help, style: ui.text.meta),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

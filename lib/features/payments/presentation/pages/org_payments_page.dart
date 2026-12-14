@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_dimensions.dart';
 import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_alert_banner.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
@@ -21,6 +19,7 @@ import '../../../scheduling/presentation/components/scheduling_widgets.dart'
     show AppointmentStatusBadge;
 import '../../domain/payments_models.dart';
 import '../../infrastructure/payments_repository.dart';
+import '../components/payment_settings_view.dart';
 import '../components/payment_widgets.dart';
 
 enum _PaymentsTab {
@@ -142,50 +141,44 @@ class _OrgPaymentsPageState extends State<OrgPaymentsPage> {
 
         final activeTab = tabs.contains(_selected) ? _selected! : tabs.first;
 
+        final pad = context.uiPagePad;
         return SingleChildScrollView(
-          padding: AppDimensions.paddingPage,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Pagos', style: AppTypography.heading2(context)),
-              AppDimensions.gap4,
-              Text(
-                'Cobros electrónicos directos a tu organización, reembolsos, '
-                'conciliación y configuración de la cuenta conectada.',
-                style: muted,
+              const UiScreenHeader(
+                title: 'Pagos',
+                subtitle: 'Cobros en línea de la clínica',
               ),
-              AppDimensions.gap16,
-              Wrap(
-                spacing: AppDimensions.space8,
-                runSpacing: AppDimensions.space8,
-                children: [
-                  for (final t in tabs)
-                    UiPill(
-                      label: t.label,
-                      selected: t == activeTab,
-                      onPressed: () => setState(() => _selected = t),
-                    ),
-                ],
+              UiTabs<_PaymentsTab>(
+                tabs: [for (final t in tabs) UiTabItem(id: t, label: t.label)],
+                active: activeTab,
+                onChanged: (t) => setState(() => _selected = t),
               ),
-              AppDimensions.gap16,
-              switch (activeTab) {
-                _PaymentsTab.payments => _OrgPaymentsListTab(
-                  key: ValueKey('pay/$org/${scope.canRefund}'),
-                  org: org,
-                  canRefund: scope.canRefund,
-                ),
-                _PaymentsTab.reconciliation => _ReconciliationTab(
-                  key: ValueKey('rec/$org/${scope.canRefund}'),
-                  org: org,
-                  canRefund: scope.canRefund,
-                ),
-                _PaymentsTab.settings => _PaymentSettingsTab(
-                  key: ValueKey('cfg/$org/${scope.canManageSettings}'),
-                  org: org,
-                  canManage: scope.canManageSettings,
-                  autoRefresh: widget.autoRefresh,
-                ),
-              },
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 16, pad, 8),
+                child: switch (activeTab) {
+                  _PaymentsTab.payments => _OrgPaymentsListTab(
+                    key: ValueKey('pay/$org/${scope.canRefund}'),
+                    org: org,
+                    canRefund: scope.canRefund,
+                  ),
+                  _PaymentsTab.reconciliation => _ReconciliationTab(
+                    key: ValueKey('rec/$org/${scope.canRefund}'),
+                    org: org,
+                    canRefund: scope.canRefund,
+                  ),
+                  _PaymentsTab.settings => PaymentSettingsView(
+                    key: ValueKey('cfg/$org/${scope.canManageSettings}'),
+                    org: org,
+                    canManage: scope.canManageSettings,
+                    autoRefresh: widget.autoRefresh,
+                  ),
+                },
+              ),
             ],
           ),
         );
@@ -730,265 +723,6 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
           ),
         ],
       ],
-    );
-  }
-}
-
-// ═══════════════════════ Tab 3: Configuración de cobros ═══════════════════════
-
-class _PaymentSettingsTab extends StatefulWidget {
-  const _PaymentSettingsTab({
-    super.key,
-    required this.org,
-    required this.canManage,
-    required this.autoRefresh,
-  });
-
-  final String org;
-  final bool canManage;
-  final bool autoRefresh;
-
-  @override
-  State<_PaymentSettingsTab> createState() => _PaymentSettingsTabState();
-}
-
-class _PaymentSettingsTabState extends State<_PaymentSettingsTab> {
-  final _repo = serviceLocator<PaymentsRepository>();
-  PaymentSettings? _settings;
-  String? _error;
-  bool _loading = true;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    await _load();
-    if (widget.autoRefresh &&
-        widget.canManage &&
-        mounted &&
-        (_settings?.isConfigured ?? false)) {
-      await _refreshFromProvider();
-    }
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final result = await _repo.getPaymentSettings(widget.org);
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      switch (result) {
-        case Success(value: final s):
-          _settings = s;
-        case FailureResult(failure: final f):
-          _error = f.message;
-      }
-    });
-  }
-
-  Future<void> _startOnboarding() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final result = await _repo.startOnboarding(
-      widget.org,
-      returnUrl: buildWebReturnUrl('/pagos?tab=configuracion&refresh=1'),
-      refreshUrl: buildWebReturnUrl('/pagos?tab=configuracion&refresh=1'),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-
-    switch (result) {
-      case Success(value: final res):
-        if (res.onboardingUrl.isNotEmpty) {
-          final uri = Uri.tryParse(res.onboardingUrl);
-          if (uri != null &&
-              (uri.scheme == 'http' || uri.scheme == 'https')) {
-            final launched = await launchUrl(
-              uri,
-              mode: LaunchMode.externalApplication,
-              webOnlyWindowName: '_blank',
-            );
-            if (!launched && mounted) {
-              toast(
-                context,
-                'No se pudo abrir el enlace de configuración.',
-                error: true,
-              );
-            }
-          }
-        }
-        if (mounted) {
-          toast(
-            context,
-            res.chargesEnabled
-                ? 'Cuenta de cobros habilitada.'
-                : 'Completa el registro en el proveedor y luego actualiza el estado.',
-          );
-          await _load();
-        }
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-  }
-
-  Future<void> _refreshFromProvider() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final result = await _repo.refreshPaymentSettings(widget.org);
-    if (!mounted) return;
-    setState(() => _busy = false);
-
-    switch (result) {
-      case Success(value: final s):
-        setState(() => _settings = s);
-        toast(context, 'Estado de la cuenta de cobros actualizado.');
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AppAlertBanner.info(
-          'Cobros directos a tu organización (sin custodia ni CFDI): los pagos de '
-          'los pacientes ingresan directamente a la cuenta conectada de esta '
-          'organización médica. MEDI OPS no custodia fondos, no retiene comisiones '
-          'ni emite comprobantes fiscales (CFDI); la facturación corresponde '
-          'exclusivamente a la organización.',
-        ),
-        AppDimensions.gap16,
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(AppDimensions.space24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (_error != null)
-          Text(_error!, style: muted.copyWith(color: colors.error))
-        else if (_settings != null) ...[
-          PaymentSectionCard(
-            title: 'Cuenta de cobros',
-            icon: LucideIcons.landmark,
-            action: PaymentSettingsStatusBadge(_settings!.status),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SettingRow(
-                  'Proveedor',
-                  _settings!.provider.toUpperCase(),
-                ),
-                _SettingRow(
-                  'Cuenta conectada',
-                  _settings!.providerAccountId ?? 'Sin vincular',
-                ),
-                _SettingRow(
-                  'Cobros habilitados',
-                  _settings!.chargesEnabled ? 'Sí' : 'No',
-                ),
-                _SettingRow(
-                  'Datos enviados',
-                  _settings!.detailsSubmitted ? 'Sí' : 'Pendiente',
-                ),
-                if (_settings!.updatedAt != null)
-                  _SettingRow(
-                    'Última sincronización',
-                    formatPaymentTimestamp(_settings!.updatedAt),
-                  ),
-                if (widget.canManage) ...[
-                  AppDimensions.gap16,
-                  Wrap(
-                    spacing: AppDimensions.space8,
-                    runSpacing: AppDimensions.space8,
-                    children: [
-                      ShadButton(
-                        size: ShadButtonSize.sm,
-                        leading: const Icon(LucideIcons.externalLink, size: 14),
-                        onPressed: _busy ? null : _startOnboarding,
-                        child: Text(
-                          _settings!.status == 'NOT_CONFIGURED'
-                              ? 'Configurar cobros'
-                              : _settings!.isActive
-                              ? 'Gestionar cuenta conectada'
-                              : 'Continuar configuración',
-                        ),
-                      ),
-                      if (_settings!.isConfigured)
-                        ShadButton.outline(
-                          size: ShadButtonSize.sm,
-                          leading: const Icon(LucideIcons.refreshCw, size: 14),
-                          onPressed: _busy ? null : _refreshFromProvider,
-                          child: const Text('Actualizar estado'),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          AppDimensions.gap16,
-          PaymentSectionCard(
-            title: 'Funciones habilitadas (HU-061)',
-            icon: _settings!.isActive
-                ? LucideIcons.circleCheck
-                : LucideIcons.lock,
-            child: Text(
-              _settings!.isActive
-                  ? 'Los servicios marcados con «Exige pago» pueden generar cobros '
-                        'electrónicos y las citas se confirman automáticamente en cuanto '
-                        'el webhook del proveedor aprueba el pago.'
-                  : 'Mientras la cuenta no tenga cobros habilitados, las citas de '
-                        'servicios con pago permanecerán pendientes y no podrán iniciar '
-                        'el checkout electrónico.',
-              style: muted,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _SettingRow extends StatelessWidget {
-  const _SettingRow(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.space8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 170,
-            child: Text(
-              label,
-              style: AppTypography.bodySmall(
-                context,
-              ).copyWith(color: colors.textMuted),
-            ),
-          ),
-          Expanded(
-            child: Text(value, style: AppTypography.labelMedium(context)),
-          ),
-        ],
-      ),
     );
   }
 }

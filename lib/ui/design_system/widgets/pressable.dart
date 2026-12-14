@@ -22,6 +22,8 @@ class UiPressable extends StatefulWidget {
     this.haptic = false,
     this.semanticLabel,
     this.focusRadius,
+    this.checked,
+    this.inMutuallyExclusiveGroup,
   });
 
   final Widget child;
@@ -39,6 +41,12 @@ class UiPressable extends StatefulWidget {
 
   /// Corner radius of the keyboard focus ring. Defaults to a pill.
   final BorderRadius? focusRadius;
+
+  /// Casilla u opción: el lector de pantalla dice si está marcada.
+  final bool? checked;
+
+  /// Una opción de una elección única (radio).
+  final bool? inMutuallyExclusiveGroup;
 
   @override
   State<UiPressable> createState() => _UiPressableState();
@@ -99,6 +107,8 @@ class _UiPressableState extends State<UiPressable> {
         container: true,
         button: true,
         enabled: enabled,
+        checked: widget.checked,
+        inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup,
         label: widget.semanticLabel,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

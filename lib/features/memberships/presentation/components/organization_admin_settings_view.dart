@@ -294,50 +294,14 @@ class _OrganizationAdminSettingsViewState extends State<OrganizationAdminSetting
               style: ui.text.meta.copyWith(fontSize: 13.5, color: c.textSecondary),
             ),
             const SizedBox(height: 4),
-            for (final (id, title, help) in mfaPolicyOptions) ...[
-              if (id != mfaPolicyOptions.first.$1) Container(height: 1, color: uiSubtleBorder(c)),
-              Semantics(
-                inMutuallyExclusiveGroup: true,
+            for (final (id, title, help) in mfaPolicyOptions)
+              UiRadioRow(
+                title: title,
+                help: help,
                 selected: _mfa == id,
-                button: true,
-                label: title,
-                excludeSemantics: true,
-                child: UiPressable(
-                  onTap: _savingMfa ? null : () => setState(() => _mfa = id),
-                  focusRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 20,
-                          height: 20,
-                          margin: const EdgeInsets.only(top: 1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _mfa == id ? c.primary : c.border,
-                              width: _mfa == id ? 6 : 1.6,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: ui.text.item.copyWith(fontSize: 14.5)),
-                              Text(help, style: ui.text.meta),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                divider: id != mfaPolicyOptions.first.$1,
+                onTap: _savingMfa ? null : () => setState(() => _mfa = id),
               ),
-            ],
             Text('Quien no la tenga la configura la próxima vez que entre.', style: ui.text.meta),
             const SizedBox(height: 16),
             Align(
