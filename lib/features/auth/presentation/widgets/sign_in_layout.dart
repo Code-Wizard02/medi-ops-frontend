@@ -12,12 +12,21 @@ import '../../../../ui/design_system/design_system.dart';
 ///   (un aviso de error, el teclado) se desplaza en lugar de cortarse.
 /// - Ventana ancha: panel de marca a la izquierda y el formulario centrado a la derecha.
 /// - [onBack] pone la flecha de regreso arriba a la izquierda (verificación en dos pasos).
+/// - [alignTop] empieza el bloque arriba en vez de centrarlo: en un asistente de varios
+///   pasos, así la barra de progreso no salta de un paso a otro.
 class SignInLayout extends StatelessWidget {
-  const SignInLayout({super.key, required this.child, this.onBack, this.backLabel});
+  const SignInLayout({
+    super.key,
+    required this.child,
+    this.onBack,
+    this.backLabel,
+    this.alignTop = false,
+  });
 
   final Widget child;
   final VoidCallback? onBack;
   final String? backLabel;
+  final bool alignTop;
 
   @override
   Widget build(BuildContext context) {
@@ -49,12 +58,10 @@ class SignInLayout extends StatelessWidget {
                           Column(
                             children: [
                               Expanded(
-                                child: Center(
+                                child: Align(
+                                  alignment: alignTop ? Alignment.topCenter : Alignment.center,
                                   child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                      vertical: 28,
-                                    ),
+                                    padding: EdgeInsets.fromLTRB(24, alignTop ? 64 : 28, 24, 28),
                                     child: ConstrainedBox(
                                       constraints: const BoxConstraints(maxWidth: 400),
                                       child: child,
@@ -76,7 +83,7 @@ class SignInLayout extends StatelessWidget {
                 ),
               );
             }
-            const pad = EdgeInsets.fromLTRB(20, 24, 20, 16);
+            final pad = EdgeInsets.fromLTRB(20, alignTop ? 64 : 24, 20, 16);
             return Stack(
               children: [
                 SingleChildScrollView(
@@ -88,7 +95,7 @@ class SignInLayout extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const SizedBox(height: 8),
+                        if (!alignTop) const SizedBox(height: 8),
                         Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 440),
@@ -345,6 +352,77 @@ class _BrandPanel extends StatelessWidget {
             style: ui.text.meta.copyWith(color: white.withValues(alpha: 0.6)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Opción de una sola elección del alta: icono, nombre, para qué sirve y el círculo a la
+/// derecha («¿Cómo usarás MediOps?», crear la clínica).
+class SignInOption extends StatelessWidget {
+  const SignInOption({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.help,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String help;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: UiPressable(
+        onTap: onTap,
+        semanticLabel: '$title. $help',
+        focusRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? c.primary : c.border, width: selected ? 1.6 : 1),
+          ),
+          child: Row(
+            children: [
+              UiIconBox(icon: icon, size: 38, tone: selected ? UiTone.brand : UiTone.neutral),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: ui.text.item.copyWith(fontSize: 14.5)),
+                    Text(help, style: ui.text.meta),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.primary : c.border,
+                    width: selected ? 6 : 1.6,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

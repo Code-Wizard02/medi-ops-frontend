@@ -5,6 +5,7 @@ import 'package:medi_ops_frontend/features/administration/domain/administration_
 import 'package:medi_ops_frontend/features/clinical/domain/clinical_models.dart';
 import 'package:medi_ops_frontend/features/home/presentation/components/staff_home.dart';
 import 'package:medi_ops_frontend/features/home/presentation/components/staff_home_source.dart';
+import 'package:medi_ops_frontend/features/organizations/presentation/state/clinic_created.dart';
 import 'package:medi_ops_frontend/features/panic/domain/panic_models.dart';
 import 'package:medi_ops_frontend/features/scheduling/domain/scheduling_models.dart';
 import 'package:medi_ops_frontend/features/telemedicine/domain/telemedicine_models.dart';
@@ -37,9 +38,11 @@ Appointment _appt(
 );
 
 class _FakeSource implements StaffHomeSource {
-  _FakeSource({this.failAppointments = 0});
+  _FakeSource({this.failAppointments = 0, this.setup = const ClinicSetup(services: true)});
 
   int failAppointments;
+  ClinicSetup setup;
+  String? setupDoctor = 'sin-llamar';
   int appointmentCalls = 0;
   String? lastDoctor = 'sin-llamar';
 
@@ -141,6 +144,12 @@ class _FakeSource implements StaffHomeSource {
   @override
   Future<AppResult<RoomJoin>> joinRoom(String org, String appointmentId) async =>
       const FailureResult(HomeFailure('no se prueba'));
+
+  @override
+  Future<AppResult<ClinicSetup>> clinicSetup(String org, {String? doctorUserId}) async {
+    setupDoctor = doctorUserId;
+    return Success(setup);
+  }
 }
 
 const _director = StaffHomeProfile(
@@ -259,5 +268,85 @@ void main() {
     await _pump(tester, profile, _phone);
     expect(find.text('Requiere atención'), findsNothing);
     expect(find.text('Citas de hoy'), findsOneWidget);
+  });
+
+  group('clínica nueva', () {
+    const owner = StaffHomeProfile(
+      userId: 'u-own',
+      displayName: 'Lucía Ramos Prieto',
+      organizationId: 'org',
+      organizationName: 'Clínica del Valle',
+      capabilities: ['appointments.manage', 'members.manage', 'patients.write'],
+      governs: true,
+      isDoctor: true,
+    );
+    const fresh = ClinicSetup(
+      services: false,
+      schedule: false,
+      team: false,
+      payments: false,
+      inDirectory: true,
+      city: 'Guadalajara',
+    );
+
+    for (final size in [_phone, _wide]) {
+      testWidgets('en ${size.width.toInt()} px dice qué falta y el siguiente paso', (tester) async {
+        final routes = <String>[];
+        final source = _FakeSource(setup: fresh);
+        await _pump(tester, owner, size, source: source, routes: routes);
+        expect(source.setupDoctor, 'u-own');
+        expect(
+          find.text('Clínica del Valle ya existe. Te falta poco para recibir pacientes.'),
+          findsOneWidget,
+        );
+        expect(find.text('Para recibir pacientes'), findsOneWidget);
+        expect(find.text('1 de 5'), findsOneWidget);
+        expect(find.text('Apareces en el directorio · Guadalajara'), findsOneWidget);
+        expect(find.text('Opcional'), findsNWidgets(2));
+        expect(find.text('Así te encuentran'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Agregar servicios'));
+        await tester.ensureVisible(find.text('Define tu horario'));
+        await tester.tap(find.text('Define tu horario'));
+        await tester.ensureVisible(find.text('Cambiar'));
+        await tester.tap(find.text('Cambiar'));
+        expect(routes, [
+          '/agenda/servicios',
+          '/agenda/disponibilidad',
+          '/memberships?tab=configuracion',
+        ]);
+      });
+    }
+
+    testWidgets('con servicios el siguiente es el horario', (tester) async {
+      final source = _FakeSource(
+        setup: const ClinicSetup(services: true, schedule: false, team: true),
+      );
+      await _pump(tester, owner, _phone, source: source);
+      expect(find.text('3 de 5'), findsOneWidget);
+      expect(find.text('Definir horario'), findsOneWidget);
+      expect(find.text('Agregar servicios'), findsNothing);
+    });
+
+    testWidgets('lista para agendar: no aparece', (tester) async {
+      final source = _FakeSource(setup: const ClinicSetup(services: true, schedule: true));
+      await _pump(tester, owner, _phone, source: source);
+      expect(find.text('Para recibir pacientes'), findsNothing);
+      expect(find.text('Así te encuentran'), findsNothing);
+    });
+
+    testWidgets('quien no gobierna no lo ve ni lo pide', (tester) async {
+      final source = _FakeSource(setup: fresh);
+      await _pump(tester, _doctor, _phone, source: source);
+      expect(source.setupDoctor, 'sin-llamar');
+      expect(find.text('Para recibir pacientes'), findsNothing);
+    });
+
+    testWidgets('al llegar recién creada lo dice una vez', (tester) async {
+      clinicJustCreated.value = 'Clínica del Valle';
+      await _pump(tester, owner, _phone, source: _FakeSource(setup: fresh));
+      expect(find.text('Creaste Clínica del Valle'), findsOneWidget);
+      expect(clinicJustCreated.value, isNull);
+    });
   });
 }

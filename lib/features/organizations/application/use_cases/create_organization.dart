@@ -14,6 +14,8 @@ class CreateOrganizationParams {
     this.subspecialties,
     this.phoneNumber,
     this.bio,
+    this.city,
+    this.inDirectory = true,
     required this.idempotencyKey,
   });
 
@@ -26,11 +28,12 @@ class CreateOrganizationParams {
   final List<String>? subspecialties;
   final String? phoneNumber;
   final String? bio;
+  final String? city;
+  final bool inDirectory;
   final String idempotencyKey;
 }
 
-class CreateOrganization
-    implements UseCase<AppResult<Organization>, CreateOrganizationParams> {
+class CreateOrganization implements UseCase<AppResult<Organization>, CreateOrganizationParams> {
   const CreateOrganization(this._repository);
 
   final OrganizationRepository _repository;
@@ -47,6 +50,8 @@ class CreateOrganization
       subspecialties: params.subspecialties,
       phoneNumber: params.phoneNumber,
       bio: params.bio,
+      city: params.city,
+      inDirectory: params.inDirectory,
       idempotencyKey: params.idempotencyKey,
     );
   }

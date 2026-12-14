@@ -45,10 +45,13 @@ class ActiveOrganizationLoaded extends OrganizationsState {
 }
 
 class OrganizationsFailureState extends OrganizationsState {
-  const OrganizationsFailureState(this.message);
+  const OrganizationsFailureState(this.message, {this.code});
 
   final String message;
 
+  /// Código del servidor, si lo hay.
+  final String? code;
+
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, code];
 }

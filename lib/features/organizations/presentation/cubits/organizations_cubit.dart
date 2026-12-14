@@ -7,6 +7,7 @@ import '../../application/use_cases/create_organization.dart';
 import '../../application/use_cases/get_active_organization_id.dart';
 import '../../application/use_cases/get_organization.dart';
 import '../../application/use_cases/set_active_organization.dart';
+import '../../domain/errors/organization_failure.dart';
 import 'organizations_state.dart';
 
 class OrganizationsCubit extends Cubit<OrganizationsState> {
@@ -15,17 +16,17 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
     required GetActiveOrganizationId getActiveOrganizationIdUseCase,
     required SetActiveOrganization setActiveOrganizationUseCase,
     required GetOrganization getOrganizationUseCase,
-  })  : _createOrganizationUseCase = createOrganizationUseCase,
-        _getActiveOrganizationIdUseCase = getActiveOrganizationIdUseCase,
-        _setActiveOrganizationUseCase = setActiveOrganizationUseCase,
-        _getOrganizationUseCase = getOrganizationUseCase,
-        super(const OrganizationsInitial());
+  }) : _createOrganizationUseCase = createOrganizationUseCase,
+       _getActiveOrganizationIdUseCase = getActiveOrganizationIdUseCase,
+       _setActiveOrganizationUseCase = setActiveOrganizationUseCase,
+       _getOrganizationUseCase = getOrganizationUseCase,
+       super(const OrganizationsInitial());
 
   final CreateOrganization _createOrganizationUseCase;
   final GetActiveOrganizationId _getActiveOrganizationIdUseCase;
   final SetActiveOrganization _setActiveOrganizationUseCase;
   final GetOrganization _getOrganizationUseCase;
-  
+
   String? _idempotencyKey;
 
   Future<void> createOrganization({
@@ -38,6 +39,8 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
     List<String>? subspecialties,
     String? phoneNumber,
     String? bio,
+    String? city,
+    bool inDirectory = true,
   }) async {
     emit(const OrganizationsLoading());
 
@@ -54,6 +57,8 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
         subspecialties: subspecialties,
         phoneNumber: phoneNumber,
         bio: bio,
+        city: city,
+        inDirectory: inDirectory,
         idempotencyKey: _idempotencyKey!,
       ),
     );
@@ -63,7 +68,12 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
         _idempotencyKey = null;
         emit(OrganizationCreated(organization));
       case FailureResult(failure: final failure):
-        emit(OrganizationsFailureState(failure.message));
+        emit(
+          OrganizationsFailureState(
+            failure.message,
+            code: failure is OrganizationFailure ? failure.code : null,
+          ),
+        );
     }
   }
 
@@ -98,9 +108,7 @@ class OrganizationsCubit extends Cubit<OrganizationsState> {
   Future<void> fetchOrganizationDetails(String id) async {
     emit(const OrganizationsLoading());
 
-    final result = await _getOrganizationUseCase(
-      GetOrganizationParams(id: id),
-    );
+    final result = await _getOrganizationUseCase(GetOrganizationParams(id: id));
 
     switch (result) {
       case Success(value: final org):

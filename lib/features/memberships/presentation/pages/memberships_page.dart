@@ -14,14 +14,17 @@ import '../cubits/members_cubit.dart';
 import 'members_view.dart';
 
 class MembershipsPage extends StatefulWidget {
-  const MembershipsPage({super.key});
+  const MembershipsPage({super.key, this.settings = false});
+
+  /// Abre en «Configuración» (directorio, verificación en dos pasos).
+  final bool settings;
 
   @override
   State<MembershipsPage> createState() => _MembershipsPageState();
 }
 
 class _MembershipsPageState extends State<MembershipsPage> {
-  int _tab = 0; // 0 = Miembros, 1 = Configuración organizacional (org.admin)
+  late int _tab = widget.settings ? 1 : 0; // 0 = Miembros, 1 = Configuración (org.admin)
   String? _getActiveOrganizationId(BuildContext context) {
     final orgState = context.read<OrganizationsCubit>().state;
     if (orgState is OrganizationLoaded) {
@@ -55,8 +58,7 @@ class _MembershipsPageState extends State<MembershipsPage> {
           current.organizationId != null &&
           (previous is! ActiveOrganizationLoaded ||
               previous.organizationId != current.organizationId),
-      listener: (context, state) =>
-          _load((state as ActiveOrganizationLoaded).organizationId!),
+      listener: (context, state) => _load((state as ActiveOrganizationLoaded).organizationId!),
       child: _buildPage(context),
     );
   }
@@ -71,9 +73,7 @@ class _MembershipsPageState extends State<MembershipsPage> {
     }
 
     if (activeId == null || authState is! Authenticated) {
-      return const Center(
-        child: Text('Selecciona una organización activa para continuar.'),
-      );
+      return const Center(child: Text('Selecciona una organización activa para continuar.'));
     }
 
     final membership = authState.profile.memberships
@@ -82,13 +82,10 @@ class _MembershipsPageState extends State<MembershipsPage> {
 
     final caps = membership?.effectiveCapabilities ?? const <String>[];
     final canOrgAdmin = caps.contains('org.admin');
-    final isManageable =
-        (membership?.hasCapability('MANAGE_TEAM') ?? false) || canOrgAdmin;
+    final isManageable = (membership?.hasCapability('MANAGE_TEAM') ?? false) || canOrgAdmin;
 
     if (!isManageable) {
-      return const Center(
-        child: Text('No tienes permisos para administrar el equipo.'),
-      );
+      return const Center(child: Text('No tienes permisos para administrar el equipo.'));
     }
 
     final showSettings = canOrgAdmin && _tab == 1;
@@ -112,9 +109,9 @@ class _MembershipsPageState extends State<MembershipsPage> {
                         children: [
                           Text(
                             'Equipo',
-                            style: AppTypography.heading2(context).copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: AppTypography.heading2(
+                              context,
+                            ).copyWith(fontWeight: FontWeight.bold),
                           ),
                           AppDimensions.gap4,
                           Text(
@@ -128,15 +125,10 @@ class _MembershipsPageState extends State<MembershipsPage> {
                       AppDimensions.hGap16,
                       ShadButton(
                         onPressed: () async {
-                          final link = await CreateInvitationDialog.show(
-                            context,
-                            activeId,
-                          );
+                          final link = await CreateInvitationDialog.show(context, activeId);
                           if (link != null && context.mounted) {
                             showInvitationLink(context, link);
-                            context
-                                .read<MembersCubit>()
-                                .fetchMembers(organizationId: activeId);
+                            context.read<MembersCubit>().fetchMembers(organizationId: activeId);
                           }
                         },
                         child: Row(

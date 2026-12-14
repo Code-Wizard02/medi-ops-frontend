@@ -12,6 +12,8 @@ abstract class OrganizationRepository {
     List<String>? subspecialties,
     String? phoneNumber,
     String? bio,
+    String? city,
+    bool inDirectory = true,
     required String idempotencyKey,
   });
 

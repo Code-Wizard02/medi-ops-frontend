@@ -464,9 +464,12 @@ class UiListItem extends StatelessWidget {
 
 /// Card holding [UiListItem]s separated by hairlines.
 class UiItemList extends StatelessWidget {
-  const UiItemList({super.key, required this.children});
+  const UiItemList({super.key, required this.children, this.header});
 
   final List<Widget> children;
+
+  /// Above the first row, inside the card and without a divider (a progress bar).
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +481,7 @@ class UiItemList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?header,
           for (var i = 0; i < children.length; i++) ...[if (i > 0) divider, children[i]],
         ],
       ),

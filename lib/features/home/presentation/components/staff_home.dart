@@ -4,6 +4,7 @@ import '../../../../core/result/app_result.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../administration/domain/administration_models.dart';
 import '../../../clinical/domain/clinical_models.dart';
+import '../../../organizations/presentation/state/clinic_created.dart';
 import '../../../panic/domain/panic_models.dart';
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../telemedicine/domain/telemedicine_models.dart';
@@ -79,6 +80,7 @@ class _StaffHomeState extends State<StaffHome> {
   _Slot<List<Referral>> _referrals = const _Slot.loading();
   _Slot<List<Appointment>> _appointments = const _Slot.loading();
   _Slot<Dashboard> _figures = const _Slot.loading();
+  _Slot<ClinicSetup> _setup = const _Slot.loading();
 
   StaffHomeProfile get _p => widget.profile;
   String get _org => _p.organizationId!;
@@ -91,6 +93,14 @@ class _StaffHomeState extends State<StaffHome> {
     if (_p.seesReferrals) _loadReferrals();
     if (_p.seesAgenda) _loadAppointments();
     if (_p.seesFigures) _loadFigures();
+    if (_p.seesSetup) _loadSetup();
+    final created = clinicJustCreated.value;
+    if (created != null) {
+      clinicJustCreated.value = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showUiToast(context, 'Creaste $created', icon: Icons.check_circle_rounded);
+      });
+    }
   }
 
   /// Pide [request] y deja el resultado en la sección con [assign]. Quien llama marca la
@@ -138,6 +148,17 @@ class _StaffHomeState extends State<StaffHome> {
     _track(widget.source.last30Days(_org, _today), (s) => _figures = s);
   }
 
+  void _loadSetup() {
+    _setup = const _Slot.loading();
+    _track(
+      widget.source.clinicSetup(_org, doctorUserId: _p.isDoctor ? _p.userId : null),
+      (s) => _setup = s,
+    );
+  }
+
+  /// La clínica todavía no puede recibir pacientes (sin servicios o sin horario).
+  bool get _settingUp => _p.seesSetup && _setup.value != null && !_setup.value!.ready;
+
   void _retry(VoidCallback load) => setState(load);
 
   @override
@@ -148,6 +169,8 @@ class _StaffHomeState extends State<StaffHome> {
     final today = _p.seesAgenda ? _todaySection(context) : null;
     final figures = _p.seesFigures ? _figuresSection(context) : null;
     final create = _createSection(context);
+    final setup = _settingUp ? _setupSection(context, _setup.value!) : null;
+    final found = _settingUp ? _directorySection(context, _setup.value!) : null;
 
     List<Widget> stack(List<Widget?> items, double gap) {
       final list = <Widget>[for (final w in items) ?w];
@@ -167,7 +190,7 @@ class _StaffHomeState extends State<StaffHome> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: stack([attention, today], 28),
+                children: stack([setup, attention, today], 28),
               ),
             ),
             const SizedBox(width: 28),
@@ -175,7 +198,7 @@ class _StaffHomeState extends State<StaffHome> {
               width: 340,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: stack([figures, create], 28),
+                children: stack([found, figures, create], 28),
               ),
             ),
           ],
@@ -186,7 +209,7 @@ class _StaffHomeState extends State<StaffHome> {
         padding: EdgeInsets.fromLTRB(pad, 18, pad, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: stack([attention, today, figures, create], 24),
+          children: stack([setup, attention, today, found, figures, create], 24),
         ),
       );
     }
@@ -207,7 +230,11 @@ class _StaffHomeState extends State<StaffHome> {
     final inOrg = org.isEmpty ? '' : ' en $org';
     final String subtitle;
     final agenda = _appointments.value;
-    if (_p.seesAgenda && agenda != null) {
+    if (_settingUp) {
+      subtitle = org.isEmpty
+          ? 'Te falta poco para recibir pacientes.'
+          : '$org ya existe. Te falta poco para recibir pacientes.';
+    } else if (_p.seesAgenda && agenda != null) {
       final n = agenda.where((a) => !_doneStatuses.contains(a.status)).length;
       subtitle = n == 0
           ? 'Sin citas por atender hoy$inOrg'
@@ -229,6 +256,144 @@ class _StaffHomeState extends State<StaffHome> {
           ),
           const SizedBox(height: 4),
           Text(subtitle, style: text.support),
+        ],
+      ),
+    );
+  }
+
+  // ── para recibir pacientes ──
+
+  Widget _setupSection(BuildContext context, ClinicSetup setup) {
+    final dir = switch (setup.inDirectory) {
+      true => 'Apareces en el directorio${setup.city == null ? '' : ' · ${setup.city}'}',
+      false => 'No apareces en el directorio',
+      null => 'Ya existe',
+    };
+    final steps = <_SetupStep>[
+      _SetupStep(Icons.apartment_rounded, 'Crear la clínica', dir, done: true),
+      _SetupStep(
+        Icons.assignment_outlined,
+        'Agrega tus servicios',
+        'Qué ofreces, cuánto dura y si se cobra.',
+        done: setup.services,
+        action: 'Agregar servicios',
+        route: '/agenda/servicios',
+      ),
+      if (setup.schedule != null)
+        _SetupStep(
+          Icons.edit_calendar_outlined,
+          'Define tu horario',
+          'Con eso se abren las citas para agendar.',
+          done: setup.schedule!,
+          action: 'Definir horario',
+          route: '/agenda/disponibilidad',
+        ),
+      _SetupStep(
+        Icons.group_add_outlined,
+        'Invita a tu equipo',
+        'Médicos, enfermería y recepción.',
+        done: setup.team ?? false,
+        optional: true,
+        action: 'Invitar',
+        route: '/memberships',
+      ),
+      _SetupStep(
+        Icons.credit_card_rounded,
+        'Cobra en línea',
+        'Conecta tu cuenta para cobrar al agendar.',
+        done: setup.payments ?? false,
+        optional: true,
+        action: 'Conectar',
+        route: '/pagos?tab=configuracion',
+      ),
+    ];
+    final done = steps.where((s) => s.done).length;
+    // El primer paso obligatorio pendiente lleva su botón; los demás se tocan.
+    final next = steps.indexWhere((s) => !s.done && !s.optional);
+    final c = context.ui.colors;
+    return UiSection(
+      title: 'Para recibir pacientes',
+      action: Text('$done de ${steps.length}', style: context.ui.text.meta),
+      bare: true,
+      child: UiItemList(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          child: Row(
+            children: [
+              for (var i = 0; i < steps.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: steps[i].done ? c.success : c.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            UiListItem(
+              leading: UiIconBox(
+                icon: steps[i].done ? Icons.check_circle_outline_rounded : steps[i].icon,
+                tone: steps[i].done
+                    ? UiTone.success
+                    : i == next
+                    ? UiTone.brand
+                    : UiTone.neutral,
+                size: 38,
+              ),
+              title: steps[i].title,
+              detail: steps[i].detail,
+              trailing: steps[i].done
+                  ? const UiStatusChip('Listo', tone: UiTone.success)
+                  : steps[i].optional
+                  ? const UiStatusChip('Opcional')
+                  : null,
+              footer: [
+                if (i == next)
+                  UiButton(
+                    label: steps[i].action!,
+                    size: UiButtonSize.sm,
+                    onPressed: () => widget.onGo(steps[i].route!),
+                  ),
+              ],
+              chevron: !steps[i].done && i != next,
+              onTap: steps[i].done || i == next ? null : () => widget.onGo(steps[i].route!),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _directorySection(BuildContext context, ClinicSetup setup) {
+    if (setup.inDirectory == null) return null;
+    final org = _p.organizationName;
+    final listed = setup.inDirectory!;
+    return UiSection(
+      title: 'Así te encuentran',
+      child: UiListItem(
+        leading: UiIconBox(
+          icon: Icons.travel_explore_rounded,
+          tone: listed ? UiTone.info : UiTone.neutral,
+          size: 38,
+        ),
+        title: listed ? 'Apareces en el directorio' : 'No apareces en el directorio',
+        detail: listed
+            ? '${[org, ?setup.city].where((s) => s.isNotEmpty).join(' · ')}. '
+                  'Los pacientes piden su alta desde ahí.'
+            : 'Sólo llegan los pacientes que registres o invites.',
+        footer: [
+          UiButton(
+            label: 'Cambiar',
+            variant: UiButtonVariant.text,
+            size: UiButtonSize.sm,
+            onPressed: () => widget.onGo('/memberships?tab=configuracion'),
+          ),
         ],
       ),
     );
@@ -543,6 +708,26 @@ String _ago(DateTime? at) {
   if (diff.inMinutes < 60) return 'Hace ${diff.inMinutes} min';
   if (diff.inHours < 24) return 'Hace ${diff.inHours} h';
   return 'Hace ${diff.inDays} d';
+}
+
+class _SetupStep {
+  const _SetupStep(
+    this.icon,
+    this.title,
+    this.detail, {
+    required this.done,
+    this.optional = false,
+    this.action,
+    this.route,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool done;
+  final bool optional;
+  final String? action;
+  final String? route;
 }
 
 class _CreateAction {

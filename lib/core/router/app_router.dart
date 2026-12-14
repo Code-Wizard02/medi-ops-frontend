@@ -428,7 +428,7 @@ final appRouter = GoRouter(
           path: '/memberships',
           builder: (context, state) => BlocProvider(
             create: (_) => serviceLocator<MembersCubit>(),
-            child: const MembershipsPage(),
+            child: MembershipsPage(settings: state.uri.queryParameters['tab'] == 'configuracion'),
           ),
         ),
         GoRoute(path: '/alertas', builder: (context, state) => const PanicInboxPage()),

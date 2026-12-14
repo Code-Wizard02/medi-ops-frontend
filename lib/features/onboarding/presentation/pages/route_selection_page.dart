@@ -227,54 +227,11 @@ class _RouteOption extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final ui = context.ui;
-    final c = ui.colors;
-    return Semantics(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: UiPressable(
-        onTap: onTap,
-        semanticLabel: '${route.title}. ${route.help}',
-        focusRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: selected ? c.primary : c.border, width: selected ? 1.6 : 1),
-          ),
-          child: Row(
-            children: [
-              UiIconBox(icon: route.icon, size: 38, tone: selected ? UiTone.brand : UiTone.neutral),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(route.title, style: ui.text.item.copyWith(fontSize: 14.5)),
-                    Text(route.help, style: ui.text.meta),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? c.primary : c.border,
-                    width: selected ? 6 : 1.6,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SignInOption(
+    icon: route.icon,
+    title: route.title,
+    help: route.help,
+    selected: selected,
+    onTap: onTap,
+  );
 }

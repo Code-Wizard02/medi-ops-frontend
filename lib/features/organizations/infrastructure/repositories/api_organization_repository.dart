@@ -9,9 +9,8 @@ import '../../domain/errors/organization_failure.dart';
 import '../../domain/repositories/organization_repository.dart';
 
 class ApiOrganizationRepository implements OrganizationRepository {
-  ApiOrganizationRepository({
-    required Dio authenticatedClient,
-  }) : _authenticatedClient = authenticatedClient;
+  ApiOrganizationRepository({required Dio authenticatedClient})
+    : _authenticatedClient = authenticatedClient;
 
   final Dio _authenticatedClient;
 
@@ -26,6 +25,8 @@ class ApiOrganizationRepository implements OrganizationRepository {
     List<String>? subspecialties,
     String? phoneNumber,
     String? bio,
+    String? city,
+    bool inDirectory = true,
     required String idempotencyKey,
   }) async {
     try {
@@ -36,18 +37,15 @@ class ApiOrganizationRepository implements OrganizationRepository {
           'type': type,
           'operationalRole': operationalRole,
           'timeZone': timeZone,
-          if (licenseNumber != null && licenseNumber.isNotEmpty)
-            'licenseNumber': licenseNumber,
+          if (licenseNumber != null && licenseNumber.isNotEmpty) 'licenseNumber': licenseNumber,
           if (specialty != null && specialty.isNotEmpty) 'specialty': specialty,
-          if (subspecialties != null && subspecialties.isNotEmpty)
-            'subspecialties': subspecialties,
-          if (phoneNumber != null && phoneNumber.isNotEmpty)
-            'phoneNumber': phoneNumber,
+          if (subspecialties != null && subspecialties.isNotEmpty) 'subspecialties': subspecialties,
+          if (phoneNumber != null && phoneNumber.isNotEmpty) 'phoneNumber': phoneNumber,
           if (bio != null && bio.isNotEmpty) 'bio': bio,
+          if (city != null && city.isNotEmpty) 'city': city,
+          'inDirectory': inDirectory,
         },
-        options: Options(
-          headers: {'Idempotency-Key': idempotencyKey},
-        ),
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       );
 
       final data = response.data;
@@ -74,8 +72,7 @@ class ApiOrganizationRepository implements OrganizationRepository {
   @override
   Future<AppResult<String?>> getActiveOrganizationId() async {
     try {
-      final response =
-          await _authenticatedClient.get('/users/me/active-organization');
+      final response = await _authenticatedClient.get('/users/me/active-organization');
       final activeOrgId = response.data['activeOrganizationId'] as String?;
       return Success(activeOrgId);
     } on DioException catch (e) {
@@ -106,7 +103,7 @@ class ApiOrganizationRepository implements OrganizationRepository {
   Organization _mapDataToOrganization(Map<String, dynamic> data) {
     // Determine if data is wrapped in an 'organization' key
     final orgData = data.containsKey('organization') ? data['organization'] : data;
-    
+
     return Organization(
       id: orgData['organizationId'] ?? orgData['id'],
       name: orgData['name'],
@@ -129,19 +126,25 @@ class ApiOrganizationRepository implements OrganizationRepository {
       final apiError = ApiError.fromResponse(response);
       if (response.statusCode == 400) {
         return ValidationOrganizationFailure(
-            apiError.detail ?? 'Petición inválida.');
+          apiError.detail ?? 'Petición inválida.',
+          code: apiError.code,
+        );
       } else if (response.statusCode == 401) {
         return const UnauthenticatedOrganizationFailure();
       } else if (response.statusCode == 404) {
         return const NotFoundOrganizationFailure();
       } else if (response.statusCode == 409) {
         return ConflictOrganizationFailure(
-            apiError.detail ?? 'Conflicto de estado.');
+          apiError.detail ?? 'Conflicto de estado.',
+          code: apiError.code,
+        );
       }
     }
-    log('DioException no manejada o sin respuesta: message=${e.message}, type=${e.type}',
-        name: 'ApiOrganizationRepository', error: e);
-    return ServerOrganizationFailure(
-        'Error de red: ${e.message ?? e.toString()}');
+    log(
+      'DioException no manejada o sin respuesta: message=${e.message}, type=${e.type}',
+      name: 'ApiOrganizationRepository',
+      error: e,
+    );
+    return ServerOrganizationFailure('Error de red: ${e.message ?? e.toString()}');
   }
 }

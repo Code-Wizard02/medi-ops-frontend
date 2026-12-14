@@ -1,11 +1,14 @@
 import '../../../../core/errors/failure.dart';
 
 sealed class OrganizationFailure extends Failure {
-  const OrganizationFailure(super.message);
+  const OrganizationFailure(super.message, {this.code});
+
+  /// Código del servidor (p. ej. CEDULA_YA_REGISTRADA) para poner el error en su campo.
+  final String? code;
 }
 
 class ValidationOrganizationFailure extends OrganizationFailure {
-  const ValidationOrganizationFailure(super.message);
+  const ValidationOrganizationFailure(super.message, {super.code});
 }
 
 class UnauthenticatedOrganizationFailure extends OrganizationFailure {
@@ -17,7 +20,7 @@ class ServerOrganizationFailure extends OrganizationFailure {
 }
 
 class ConflictOrganizationFailure extends OrganizationFailure {
-  const ConflictOrganizationFailure(super.message);
+  const ConflictOrganizationFailure(super.message, {super.code});
 }
 
 class NotFoundOrganizationFailure extends OrganizationFailure {

@@ -5,8 +5,16 @@ import '../../../administration/domain/administration_models.dart' hide isoDay;
 import '../../../administration/infrastructure/administration_repository.dart';
 import '../../../clinical/domain/clinical_models.dart';
 import '../../../clinical/infrastructure/clinical_repository.dart';
+import '../../../../core/domain/entities/paginated_list.dart';
+import '../../../memberships/domain/entities/membership.dart';
+import '../../../memberships/domain/repositories/memberships_repository.dart';
+import '../../../organizations/domain/entities/organization.dart';
+import '../../../organizations/domain/repositories/organization_repository.dart';
+import '../../../organizations/presentation/state/clinic_created.dart';
 import '../../../panic/domain/panic_models.dart';
 import '../../../panic/infrastructure/panic_repository.dart';
+import '../../../payments/domain/payments_models.dart';
+import '../../../payments/infrastructure/payments_repository.dart';
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
 import '../../../telemedicine/domain/telemedicine_models.dart';
@@ -15,6 +23,37 @@ import '../../../telemedicine/infrastructure/telemedicine_repository.dart';
 /// Falla genérica de una sección del inicio (la API ya trae su propio mensaje).
 class HomeFailure extends Failure {
   const HomeFailure(super.message);
+}
+
+/// Lo que falta para que una clínica reciba pacientes (inicio de quien la gobierna).
+///
+/// Lo opcional es `null` cuando no se pudo saber: no se marca como hecho ni se insiste.
+class ClinicSetup {
+  const ClinicSetup({
+    required this.services,
+    this.schedule,
+    this.team,
+    this.payments,
+    this.inDirectory,
+    this.city,
+  });
+
+  /// Al menos un servicio activo.
+  final bool services;
+
+  /// Reglas de horario de quien gobierna; `null` si no atiende.
+  final bool? schedule;
+
+  /// Alguien más en el equipo.
+  final bool? team;
+
+  /// Cobro en línea habilitado.
+  final bool? payments;
+  final bool? inDirectory;
+  final String? city;
+
+  /// Ya se puede agendar: hay servicios y, si atiende, horario.
+  bool get ready => services && (schedule ?? true);
 }
 
 /// Quién soy en la organización activa y qué puedo ver en el inicio.
@@ -69,6 +108,9 @@ class StaffHomeProfile {
   bool get seesReferrals => hasOrganization && isDoctor;
   bool get seesFigures => hasOrganization && has('dashboard.read');
 
+  /// Quien gobierna una clínica ve lo que falta para recibir pacientes.
+  bool get seesSetup => hasOrganization && governs && !soloPractice;
+
   bool get canCreateAppointment => independent || isDoctor || has('appointments.manage');
   bool get canRegisterPatient => independent || governs || has('patients.write');
   bool get canWriteNote => independent || isDoctor;
@@ -102,6 +144,9 @@ abstract class StaffHomeSource {
 
   /// Pide el enlace de la sala para entrar como personal.
   Future<AppResult<RoomJoin>> joinRoom(String org, String appointmentId);
+
+  /// Qué falta para recibir pacientes. Con [doctorUserId] también revisa su horario.
+  Future<AppResult<ClinicSetup>> clinicSetup(String org, {String? doctorUserId});
 }
 
 /// Implementación con los repositorios registrados en `serviceLocator`.
@@ -116,6 +161,9 @@ class RepositoryStaffHomeSource implements StaffHomeSource {
   TelemedicineRepository get _tele => serviceLocator<TelemedicineRepository>();
   SchedulingRepository get _scheduling => serviceLocator<SchedulingRepository>();
   AdministrationRepository get _admin => serviceLocator<AdministrationRepository>();
+  MembershipsRepository get _members => serviceLocator<MembershipsRepository>();
+  OrganizationRepository get _orgs => serviceLocator<OrganizationRepository>();
+  PaymentsRepository get _payments => serviceLocator<PaymentsRepository>();
 
   @override
   Future<AppResult<List<PanicAlert>>> openAlerts(String org) async =>
@@ -194,4 +242,53 @@ class RepositoryStaffHomeSource implements StaffHomeSource {
   @override
   Future<AppResult<RoomJoin>> joinRoom(String org, String appointmentId) =>
       _tele.joinAsStaff(org, appointmentId);
+
+  @override
+  Future<AppResult<ClinicSetup>> clinicSetup(String org, {String? doctorUserId}) async {
+    final catalog = await _scheduling.catalog(org);
+    final services = switch (catalog) {
+      Success(value: final c) => c.services.any((s) => s.active),
+      FailureResult() => null,
+    };
+    // Sin el catálogo no se sabe si ya se puede agendar: mejor no mostrar nada que mentir.
+    if (services == null) return FailureResult((catalog as FailureResult).failure);
+    final results = await Future.wait<Object?>([
+      if (doctorUserId != null)
+        _scheduling.availability(org, doctorUserId)
+      else
+        Future<Object?>.value(),
+      _members.getMembers(organizationId: org, status: 'ACTIVE', limit: 2),
+      _payments.getPaymentSettings(org),
+      _orgs.getOrganization(org),
+    ]);
+    final schedule = switch (results[0]) {
+      Success(value: final Availability a) => a.rules.any((r) => !r.isBreak),
+      FailureResult() => false,
+      _ => null,
+    };
+    final team = switch (results[1]) {
+      Success(value: final PaginatedList<Membership> page) =>
+        page.items.length > 1 || page.nextToken != null,
+      _ => null,
+    };
+    // Sin ajustes de cobro (404) es que no se ha conectado.
+    final payments = switch (results[2]) {
+      Success(value: final PaymentSettings p) => p.chargesEnabled,
+      _ => false,
+    };
+    final info = switch (results[3]) {
+      Success(value: final Organization o) => o,
+      _ => null,
+    };
+    return Success(
+      ClinicSetup(
+        services: services,
+        schedule: schedule,
+        team: team,
+        payments: payments,
+        inDirectory: info?.inDirectory ?? createdClinics[org]?.inDirectory,
+        city: info?.city ?? createdClinics[org]?.city,
+      ),
+    );
+  }
 }
