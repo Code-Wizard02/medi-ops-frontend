@@ -43,57 +43,6 @@ class PanicStatusBadge extends StatelessWidget {
   );
 }
 
-/// Una alerta en la vista del paciente o del tutor: estado y resultado, sin notas internas.
-class SubjectAlertTile extends StatelessWidget {
-  const SubjectAlertTile({super.key, required this.alert});
-
-  final PanicAlert alert;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    final org = alert.organizationName.isEmpty ? 'Organización' : alert.organizationName;
-    final detail = switch (alert.status) {
-      'OPEN' => 'En la bandeja del personal; aún nadie la reconoce.',
-      'ACKNOWLEDGED' =>
-        'Reconocida el ${formatPanicTime(alert.acknowledgedAt)}'
-            '${alert.acknowledgedByName != null ? ' por ${alert.acknowledgedByName}' : ''}.',
-      _ =>
-        'Cerrada el ${formatPanicTime(alert.closedAt)}'
-            '${alert.outcome != null ? ': ${panicOutcomeLabels[alert.outcome] ?? alert.outcome}' : ''}.',
-    };
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppDimensions.space8),
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${formatPanicTime(alert.createdAt)} · $org',
-                  style: AppTypography.labelMedium(context),
-                ),
-              ),
-              PanicStatusBadge(alert.status),
-            ],
-          ),
-          AppDimensions.gap4,
-          Text(detail, style: muted),
-          if (alert.retries > 0) Text('Intentos repetidos: ${alert.retries}', style: muted),
-        ],
-      ),
-    );
-  }
-}
-
 /// Una alerta en la bandeja del personal (HU-042): todo lo que guarda la alerta.
 class StaffAlertCard extends StatelessWidget {
   const StaffAlertCard({super.key, required this.alert, this.actions = const []});

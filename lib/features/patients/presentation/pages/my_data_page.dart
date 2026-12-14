@@ -450,6 +450,7 @@ class MyDataSettingPage extends StatelessWidget {
       children: [
         UiSubpageHeader(
           title: panic ? 'Botón de pánico' : 'Avisos y recordatorios',
+          subtitle: panic ? 'Avisa a tu clínica si tienes una urgencia.' : null,
           backLabel: 'Mis datos',
           onBack: () => context.canPop() ? context.pop() : context.go('/profile/patient/datos'),
         ),
