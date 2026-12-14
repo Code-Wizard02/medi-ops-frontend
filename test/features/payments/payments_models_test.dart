@@ -1,8 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medi_ops_frontend/features/payments/domain/payments_models.dart';
-import 'package:medi_ops_frontend/features/payments/presentation/components/payment_widgets.dart';
-
-import '../../ui/design_system/helpers.dart';
 
 void main() {
   group('Formateo de dinero y utilidades (Épica 11)', () {
@@ -261,43 +258,6 @@ void main() {
         reconcileActionLabel(recAction.actionTaken),
         'Cita confirmada tras conciliación',
       );
-    });
-  });
-
-  group('Widgets de pagos', () {
-    testWidgets('PaymentSummaryTile muestra monto, estado y reembolso', (
-      tester,
-    ) async {
-      var tapped = false;
-      final payment = PaymentView.fromJson({
-        'paymentId': 'pay-99',
-        'organizationId': 'org-1',
-        'appointmentId': 'appt-99',
-        'patientId': 'pat-1',
-        'payerUserId': 'usr-1',
-        'provider': 'stripe',
-        'amountMinor': 50000,
-        'currency': 'MXN',
-        'status': 'SUCCEEDED',
-        'confirmedAt': '2026-11-20T12:00:00Z',
-        'refundedAmountMinor': 10000,
-      });
-
-      await pumpUi(
-        tester,
-        PaymentSummaryTile(
-          payment: payment,
-          onTap: () => tapped = true,
-        ),
-      );
-
-      expect(find.text(r'$500.00 MXN'), findsOneWidget);
-      expect(find.text('Confirmado'), findsOneWidget);
-      expect(find.textContaining('Cita appt-99'), findsOneWidget);
-      expect(find.textContaining(r'Reembolsado: $100.00 MXN'), findsOneWidget);
-
-      await tester.tap(find.text(r'$500.00 MXN'));
-      expect(tapped, isTrue);
     });
   });
 }

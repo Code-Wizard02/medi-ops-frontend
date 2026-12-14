@@ -557,6 +557,7 @@ String _parentOf(String location) {
   // El detalle de una cita: /citas/cita/… regresa a /citas, no a /citas/cita.
   if (location.startsWith('/citas/cita/') && !location.endsWith('/cambiar')) return '/citas';
   if (location.startsWith('/mis-pagos/pago/')) return '/mis-pagos';
+  if (location.startsWith('/pagos/pago/')) return '/pagos';
   final cut = location.lastIndexOf('/');
   return cut <= 0 ? '/home' : location.substring(0, cut);
 }

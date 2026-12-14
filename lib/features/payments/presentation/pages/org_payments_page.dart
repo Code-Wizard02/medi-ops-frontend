@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
+import '../../../clinical/presentation/components/clinical_dialogs.dart' show whenInSentence;
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart'
-    show activeOrganizationId, toast;
-import '../../../scheduling/presentation/components/scheduling_widgets.dart'
-    show AppointmentStatusBadge;
+    show activeOrganizationId, pickOption;
+import '../../../scheduling/domain/scheduling_models.dart'
+    show Appointment, appointmentStatusLabels;
+import '../../../scheduling/presentation/components/appointment_widgets.dart' show dayMonth;
 import '../../domain/payments_models.dart';
 import '../../infrastructure/payments_repository.dart';
+import '../components/org_payment_widgets.dart';
+import '../components/patient_payment_widgets.dart' show shortMoney;
 import '../components/payment_settings_view.dart';
-import '../components/payment_widgets.dart';
 
 enum _PaymentsTab {
   payments('pagos', 'Pagos'),
@@ -49,11 +48,7 @@ class _OrgPaymentScope {
   static _OrgPaymentScope of(BuildContext context, String org) {
     final auth = context.watch<AuthCubit>().state;
     if (auth is! Authenticated) {
-      return const _OrgPaymentScope(
-        canRead: false,
-        canManageSettings: false,
-        canRefund: false,
-      );
+      return const _OrgPaymentScope(canRead: false, canManageSettings: false, canRefund: false);
     }
     final m = auth.profile.memberships
         .where((m) => m.organizationId == org && m.status == 'ACTIVE')
@@ -67,19 +62,43 @@ class _OrgPaymentScope {
   }
 }
 
-/// Hub de pagos electrónicos de la organización (Épica 11, HU-054..HU-061).
-///
-/// Cada pestaña respeta estrictamente las capacidades vigentes de la membresía
-/// (`payments.read`, `payments.settings.manage`, `payments.refund`, D-03/D-07).
+const _weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+/// «Hoy · 27 nov», «Ayer · 26 nov», «Lunes · 24 nov».
+String _dayGroup(DateTime? at, DateTime now) {
+  if (at == null) return 'Sin fecha';
+  final d = DateTime(at.year, at.month, at.day);
+  final diff = DateTime(now.year, now.month, now.day).difference(d).inDays;
+  final name = switch (diff) {
+    0 => 'Hoy',
+    1 => 'Ayer',
+    _ => _weekdays[d.weekday - 1],
+  };
+  return '$name · ${dayMonth(d)}${d.year == now.year ? '' : ' ${d.year}'}';
+}
+
+/// Periodos que se ofrecen en la lista de pagos.
+enum PaymentsPeriod {
+  last7('Últimos 7 días'),
+  last30('Últimos 30 días'),
+  thisMonth('Este mes'),
+  custom('Elegir fechas');
+
+  const PaymentsPeriod(this.label);
+
+  final String label;
+}
+
+/// Pagos en línea de la clínica (Épica 11, HU-054..HU-061). Cada pestaña respeta las
+/// capacidades vigentes (`payments.read`, `payments.settings.manage`, `payments.refund`).
 class OrgPaymentsPage extends StatefulWidget {
-  const OrgPaymentsPage({
-    super.key,
-    this.initialTab,
-    this.autoRefresh = false,
-  });
+  const OrgPaymentsPage({super.key, this.initialTab, this.autoRefresh = false, this.now});
 
   final String? initialTab;
   final bool autoRefresh;
+
+  /// Para las pruebas.
+  final DateTime Function()? now;
 
   @override
   State<OrgPaymentsPage> createState() => _OrgPaymentsPageState();
@@ -87,139 +106,145 @@ class OrgPaymentsPage extends StatefulWidget {
 
 class _OrgPaymentsPageState extends State<OrgPaymentsPage> {
   _PaymentsTab? _selected;
+  int? _pending;
 
   @override
   void initState() {
     super.initState();
-    _selected = _parseTab(widget.initialTab);
+    _selected = _PaymentsTab.values.where((t) => t.slug == widget.initialTab).firstOrNull;
   }
 
-  _PaymentsTab? _parseTab(String? slug) {
-    if (slug == null) return null;
-    for (final t in _PaymentsTab.values) {
-      if (t.slug == slug) return t;
+  @override
+  void didUpdateWidget(covariant OrgPaymentsPage old) {
+    super.didUpdateWidget(old);
+    if (old.initialTab != widget.initialTab) {
+      _selected = _PaymentsTab.values.where((t) => t.slug == widget.initialTab).firstOrNull;
     }
-    return null;
   }
-
-  List<_PaymentsTab> _availableTabs(_OrgPaymentScope scope) => [
-    if (scope.canRead) _PaymentsTab.payments,
-    if (scope.canRead) _PaymentsTab.reconciliation,
-    if (scope.canManageSettings || scope.canRead) _PaymentsTab.settings,
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
-
     return BlocBuilder<OrganizationsCubit, OrganizationsState>(
       builder: (context, _) {
         final org = activeOrganizationId(context);
-        if (org == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (org == null) return const Center(child: CircularProgressIndicator());
         final scope = _OrgPaymentScope.of(context, org);
-        final tabs = _availableTabs(scope);
-
+        final tabs = [
+          if (scope.canRead) _PaymentsTab.payments,
+          if (scope.canRead) _PaymentsTab.reconciliation,
+          if (scope.canManageSettings || scope.canRead) _PaymentsTab.settings,
+        ];
         if (!scope.hasAny || tabs.isEmpty) {
-          return SingleChildScrollView(
-            padding: AppDimensions.paddingPage,
-            child: PaymentSectionCard(
-              title: 'Acceso restringido',
-              icon: LucideIcons.shieldAlert,
-              child: Text(
-                'Tu membresía en la organización activa no tiene capacidades para '
-                'consultar pagos, gestionar cobros ni realizar reembolsos.',
-                style: muted,
-              ),
-            ),
-          );
-        }
-
-        final activeTab = tabs.contains(_selected) ? _selected! : tabs.first;
-
-        final pad = context.uiPagePad;
-        return SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ListView(
             children: [
-              const UiScreenHeader(
-                title: 'Pagos',
-                subtitle: 'Cobros en línea de la clínica',
-              ),
-              UiTabs<_PaymentsTab>(
-                tabs: [for (final t in tabs) UiTabItem(id: t, label: t.label)],
-                active: activeTab,
-                onChanged: (t) => setState(() => _selected = t),
-              ),
+              const UiScreenHeader(title: 'Pagos', subtitle: 'Cobros en línea de la clínica'),
               Padding(
-                padding: EdgeInsets.fromLTRB(pad, 16, pad, 8),
-                child: switch (activeTab) {
-                  _PaymentsTab.payments => _OrgPaymentsListTab(
-                    key: ValueKey('pay/$org/${scope.canRefund}'),
-                    org: org,
-                    canRefund: scope.canRefund,
+                padding: EdgeInsets.symmetric(horizontal: context.uiPagePad),
+                child: const UiCard(
+                  padding: EdgeInsets.zero,
+                  child: UiEmptyState(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'No puedes ver los pagos',
+                    body:
+                        'Se necesita el permiso de pagos. Pídeselo a la titular de la '
+                        'clínica en Equipo.',
                   ),
-                  _PaymentsTab.reconciliation => _ReconciliationTab(
-                    key: ValueKey('rec/$org/${scope.canRefund}'),
-                    org: org,
-                    canRefund: scope.canRefund,
-                  ),
-                  _PaymentsTab.settings => PaymentSettingsView(
-                    key: ValueKey('cfg/$org/${scope.canManageSettings}'),
-                    org: org,
-                    canManage: scope.canManageSettings,
-                    autoRefresh: widget.autoRefresh,
-                  ),
-                },
+                ),
               ),
             ],
-          ),
+          );
+        }
+        final active = tabs.contains(_selected) ? _selected! : tabs.first;
+        final pad = context.uiPagePad;
+        final now = widget.now?.call() ?? DateTime.now();
+        return ListView(
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
+          children: [
+            const UiScreenHeader(title: 'Pagos', subtitle: 'Cobros en línea de la clínica'),
+            UiTabs<_PaymentsTab>(
+              tabs: [
+                for (final t in tabs)
+                  UiTabItem(
+                    id: t,
+                    label: t.label,
+                    count: t == _PaymentsTab.reconciliation && (_pending ?? 0) > 0
+                        ? _pending
+                        : null,
+                  ),
+              ],
+              active: active,
+              onChanged: (t) => setState(() => _selected = t),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad, 16, pad, 8),
+              child: switch (active) {
+                _PaymentsTab.payments => _PaymentsTabView(
+                  key: ValueKey('pay/$org'),
+                  org: org,
+                  canRefund: scope.canRefund,
+                  now: now,
+                ),
+                _PaymentsTab.reconciliation => _ReconciliationTab(
+                  key: ValueKey('rec/$org'),
+                  org: org,
+                  canReconcile: scope.canRefund,
+                  now: now,
+                  onCount: (n) {
+                    if (n != _pending) setState(() => _pending = n);
+                  },
+                ),
+                _PaymentsTab.settings => PaymentSettingsView(
+                  key: ValueKey('cfg/$org/${scope.canManageSettings}'),
+                  org: org,
+                  canManage: scope.canManageSettings,
+                  autoRefresh: widget.autoRefresh,
+                ),
+              },
+            ),
+          ],
         );
       },
     );
   }
 }
 
-// ═══════════════════════ Tab 1: Pagos de la organización ═══════════════════════
+// ═══════════════════════════ Pagos ═══════════════════════════
 
-class _OrgPaymentsListTab extends StatefulWidget {
-  const _OrgPaymentsListTab({
+class _PaymentsTabView extends StatefulWidget {
+  const _PaymentsTabView({
     super.key,
     required this.org,
     required this.canRefund,
+    required this.now,
   });
 
   final String org;
   final bool canRefund;
+  final DateTime now;
 
   @override
-  State<_OrgPaymentsListTab> createState() => _OrgPaymentsListTabState();
+  State<_PaymentsTabView> createState() => _PaymentsTabViewState();
 }
 
-class _OrgPaymentsListTabState extends State<_OrgPaymentsListTab> {
+class _PaymentsTabViewState extends State<_PaymentsTabView> {
   final _repo = serviceLocator<PaymentsRepository>();
-  late DateTime _from;
-  late DateTime _to;
+  PaymentsPeriod _period = PaymentsPeriod.last30;
+  late DateTime _to = _today;
+  late DateTime _from = _to.subtract(const Duration(days: 29));
   String? _status;
   final List<PaymentView> _items = [];
+  Map<String, Appointment> _appointments = const {};
   String? _nextToken;
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
+  String? _selectedId;
+
+  DateTime get _today => DateTime(widget.now.year, widget.now.month, widget.now.day);
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _to = DateTime(now.year, now.month, now.day);
-    _from = _to.subtract(const Duration(days: 29));
     _load(reset: true);
   }
 
@@ -235,7 +260,6 @@ class _OrgPaymentsListTabState extends State<_OrgPaymentsListTab> {
       if (_loadingMore || _nextToken == null) return;
       setState(() => _loadingMore = true);
     }
-
     final result = await _repo.orgPayments(
       widget.org,
       from: paymentIsoDay(_from),
@@ -251,182 +275,538 @@ class _OrgPaymentsListTabState extends State<_OrgPaymentsListTab> {
         case Success(value: final page):
           _items.addAll(page.payments);
           _nextToken = page.nextToken;
-          _error = null;
         case FailureResult(failure: final f):
           _error = f.message;
       }
     });
+    final found = await loadOrgPaymentAppointments(widget.org, _items.map((p) => p.appointmentId));
+    if (mounted) setState(() => _appointments = found);
   }
 
-  Future<void> _pickDate({required bool isFrom}) async {
-    final now = DateTime.now();
-    final current = isFrom ? _from : _to;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 1),
+  Future<void> _pickPeriod() async {
+    final picked = await pickOption(
+      context,
+      title: 'Periodo',
+      selected: _period.name,
+      options: {for (final p in PaymentsPeriod.values) p.name: p.label},
     );
     if (picked == null || !mounted) return;
-    final nextFrom = isFrom ? picked : _from;
-    final nextTo = isFrom ? _to : picked;
-    if (nextFrom.isAfter(nextTo)) {
-      toast(
-        context,
-        'La fecha inicial no puede ser posterior a la final.',
-        error: true,
-      );
-      return;
-    }
-    if (nextTo.difference(nextFrom).inDays > 184) {
-      toast(
-        context,
-        'El rango máximo de consulta es de 6 meses.',
-        error: true,
-      );
-      return;
+    final period = PaymentsPeriod.values.byName(picked);
+    var from = _from;
+    var to = _to;
+    switch (period) {
+      case PaymentsPeriod.last7:
+        to = _today;
+        from = to.subtract(const Duration(days: 6));
+      case PaymentsPeriod.last30:
+        to = _today;
+        from = to.subtract(const Duration(days: 29));
+      case PaymentsPeriod.thisMonth:
+        to = _today;
+        from = DateTime(to.year, to.month);
+      case PaymentsPeriod.custom:
+        final range = await showDateRangePicker(
+          context: context,
+          firstDate: DateTime(_today.year - 5),
+          lastDate: _today,
+          initialDateRange: DateTimeRange(start: _from, end: _to),
+          helpText: 'Elige hasta 6 meses',
+        );
+        if (range == null || !mounted) return;
+        if (range.end.difference(range.start).inDays > 184) {
+          showUiToast(
+            context,
+            'Elige hasta 6 meses',
+            subtitle: 'El servidor no busca pagos en periodos más largos.',
+            icon: Icons.info_outline_rounded,
+            tone: UiTone.warning,
+          );
+          return;
+        }
+        from = range.start;
+        to = range.end;
     }
     setState(() {
-      _from = nextFrom;
-      _to = nextTo;
+      _period = period;
+      _from = from;
+      _to = to;
     });
     await _load(reset: true);
   }
 
-  Future<void> _openDetail(PaymentView p) async {
-    final changed = await PaymentDetailDialog.show(
-      context,
-      paymentId: p.paymentId,
-      organizationId: widget.org,
-      canRefund: widget.canRefund,
-      loadDetail: () => _repo.orgPaymentDetail(widget.org, p.paymentId),
+  Future<void> _openFilters() async {
+    final picked = await showUiSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      desktopPlacement: UiSheetPlacement.side,
+      builder: (_) => _StatusSheet(status: _status),
     );
-    if (changed && mounted) {
-      await _load(reset: true);
-    }
+    if (picked == null || !mounted) return;
+    final status = picked.isEmpty ? null : picked;
+    if (status == _status) return;
+    setState(() => _status = status);
+    await _load(reset: true);
   }
+
+  Future<void> _open(PaymentView p) async {
+    if (context.uiWide) {
+      setState(() => _selectedId = p.paymentId);
+      return;
+    }
+    final changed = await context.push<bool>(
+      '/pagos/pago/${p.paymentId}',
+      extra: OrgPaymentArgs(
+        payment: p,
+        appointment: _appointments[p.appointmentId],
+        canRefund: widget.canRefund,
+      ),
+    );
+    if (changed == true && mounted) await _load(reset: true);
+  }
+
+  String get _rangeLabel => 'del ${dayMonth(_from)} al ${dayMonth(_to)}';
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
-
-    return Column(
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final statusLabel = _status == null ? null : _statusOptions[_status];
+    final controls = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: _Pill(
+            icon: Icons.calendar_today_rounded,
+            label: _period == PaymentsPeriod.custom
+                ? '${dayMonth(_from)} – ${dayMonth(_to)}'
+                : _period.label,
+            onTap: _pickPeriod,
+          ),
+        ),
+        const SizedBox(width: 8),
+        _FiltersButton(count: _status == null ? 0 : 1, onTap: _openFilters),
+      ],
+    );
+    final Widget list;
+    if (_loading) {
+      list = Column(
+        children: [
+          for (var i = 0; i < 4; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: SizedBox(height: 76, child: UiShimmer(radius: 18, repeat: true)),
+            ),
+        ],
+      );
+    } else if (_error != null) {
+      list = UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos cargar los pagos',
+        body: _error,
+        action: UiButton(
+          label: 'Reintentar',
+          variant: UiButtonVariant.secondary,
+          size: UiButtonSize.sm,
+          onPressed: () => _load(reset: true),
+        ),
+      );
+    } else if (_items.isEmpty) {
+      list = UiCard(
+        padding: EdgeInsets.zero,
+        child: UiEmptyState(
+          icon: Icons.receipt_long_outlined,
+          title: 'Sin pagos en este periodo',
+          body: _status == null
+              ? 'Cuando los pacientes paguen en línea al agendar, aquí verás cada cobro.'
+              : 'No hay pagos con ese estado $_rangeLabel.',
+        ),
+      );
+    } else {
+      final groups = <String, List<PaymentView>>{};
+      for (final p in _items) {
+        (groups[_dayGroup(p.createdAt, widget.now)] ??= []).add(p);
+      }
+      final selected = wide ? (_selectedId ?? _items.first.paymentId) : null;
+      list = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final e in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(e.key.toUpperCase(), style: ui.text.group),
+            ),
+            UiItemList(
+              children: [
+                for (final p in e.value)
+                  OrgPaymentRow(
+                    payment: p,
+                    appointment: _appointments[p.appointmentId],
+                    selected: p.paymentId == selected,
+                    onTap: () => _open(p),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
+          if (_nextToken != null)
+            Center(
+              child: UiButton(
+                label: 'Ver más',
+                variant: UiButtonVariant.secondary,
+                size: UiButtonSize.sm,
+                loading: _loadingMore,
+                onPressed: () => _load(reset: false),
+              ),
+            ),
+        ],
+      );
+    }
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: AppDimensions.space8,
-          runSpacing: AppDimensions.space8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ShadButton.outline(
-              size: ShadButtonSize.sm,
-              leading: const Icon(LucideIcons.calendar, size: 14),
-              onPressed: () => _pickDate(isFrom: true),
-              child: Text('Desde: ${paymentIsoDay(_from)}'),
-            ),
-            ShadButton.outline(
-              size: ShadButtonSize.sm,
-              leading: const Icon(LucideIcons.calendar, size: 14),
-              onPressed: () => _pickDate(isFrom: false),
-              child: Text('Hasta: ${paymentIsoDay(_to)}'),
-            ),
-            ShadButton.ghost(
-              size: ShadButtonSize.sm,
-              leading: const Icon(LucideIcons.refreshCw, size: 14),
-              onPressed: _loading ? null : () => _load(reset: true),
-              child: const Text('Actualizar'),
-            ),
-          ],
-        ),
-        AppDimensions.gap12,
-        Wrap(
-          spacing: AppDimensions.space8,
-          runSpacing: AppDimensions.space8,
-          children: [
-            for (final (value, label) in const [
-              (null, 'Todos'),
-              ('PENDING', 'Pendientes'),
-              ('SUCCEEDED', 'Confirmados'),
-              ('FAILED', 'Fallidos'),
-              ('CANCELLED', 'Cancelados'),
-              ('REFUNDED', 'Reembolsados'),
-            ])
-              UiPill(
-                label: label,
-                selected: _status == value,
-                hPad: 12,
-                vPad: 6,
+        if (!_loading && _error == null && _items.isNotEmpty) ...[
+          _Summary(items: _items, rangeLabel: _rangeLabel, partial: _nextToken != null),
+          const SizedBox(height: 16),
+        ],
+        controls,
+        if (statusLabel != null) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _Chip(label: statusLabel),
+              UiButton(
+                label: 'Quitar filtro',
+                variant: UiButtonVariant.text,
+                size: UiButtonSize.sm,
                 onPressed: () {
-                  if (_status == value) return;
-                  setState(() => _status = value);
+                  setState(() => _status = null);
                   _load(reset: true);
                 },
               ),
-          ],
-        ),
-        AppDimensions.gap16,
-        PaymentSectionCard(
-          title: 'Pagos de la organización',
-          subtitle:
-              'Toca un pago para consultar su historial inmutable, reembolsos '
-              'y solicitar devoluciones.',
-          child: _loading
-              ? const Padding(
-                  padding: EdgeInsets.all(AppDimensions.space16),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              : _error != null
-              ? Text(_error!, style: muted.copyWith(color: colors.error))
-              : _items.isEmpty
-              ? Text(
-                  'No hay pagos en el rango y filtro seleccionados.',
-                  style: muted,
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final p in _items)
-                      PaymentSummaryTile(
-                        payment: p,
-                        onTap: () => _openDetail(p),
-                      ),
-                    if (_nextToken != null) ...[
-                      AppDimensions.gap8,
-                      Align(
-                        alignment: Alignment.center,
-                        child: ShadButton.outline(
-                          size: ShadButtonSize.sm,
-                          onPressed: _loadingMore
-                              ? null
-                              : () => _load(reset: false),
-                          child: Text(
-                            _loadingMore ? 'Cargando…' : 'Cargar más',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 18),
+        list,
+      ],
+    );
+    if (!wide || _items.isEmpty || _loading) return column;
+    final selected = _items.where((p) => p.paymentId == _selectedId).firstOrNull ?? _items.first;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: column),
+        const SizedBox(width: 32),
+        Expanded(
+          child: UiCard(
+            padding: const EdgeInsets.all(22),
+            child: OrgPaymentDetail(
+              key: ValueKey(selected.paymentId),
+              organizationId: widget.org,
+              payment: selected,
+              appointment: _appointments[selected.appointmentId],
+              canRefund: widget.canRefund,
+              now: widget.now,
+              onChanged: () => _load(reset: true),
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
-// ═══════════════════════════ Tab 2: Conciliación ═══════════════════════════
+const _statusOptions = {
+  'SUCCEEDED': 'Confirmados',
+  'PENDING': 'Pendientes',
+  'FAILED': 'Fallidos',
+  'CANCELLED': 'Cancelados',
+  'REFUNDED': 'Reembolsados',
+};
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.items, required this.rangeLabel, required this.partial});
+
+  final List<PaymentView> items;
+  final String rangeLabel;
+  final bool partial;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    int count(bool Function(PaymentView) f) => items.where(f).length;
+    final paid = items.where((p) => p.status == 'SUCCEEDED');
+    final total = paid.fold<int>(0, (a, p) => a + p.amountMinor - p.refundedAmountMinor);
+    final currency = items.first.currency;
+    final parts = [
+      (count((p) => p.status == 'SUCCEEDED'), 'confirmado', 'confirmados', c.success),
+      (count((p) => p.isPending), 'pendiente', 'pendientes', c.warning),
+      (count((p) => p.status == 'FAILED'), 'fallido', 'fallidos', c.danger),
+      (count((p) => p.status == 'CANCELLED'), 'cancelado', 'cancelados', c.textTertiary),
+      (count((p) => p.status == 'REFUNDED'), 'reembolsado', 'reembolsados', c.textTertiary),
+    ].where((x) => x.$1 > 0);
+    return UiCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Cobrado $rangeLabel', style: ui.text.support),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(shortMoney(total, currency), style: ui.text.figure.copyWith(fontSize: 32)),
+              const SizedBox(width: 6),
+              Text(
+                currency.isEmpty ? 'MXN' : currency,
+                style: ui.text.meta.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              for (final (n, one, many, color) in parts)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$n ',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: n == 1 ? one : many),
+                        ],
+                      ),
+                      style: ui.text.support.copyWith(color: c.text),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          if (partial) ...[
+            const SizedBox(height: 8),
+            Text('Suma de los pagos cargados; hay más abajo.', style: ui.text.meta),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusSheet extends StatefulWidget {
+  const _StatusSheet({required this.status});
+
+  final String? status;
+
+  @override
+  State<_StatusSheet> createState() => _StatusSheetState();
+}
+
+class _StatusSheetState extends State<_StatusSheet> {
+  late String _status = widget.status ?? '';
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    const help = {
+      '': 'Todos los cobros del periodo.',
+      'SUCCEEDED': 'Stripe ya confirmó el cobro.',
+      'PENDING': 'El paciente aún no termina de pagar.',
+      'FAILED': 'La tarjeta se rechazó o hubo un error.',
+      'CANCELLED': 'Se canceló antes de cobrar.',
+      'REFUNDED': 'Se devolvió completo.',
+    };
+    final options = {'': 'Todos', ..._statusOptions};
+    return UiSheet(
+      title: 'Filtrar pagos',
+      actions: [
+        UiButton(
+          label: 'Quitar filtro',
+          variant: UiButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(''),
+        ),
+        UiButton(label: 'Aplicar', onPressed: () => Navigator.of(context).pop(_status)),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Estado', style: ui.text.item.copyWith(fontSize: 15)),
+          const SizedBox(height: 4),
+          for (final (i, e) in options.entries.indexed)
+            UiRadioRow(
+              title: e.value,
+              help: help[e.key] ?? '',
+              selected: _status == e.key,
+              divider: i > 0,
+              onTap: () => setState(() => _status = e.key),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return UiPressable(
+      onTap: onTap,
+      semanticLabel: 'Periodo: $label',
+      focusRadius: ui.shape.pillRadius,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: ui.shape.pillRadius,
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: c.textSecondary),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui.text.item.copyWith(fontSize: 13.5),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.expand_more_rounded, size: 18, color: c.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FiltersButton extends StatelessWidget {
+  const _FiltersButton({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return UiPressable(
+      onTap: onTap,
+      semanticLabel: count == 0 ? 'Filtros' : 'Filtros, $count activo',
+      focusRadius: ui.shape.pillRadius,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: ui.shape.pillRadius,
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.tune_rounded, size: 17, color: c.text),
+            const SizedBox(width: 6),
+            Text('Filtros', style: ui.text.item.copyWith(fontSize: 13.5)),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: c.primary, borderRadius: ui.shape.pillRadius),
+                child: Text(
+                  '$count',
+                  style: ui.text.meta.copyWith(
+                    color: c.onPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 5, 11, 5),
+      decoration: BoxDecoration(
+        color: UiTone.brand.container(c),
+        borderRadius: ui.shape.pillRadius,
+      ),
+      child: Text(
+        label,
+        style: ui.text.meta.copyWith(color: c.primary, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════ Conciliación ═══════════════════════════
+
+/// Estado de un aviso de Stripe en palabras.
+(String, UiTone) webhookStatus(String status) => switch (status.toUpperCase()) {
+  'PROCESSING' || 'RECEIVED' => ('En proceso', UiTone.warning),
+  'PENDING' || 'QUEUED' => ('En espera', UiTone.warning),
+  'FAILED' || 'ERROR' => ('Con error', UiTone.error),
+  _ => (
+    status.isEmpty ? 'En espera' : status[0] + status.substring(1).toLowerCase(),
+    UiTone.warning,
+  ),
+};
 
 class _ReconciliationTab extends StatefulWidget {
   const _ReconciliationTab({
     super.key,
     required this.org,
-    required this.canRefund,
+    required this.canReconcile,
+    required this.now,
+    required this.onCount,
   });
 
   final String org;
-  final bool canRefund;
+  final bool canReconcile;
+  final DateTime now;
+  final ValueChanged<int> onCount;
 
   @override
   State<_ReconciliationTab> createState() => _ReconciliationTabState();
@@ -435,8 +815,9 @@ class _ReconciliationTab extends StatefulWidget {
 class _ReconciliationTabState extends State<_ReconciliationTab> {
   final _repo = serviceLocator<PaymentsRepository>();
   final List<PaymentView> _pendingPayments = [];
-  final List<PendingWebhookView> _pendingWebhooks = [];
+  final List<PendingWebhookView> _webhooks = [];
   final List<MismatchedAppointmentView> _mismatched = [];
+  Map<String, Appointment> _appointments = const {};
   String? _nextToken;
   bool _loading = true;
   bool _loadingMore = false;
@@ -454,7 +835,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
         _loading = true;
         _error = null;
         _pendingPayments.clear();
-        _pendingWebhooks.clear();
+        _webhooks.clear();
         _mismatched.clear();
         _nextToken = null;
       });
@@ -462,11 +843,7 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
       if (_loadingMore || _nextToken == null) return;
       setState(() => _loadingMore = true);
     }
-
-    final result = await _repo.orgReconciliation(
-      widget.org,
-      nextToken: reset ? null : _nextToken,
-    );
+    final result = await _repo.orgReconciliation(widget.org, nextToken: reset ? null : _nextToken);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -474,255 +851,387 @@ class _ReconciliationTabState extends State<_ReconciliationTab> {
       switch (result) {
         case Success(value: final data):
           _pendingPayments.addAll(data.pendingPayments);
-          _pendingWebhooks.addAll(data.pendingWebhooks);
+          _webhooks.addAll(data.pendingWebhooks);
           _mismatched.addAll(data.mismatchedAppointments);
           _nextToken = data.nextToken;
-          _error = null;
         case FailureResult(failure: final f):
           _error = f.message;
       }
     });
+    if (_error == null) {
+      widget.onCount(_pendingPayments.length + _webhooks.length + _mismatched.length);
+    }
+    final found = await loadOrgPaymentAppointments(widget.org, [
+      for (final p in _pendingPayments) p.appointmentId,
+      for (final m in _mismatched) m.appointmentId,
+    ]);
+    if (mounted) setState(() => _appointments = found);
   }
 
-  Future<void> _reconcile(String paymentId, {String? appointmentId}) async {
-    final reason = await askReconcileReason(
-      context,
-      paymentId: paymentId,
-      appointmentId: appointmentId,
+  Future<void> _reconcile(String paymentId, Appointment? a, String detail) async {
+    final reason = await showUiSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      desktopPlacement: UiSheetPlacement.side,
+      builder: (_) => ReconcileSheet(
+        title: 'Revisar el pago de ${orgPaymentPayer(a).split(' ').take(2).join(' ')}',
+        subtitle: detail,
+      ),
     );
     if (reason == null || !mounted) return;
-
-    final result = await _repo.reconcilePayment(
-      widget.org,
-      paymentId,
-      reason: reason,
-    );
+    final result = await _repo.reconcilePayment(widget.org, paymentId, reason: reason);
     if (!mounted) return;
     switch (result) {
       case Success(value: final res):
-        toast(context, reconcileActionLabel(res.actionTaken));
+        showUiToast(
+          context,
+          'Conciliaste el pago',
+          subtitle: reconcileActionLabel(res.actionTaken),
+        );
         await _load(reset: true);
       case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
+        showUiToast(
+          context,
+          'No se concilió el pago',
+          subtitle: f.message,
+          icon: Icons.error_outline_rounded,
+          tone: UiTone.error,
+        );
     }
   }
 
-  Future<void> _openDetail(PaymentView p) async {
-    final changed = await PaymentDetailDialog.show(
-      context,
-      paymentId: p.paymentId,
-      organizationId: widget.org,
-      canRefund: widget.canRefund,
-      loadDetail: () => _repo.orgPaymentDetail(widget.org, p.paymentId),
-    );
-    if (changed && mounted) {
-      await _load(reset: true);
-    }
-  }
+  void _openPayment(PaymentView p) => context.push(
+    '/pagos/pago/${p.paymentId}',
+    extra: OrgPaymentArgs(
+      payment: p,
+      appointment: _appointments[p.appointmentId],
+      canRefund: false,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(
-      context,
-    ).copyWith(color: colors.textMuted);
-
+    final ui = context.ui;
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.all(AppDimensions.space24),
-        child: Center(child: CircularProgressIndicator()),
+      return Column(
+        children: [
+          for (var i = 0; i < 3; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: SizedBox(height: 96, child: UiShimmer(radius: 18, repeat: true)),
+            ),
+        ],
       );
     }
     if (_error != null) {
-      return Text(_error!, style: muted.copyWith(color: colors.error));
+      return UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos revisar los pagos',
+        body: _error,
+        action: UiButton(
+          label: 'Reintentar',
+          variant: UiButtonVariant.secondary,
+          size: UiButtonSize.sm,
+          onPressed: () => _load(reset: true),
+        ),
+      );
     }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Monitorea pagos pendientes, webhooks sin procesar y desfases '
-                'entre el pago y la cita (HU-060).',
-                style: muted,
+    final maxWidth = context.uiWide ? 820.0 : double.infinity;
+    if (_pendingPayments.isEmpty && _webhooks.isEmpty && _mismatched.isEmpty) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: context.uiWide ? 720 : double.infinity),
+          child: UiCard(
+            padding: EdgeInsets.zero,
+            child: UiEmptyState(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Todo cuadra',
+              body:
+                  'Los pagos y las citas coinciden con lo que avisó Stripe. Si algo no '
+                  'cuadra, aparecerá aquí.',
+              action: UiButton(
+                label: 'Revisar otra vez',
+                icon: Icons.refresh_rounded,
+                variant: UiButtonVariant.secondary,
+                size: UiButtonSize.sm,
+                onPressed: () => _load(reset: true),
               ),
             ),
-            AppDimensions.hGap8,
-            ShadButton.outline(
-              size: ShadButtonSize.sm,
-              leading: const Icon(LucideIcons.refreshCw, size: 14),
-              onPressed: () => _load(reset: true),
-              child: const Text('Actualizar'),
-            ),
-          ],
+          ),
         ),
-        AppDimensions.gap16,
-        PaymentSectionCard(
-          title: 'Citas desincronizadas (${_mismatched.length})',
-          icon: LucideIcons.alertTriangle,
-          subtitle:
-              'Pagos cuyo estado no coincide con el de la cita asociada. '
-              'Conciliar nunca genera un nuevo cobro.',
-          child: _mismatched.isEmpty
-              ? Text('Sin citas desincronizadas.', style: muted)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final m in _mismatched)
-                      Container(
-                        margin: const EdgeInsets.only(
-                          bottom: AppDimensions.space8,
-                        ),
-                        padding: const EdgeInsets.all(AppDimensions.space12),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: colors.border),
-                          borderRadius: AppDimensions.borderRadiusMd,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Pago ${m.paymentId}',
-                                    style: AppTypography.labelMedium(context),
-                                  ),
-                                  Text(
-                                    'Cita ${m.appointmentId}',
-                                    style: muted,
-                                  ),
-                                  AppDimensions.gap8,
-                                  Wrap(
-                                    spacing: AppDimensions.space8,
-                                    runSpacing: AppDimensions.space4,
-                                    children: [
-                                      PaymentStatusBadge(m.paymentStatus),
-                                      AppointmentStatusBadge(
-                                        m.appointmentStatus,
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (widget.canRefund) ...[
-                              AppDimensions.hGap8,
-                              ShadButton.outline(
-                                size: ShadButtonSize.sm,
-                                onPressed: () => _reconcile(
-                                  m.paymentId,
-                                  appointmentId: m.appointmentId,
-                                ),
-                                child: const Text('Conciliar'),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                  ],
+      );
+    }
+    Widget section(String title, Widget child) => Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: UiSection(title: title, bare: true, child: child),
+    );
+    String statusWord(String s) =>
+        (paymentStatusLabels[s]?.$1 ?? s).toLowerCase().replaceAll('creado', 'sin pagar');
+    String appointmentWord(String s) => switch (s) {
+      'SCHEDULED' => 'por confirmar',
+      'PENDING_PAYMENT' => 'esperando el pago',
+      _ => (appointmentStatusLabels[s]?.$1 ?? s).toLowerCase(),
+    };
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Lo que no cuadró entre Stripe y las citas. Normalmente se arregla solo '
+                    'en unos minutos.',
+                    style: ui.text.support,
+                  ),
                 ),
-        ),
-        AppDimensions.gap16,
-        PaymentSectionCard(
-          title: 'Pagos pendientes (${_pendingPayments.length})',
-          icon: LucideIcons.clock,
-          subtitle: 'Pagos creados o en espera de confirmación del proveedor.',
-          child: _pendingPayments.isEmpty
-              ? Text('Sin pagos pendientes.', style: muted)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                UiButton(
+                  label: 'Actualizar',
+                  icon: Icons.refresh_rounded,
+                  variant: UiButtonVariant.text,
+                  size: UiButtonSize.sm,
+                  onPressed: () => _load(reset: true),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_pendingPayments.isNotEmpty)
+              section(
+                'Pagos sin confirmar',
+                UiItemList(
                   children: [
                     for (final p in _pendingPayments)
-                      PaymentSummaryTile(
+                      OrgPaymentRow(
                         payment: p,
-                        onTap: () => _openDetail(p),
-                        trailing: widget.canRefund
-                            ? ShadButton.outline(
-                                size: ShadButtonSize.sm,
-                                onPressed: () => _reconcile(
-                                  p.paymentId,
-                                  appointmentId: p.appointmentId,
-                                ),
-                                child: const Text('Conciliar'),
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-        ),
-        AppDimensions.gap16,
-        PaymentSectionCard(
-          title: 'Webhooks pendientes (${_pendingWebhooks.length})',
-          icon: LucideIcons.webhook,
-          subtitle:
-              'Eventos firmados recibidos del proveedor que aún no concluyen su procesamiento.',
-          child: _pendingWebhooks.isEmpty
-              ? Text('Sin webhooks pendientes.', style: muted)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final w in _pendingWebhooks)
-                      Container(
-                        margin: const EdgeInsets.only(
-                          bottom: AppDimensions.space8,
-                        ),
-                        padding: const EdgeInsets.all(AppDimensions.space12),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: colors.border),
-                          borderRadius: AppDimensions.borderRadiusMd,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${w.provider.toUpperCase()} · ${w.providerEventId}',
-                                    style: AppTypography.labelMedium(context),
-                                  ),
-                                ),
-                                StatusBadge(
-                                  label: w.status,
-                                  type: StatusType.warning,
-                                  showDot: false,
-                                ),
-                              ],
-                            ),
-                            AppDimensions.gap4,
-                            Text(
-                              'Recibido: ${formatPaymentTimestamp(w.receivedAt)}',
-                              style: muted,
-                            ),
-                            if ((w.error ?? '').isNotEmpty) ...[
-                              AppDimensions.gap4,
-                              Text(
-                                w.error!,
-                                style: muted.copyWith(color: colors.error),
+                        appointment: _appointments[p.appointmentId],
+                        note: 'Stripe no ha avisado si se cobró',
+                        onTap: () => _openPayment(p),
+                        footer: [
+                          if (widget.canReconcile)
+                            UiButton(
+                              label: 'Revisar',
+                              icon: Icons.balance_rounded,
+                              variant: UiButtonVariant.secondary,
+                              size: UiButtonSize.sm,
+                              onPressed: () => _reconcile(
+                                p.paymentId,
+                                _appointments[p.appointmentId],
+                                [
+                                  shortMoney(p.amountMinor, p.currency),
+                                  orgPaymentConcept(_appointments[p.appointmentId]),
+                                ].join(' · '),
                               ),
-                            ],
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                   ],
                 ),
+              ),
+            if (_mismatched.isNotEmpty)
+              section(
+                'Citas que no cuadran',
+                UiItemList(
+                  children: [
+                    for (final m in _mismatched)
+                      UiListItem(
+                        leading: UiAvatar(
+                          name: orgPaymentPayer(_appointments[m.appointmentId]),
+                          tone: UiTone.neutral,
+                        ),
+                        title: orgPaymentPayer(_appointments[m.appointmentId]),
+                        detail: [
+                          orgPaymentConcept(_appointments[m.appointmentId]),
+                          if (_appointments[m.appointmentId] case final a?)
+                            '${dayMonth(DateTime.tryParse(a.date) ?? widget.now)}, ${a.time}',
+                        ].join(' · '),
+                        meta:
+                            'El pago está ${statusWord(m.paymentStatus)}, pero la cita '
+                            'está ${appointmentWord(m.appointmentStatus)}',
+                        footer: [
+                          if (widget.canReconcile)
+                            UiButton(
+                              label: 'Revisar',
+                              icon: Icons.balance_rounded,
+                              variant: UiButtonVariant.secondary,
+                              size: UiButtonSize.sm,
+                              onPressed: () => _reconcile(
+                                m.paymentId,
+                                _appointments[m.appointmentId],
+                                'La cita está ${appointmentWord(m.appointmentStatus)}',
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            if (_webhooks.isNotEmpty)
+              section(
+                'Avisos de Stripe por procesar',
+                UiItemList(
+                  children: [
+                    for (final w in _webhooks)
+                      UiListItem(
+                        leading: const UiIconBox(
+                          icon: Icons.inbox_outlined,
+                          tone: UiTone.neutral,
+                          size: 40,
+                        ),
+                        title: 'Aviso de Stripe',
+                        trailing: UiStatusChip(
+                          webhookStatus(w.status).$1,
+                          tone: webhookStatus(w.status).$2,
+                          dot: true,
+                        ),
+                        detail: w.receivedAt == null
+                            ? null
+                            : 'Llegó ${whenInSentence(w.receivedAt, widget.now)}',
+                        meta: (w.error ?? '').isNotEmpty
+                            ? '${w.providerEventId} · ${w.error}'
+                            : '${w.providerEventId} · se reintenta solo',
+                      ),
+                  ],
+                ),
+              ),
+            if (_nextToken != null)
+              Center(
+                child: UiButton(
+                  label: 'Ver más',
+                  variant: UiButtonVariant.secondary,
+                  size: UiButtonSize.sm,
+                  loading: _loadingMore,
+                  onPressed: () => _load(reset: false),
+                ),
+              ),
+          ],
         ),
-        if (_nextToken != null) ...[
-          AppDimensions.gap12,
-          Align(
-            alignment: Alignment.center,
-            child: ShadButton.outline(
-              size: ShadButtonSize.sm,
-              onPressed: _loadingMore ? null : () => _load(reset: false),
-              child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════ Detalle a pantalla completa ═══════════════════════════
+
+/// Lo que se pasa al abrir un pago desde la lista.
+class OrgPaymentArgs {
+  const OrgPaymentArgs({required this.payment, this.appointment, this.canRefund = false});
+
+  final PaymentView payment;
+  final Appointment? appointment;
+  final bool canRefund;
+}
+
+/// Un pago de la clínica a pantalla completa en el teléfono. Al volver devuelve true si
+/// se pidió un reembolso.
+class OrgPaymentPage extends StatefulWidget {
+  const OrgPaymentPage({super.key, required this.paymentId, this.args});
+
+  final String paymentId;
+  final OrgPaymentArgs? args;
+
+  @override
+  State<OrgPaymentPage> createState() => _OrgPaymentPageState();
+}
+
+class _OrgPaymentPageState extends State<OrgPaymentPage> {
+  late PaymentView? _payment = widget.args?.payment;
+  late Appointment? _appointment = widget.args?.appointment;
+  String? _error;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_payment == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _recover());
+    }
+  }
+
+  /// Al recargar la página no hay args: se busca el pago y su cita.
+  Future<void> _recover() async {
+    final org = activeOrganizationId(context);
+    if (org == null) return;
+    final result = await serviceLocator<PaymentsRepository>().orgPaymentDetail(
+      org,
+      widget.paymentId,
+    );
+    if (!mounted) return;
+    switch (result) {
+      case Success(value: final d):
+        setState(() => _payment = d.payment);
+        final found = await loadOrgPaymentAppointments(org, [d.payment.appointmentId]);
+        if (mounted) setState(() => _appointment = found[d.payment.appointmentId]);
+      case FailureResult(failure: final f):
+        setState(() => _error = f.message);
+    }
+  }
+
+  void _back() => context.canPop() ? context.pop(_changed) : context.go('/pagos');
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = context.uiPagePad;
+    final p = _payment;
+    final org = activeOrganizationId(context);
+    final auth = context.watch<AuthCubit>().state;
+    final canRefund =
+        widget.args?.canRefund ??
+        (auth is Authenticated &&
+            auth.profile.memberships.any(
+              (m) =>
+                  m.organizationId == org && m.effectiveCapabilities.contains(PaymentCaps.refund),
+            ));
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 40),
+        children: [
+          UiSubpageHeader(
+            title: 'Pago',
+            subtitle: p == null ? null : orgPaymentPayer(_appointment),
+            backLabel: 'Pagos',
+            onBack: _back,
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: p != null && org != null
+                    ? OrgPaymentDetail(
+                        organizationId: org,
+                        payment: p,
+                        appointment: _appointment,
+                        canRefund: canRefund,
+                        onChanged: () => _changed = true,
+                      )
+                    : _error != null
+                    ? UiNotice(
+                        tone: UiTone.error,
+                        icon: Icons.error_outline_rounded,
+                        title: 'No pudimos cargar el pago',
+                        body: _error,
+                      )
+                    : const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+              ),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }

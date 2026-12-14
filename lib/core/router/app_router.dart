@@ -388,6 +388,14 @@ final appRouter = GoRouter(
             autoRefresh: state.uri.queryParameters['refresh'] == '1',
           ),
         ),
+        // Un pago de la clínica a pantalla completa en el teléfono (HU-058, HU-059).
+        GoRoute(
+          path: '/pagos/pago/:paymentId',
+          builder: (context, state) => OrgPaymentPage(
+            paymentId: state.pathParameters['paymentId']!,
+            args: state.extra is OrgPaymentArgs ? state.extra! as OrgPaymentArgs : null,
+          ),
+        ),
         // Retorno y verificación de pago (D-18: siempre consulta estado real al servidor).
         GoRoute(
           path: '/pagos/resultado',

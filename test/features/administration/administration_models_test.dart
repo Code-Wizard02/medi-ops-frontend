@@ -115,10 +115,8 @@ void main() {
       expect((e.rows, e.nextToken, e.contentType), (1, null, 'text/csv'));
     });
 
-    testWidgets('a record shows result, actor and reference, never a body', (
-      tester,
-    ) async {
-      String? opened;
+    testWidgets('a record shows action and actor, never a body', (tester) async {
+      var opened = false;
       final record = AuditRecord.fromJson({
         'eventId': 'e1',
         'occurredAt': '2026-11-18T10:00:00.000Z',
@@ -130,15 +128,12 @@ void main() {
         'ipAddress': '10.0.0.1',
         'correlationId': 'req-1',
       });
-      await pumpUi(
-        tester,
-        AuditRecordTile(record: record, onActor: (id, _) => opened = id),
-      );
+      await pumpUi(tester, AuditRecordRow(record: record, onTap: () => opened = true));
       expect(find.text('Consulta de expediente'), findsOneWidget);
-      expect(find.text('Permitido'), findsOneWidget);
-      expect(find.textContaining('Recurso pat-1'), findsOneWidget);
-      await tester.tap(find.text('Dra. Ruiz'));
-      expect(opened, 'u-doc');
+      expect(find.text('Dra. Ruiz'), findsOneWidget);
+      expect(find.text('Denegado'), findsNothing);
+      await tester.tap(find.text('Consulta de expediente'));
+      expect(opened, isTrue);
     });
   });
 }
