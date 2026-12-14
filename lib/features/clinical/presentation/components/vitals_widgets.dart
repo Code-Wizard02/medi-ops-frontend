@@ -820,58 +820,6 @@ class _TakeItem extends StatelessWidget {
   }
 }
 
-/// Evolución y tomas juntas, para el autorregistro del paciente o de un representado.
-class VitalsPanel extends StatelessWidget {
-  const VitalsPanel({
-    super.key,
-    required this.types,
-    required this.vitals,
-    required this.periodDays,
-    required this.onPeriodChanged,
-    this.onRecord,
-    this.header,
-  });
-
-  final List<VitalTypeInfo> types;
-  final List<VitalSigns> vitals;
-  final int periodDays;
-  final ValueChanged<int> onPeriodChanged;
-  final VoidCallback? onRecord;
-  final Widget? header;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (header != null || onRecord != null) ...[
-          Row(
-            children: [
-              if (header != null) Expanded(child: header!) else const Spacer(),
-              if (onRecord != null)
-                UiButton(
-                  label: 'Registrar',
-                  icon: Icons.monitor_heart_outlined,
-                  size: UiButtonSize.sm,
-                  onPressed: onRecord,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-        ],
-        VitalsEvolution(
-          types: types,
-          vitals: vitals,
-          periodDays: periodDays,
-          onPeriodChanged: onPeriodChanged,
-        ),
-        const SizedBox(height: 24),
-        VitalsTakes(types: types, vitals: vitals),
-      ],
-    );
-  }
-}
-
 // ═════════════════════════ pestaña Signos de la ficha ═════════════════════════
 
 DateTime _since(int days, DateTime now) => now.subtract(Duration(days: days));
@@ -1450,9 +1398,7 @@ class _SubjectVitalsSectionState extends State<SubjectVitalsSection> {
   @override
   Widget build(BuildContext context) {
     final ui = context.ui;
-    final title = widget.patientId == null ? 'Mis signos vitales' : 'Signos vitales';
     final result = _result;
-    Widget heading(String text) => Text(text, style: ui.text.section);
     return switch (result) {
       null => const Padding(
         padding: EdgeInsets.all(24),
@@ -1464,16 +1410,43 @@ class _SubjectVitalsSectionState extends State<SubjectVitalsSection> {
         title: 'No pudimos cargar los signos',
         body: f.message,
       ),
-      Success(value: (_, final orgs)) when orgs.isEmpty => UiEmptyState(
-        icon: Icons.monitor_heart_outlined,
-        title: title,
-        body: 'Aún no estás asociado a ninguna clínica.',
+      Success(value: (_, final orgs)) when orgs.isEmpty => UiCard(
+        child: UiEmptyState(
+          icon: Icons.monitor_heart_outlined,
+          title: 'Sin signos vitales',
+          body: widget.patientId == null
+              ? 'Aún no estás asociado a ninguna clínica.'
+              : 'Aún no está asociado a ninguna clínica.',
+        ),
       ),
       Success(value: (final types, final orgs)) => () {
         final current = orgs.firstWhere((o) => o.organizationId == _org, orElse: () => orgs.first);
+        final record = widget.canRecord ? () => _record(types, current.organizationId) : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.patientId == null
+                        ? 'Los que toma la clínica y los que registras tú.'
+                        : 'Los que toma la clínica y los que registras tú por él o ella.',
+                    style: ui.text.meta,
+                  ),
+                ),
+                if (record != null) ...[
+                  const SizedBox(width: 12),
+                  UiButton(
+                    label: 'Registrar toma',
+                    icon: Icons.monitor_heart_outlined,
+                    size: UiButtonSize.sm,
+                    onPressed: record,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
             if (orgs.length > 1) ...[
               Wrap(
                 spacing: 8,
@@ -1487,27 +1460,82 @@ class _SubjectVitalsSectionState extends State<SubjectVitalsSection> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
             ],
-            VitalsPanel(
+            KeyedSubtree(
               key: ValueKey(current.organizationId),
-              header: heading(
-                orgs.length > 1 || current.organizationName.isEmpty
-                    ? title
-                    : '$title · ${current.organizationName}',
+              child: _SubjectVitalsBody(
+                types: types,
+                vitals: current.vitals,
+                periodDays: _days,
+                onPeriodChanged: (d) {
+                  setState(() => _days = d);
+                  _load();
+                },
               ),
-              types: types,
-              vitals: current.vitals,
-              periodDays: _days,
-              onPeriodChanged: (d) {
-                setState(() => _days = d);
-                _load();
-              },
-              onRecord: widget.canRecord ? () => _record(types, current.organizationId) : null,
             ),
           ],
         );
       }(),
     };
+  }
+}
+
+/// Última toma, evolución y tomas; en ventana ancha las tomas van a la derecha.
+class _SubjectVitalsBody extends StatelessWidget {
+  const _SubjectVitalsBody({
+    required this.types,
+    required this.vitals,
+    required this.periodDays,
+    required this.onPeriodChanged,
+  });
+
+  final List<VitalTypeInfo> types;
+  final List<VitalSigns> vitals;
+  final int periodDays;
+  final ValueChanged<int> onPeriodChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    VitalSigns? latest;
+    for (final v in vitals) {
+      if (latest == null || v.measuredAt.isAfter(latest.measuredAt)) latest = v;
+    }
+    final grid = latest == null ? null : LatestVitalsGrid(latest: latest, types: types);
+    final evolution = VitalsEvolution(
+      types: types,
+      vitals: vitals,
+      periodDays: periodDays,
+      onPeriodChanged: onPeriodChanged,
+    );
+    final takes = VitalsTakes(types: types, vitals: vitals, limit: context.uiWide ? 5 : 4);
+    if (context.uiWide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 135,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (grid != null) ...[grid, const SizedBox(height: 28)],
+                evolution,
+              ],
+            ),
+          ),
+          const SizedBox(width: 28),
+          Expanded(flex: 100, child: takes),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (grid != null) ...[grid, const SizedBox(height: 24)],
+        evolution,
+        const SizedBox(height: 24),
+        takes,
+      ],
+    );
   }
 }

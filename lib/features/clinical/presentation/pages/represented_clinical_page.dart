@@ -61,6 +61,7 @@ class RepresentedClinicalPage extends StatelessWidget {
             ],
             SubjectClinicalSection(
               patientId: patientId,
+              patientName: guardian?.patientName,
               showHistory: actions == null || actions.contains('viewHistory'),
               showAccess: actions == null || actions.contains('approveDoctorAccess'),
             ),

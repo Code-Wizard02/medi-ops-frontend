@@ -297,6 +297,7 @@ class UiSubpageHeader extends StatelessWidget {
     this.subtitle,
     this.below,
     this.actions = const [],
+    this.phoneAction,
   });
 
   final String title;
@@ -311,6 +312,9 @@ class UiSubpageHeader extends StatelessWidget {
 
   /// Sólo en ventana ancha; en el teléfono las acciones van en cada sección.
   final List<Widget> actions;
+
+  /// En el teléfono, una acción a la derecha de la flecha («Mis datos»).
+  final Widget? phoneAction;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +378,10 @@ class UiSubpageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          back,
+          if (!wide && phoneAction != null)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [back, phoneAction!])
+          else
+            back,
           const SizedBox(height: 8),
           if (wide && actions.isNotEmpty)
             Row(

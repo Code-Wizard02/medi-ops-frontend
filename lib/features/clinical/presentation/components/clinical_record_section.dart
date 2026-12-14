@@ -9,6 +9,7 @@ import '../../../patients/presentation/components/patient_dialogs.dart' show toa
 import '../../domain/clinical_models.dart';
 import '../../infrastructure/clinical_repository.dart';
 import 'clinical_dialogs.dart';
+import 'subject_clinical_section.dart' show NoteAttachmentRow;
 
 const _mimeByExtension = {
   'pdf': 'application/pdf',
@@ -466,7 +467,7 @@ class _ClinicalNoteRowState extends State<ClinicalNoteRow> {
                 for (final a in attachments)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: _AttachmentRow(
+                    child: NoteAttachmentRow(
                       attachment: a,
                       onDownload: () => openSignedUrl(
                         context,
@@ -519,47 +520,6 @@ class _ClinicalNoteRowState extends State<ClinicalNoteRow> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AttachmentRow extends StatelessWidget {
-  const _AttachmentRow({required this.attachment, required this.onDownload});
-
-  final NoteAttachment attachment;
-  final VoidCallback onDownload;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = context.ui;
-    final c = ui.colors;
-    return UiPressable(
-      onTap: onDownload,
-      scale: 0.99,
-      semanticLabel: 'Descargar ${attachment.fileName}',
-      focusRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        decoration: BoxDecoration(color: c.background, borderRadius: BorderRadius.circular(12)),
-        child: Row(
-          children: [
-            Icon(Icons.attach_file_rounded, size: 16, color: c.textSecondary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                attachment.fileName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ui.text.support.copyWith(color: c.text),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(attachment.sizeLabel, style: ui.text.meta),
-            const SizedBox(width: 10),
-            Icon(Icons.download_rounded, size: 18, color: c.primary),
-          ],
-        ),
-      ),
     );
   }
 }

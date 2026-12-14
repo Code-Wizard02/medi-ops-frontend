@@ -1,38 +1,59 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/status_badge.dart';
+import '../../../../ui/design_system/design_system.dart';
+import '../../../clinical/domain/clinical_models.dart';
+import '../../../clinical/infrastructure/clinical_repository.dart';
+import '../../../clinical/presentation/components/subject_access_widgets.dart';
 import '../../../clinical/presentation/components/subject_clinical_section.dart';
 import '../../../clinical/presentation/components/vitals_widgets.dart';
+import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
-import '../components/patient_dialogs.dart';
-import '../../../prescriptions/presentation/components/subject_prescriptions_section.dart';
-import '../../../panic/presentation/components/panic_section.dart';
-import '../../../notifications/presentation/components/notification_preferences_section.dart';
 
-/// Mi expediente como paciente (HU-008b, HU-011a, HU-012a).
+/// Las pestañas de «Mi expediente»; el inicio abre directo la que toca (`?ver=signos`).
+enum RecordTab {
+  notas('Notas'),
+  signos('Signos'),
+  recetas('Recetas'),
+  acceso('Acceso');
+
+  const RecordTab(this.label);
+
+  final String label;
+
+  static RecordTab? parse(String? name) =>
+      RecordTab.values.where((t) => t.name == name).firstOrNull;
+}
+
+/// Ruta de una pestaña de «Mi expediente».
+String myRecordPath([RecordTab? tab]) =>
+    tab == null ? '/profile/patient' : '/profile/patient?ver=${tab.name}';
+
+/// Mi expediente como paciente (HU-019, HU-020, HU-022, HU-039).
 ///
-/// Sólo contacto y dirección son editables; la identidad legal la corrige la clínica.
-/// Un teléfono o correo nuevo se verifica con un código antes de usarse.
+/// Cuatro pestañas: las notas que comparten sus médicos, sus signos, sus recetas y quién
+/// puede ver el expediente. Una solicitud por decidir va arriba de todo. Los datos
+/// personales van aparte, en «Mis datos».
 class MyPatientPage extends StatefulWidget {
-  const MyPatientPage({super.key});
+  const MyPatientPage({super.key, this.initialTab, this.now});
+
+  final RecordTab? initialTab;
+  final DateTime? now;
 
   @override
   State<MyPatientPage> createState() => _MyPatientPageState();
 }
 
 class _MyPatientPageState extends State<MyPatientPage> {
-  final _repo = serviceLocator<PatientsRepository>();
-  MyPatient? _mine;
-  PatientsFailure? _failure;
-  bool _loading = true;
+  final _patients = serviceLocator<PatientsRepository>();
+  final _clinical = serviceLocator<ClinicalRepository>();
+  late RecordTab _tab = widget.initialTab ?? RecordTab.notas;
+  AppResult<MyPatient>? _mine;
+  AppResult<List<DoctorAccess>>? _accesses;
+  String? _granted;
 
   @override
   void initState() {
@@ -40,281 +61,263 @@ class _MyPatientPageState extends State<MyPatientPage> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(MyPatientPage old) {
+    super.didUpdateWidget(old);
+    if (widget.initialTab != null && widget.initialTab != old.initialTab) {
+      _tab = widget.initialTab!;
+    }
+  }
+
   Future<void> _load() async {
-    final result = await _repo.me();
+    final (mine, accesses) = await (_patients.me(), _clinical.subjectAccesses()).wait;
     if (!mounted) return;
     setState(() {
-      _loading = false;
-      switch (result) {
-        case Success(value: final mine):
-          _mine = mine;
-          _failure = null;
-        case FailureResult(failure: final f):
-          _failure = f is PatientsFailure ? f : PatientsFailure(f.message);
-      }
+      _mine = mine;
+      _accesses = accesses;
     });
   }
 
-  Future<void> _editContact() async {
-    final p = _mine!.patient;
-    final phone = TextEditingController(text: p.phone ?? '');
-    final email = TextEditingController(text: p.email ?? '');
-    final address = TextEditingController(text: p.address ?? '');
-    final ok = await showShadDialog<bool>(
-      context: context,
-      builder: (dialogContext) => ShadDialog(
-        title: const Text('Mis datos de contacto'),
-        description: const Text(
-            'Si cambias teléfono o correo tendrás que verificarlo antes de que se use.'),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          ShadButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Guardar'),
-          ),
-        ],
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppDimensions.gap8,
-            ShadInput(controller: phone, placeholder: const Text('Teléfono / WhatsApp')),
-            AppDimensions.gap12,
-            ShadInput(controller: email, placeholder: const Text('Correo')),
-            AppDimensions.gap12,
-            ShadInput(controller: address, placeholder: const Text('Dirección')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    String? orNull(String v) => v.trim().isEmpty ? null : v.trim();
-    final changes = <String, dynamic>{
-      if (orNull(phone.text) != p.phone) 'phone': orNull(phone.text),
-      if (orNull(email.text) != p.email) 'email': orNull(email.text),
-      if (orNull(address.text) != p.address) 'address': orNull(address.text),
-    };
-    if (changes.isEmpty) return;
-    final result = await _repo.updateMe(p.version, changes);
-    if (!mounted) return;
-    switch (result) {
-      case Success(value: final mine):
-        setState(() => _mine = mine);
-        toast(context, 'Datos actualizados.');
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
+  Future<void> _reloadAccesses() async {
+    final accesses = await _clinical.subjectAccesses();
+    if (mounted) setState(() => _accesses = accesses);
   }
 
-  Future<void> _verify(String channel) async {
-    final sent = await _repo.requestVerification(channel);
-    if (!mounted) return;
-    if (sent case FailureResult(failure: final f)) {
-      toast(context, f.message, error: true);
-      return;
-    }
-    toast(
-      context,
-      channel == 'EMAIL'
-          ? 'Enviamos un código de 6 dígitos a tu correo electrónico.'
-          : 'Enviamos un código de 6 dígitos a tu WhatsApp.',
-    );
-    final code = TextEditingController();
-    final entered = await showShadDialog<String>(
-      context: context,
-      builder: (dialogContext) => ShadDialog(
-        title: const Text('Verificar contacto'),
-        description: Text(
-          channel == 'EMAIL'
-              ? 'Escribe el código de 6 dígitos que enviamos a tu correo electrónico.'
-              : 'Escribe el código de 6 dígitos que enviamos a tu WhatsApp.',
-        ),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ShadButton(
-            onPressed: () => Navigator.of(dialogContext).pop(code.text.trim()),
-            child: const Text('Verificar'),
-          ),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppDimensions.space8),
-          child: ShadInput(
-            controller: code,
-            placeholder: const Text('000000'),
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-          ),
-        ),
-      ),
-    );
-    if (entered == null || entered.isEmpty || !mounted) return;
-    final result = await _repo.confirmVerification(channel, entered);
-    if (!mounted) return;
-    switch (result) {
-      case Success(value: final mine):
-        setState(() => _mine = mine);
-        toast(context, 'Contacto verificado.');
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
+  List<DoctorAccess> get _pending => switch (_accesses) {
+    Success(value: final list) => [
+      for (final a in list)
+        if (a.isPending) a,
+    ],
+    _ => const [],
+  };
+
+  Future<void> _decide(DoctorAccess a) async {
+    final granted = await decideSubjectAccess(context, a);
+    _granted = granted?.doctorUserId ?? _granted;
+    await _reloadAccesses();
   }
 
-  Future<void> _adjustGuardian(Guardian g) async {
-    final body = await GuardianFormDialog.show(context, current: g);
-    if (body == null || !mounted) return;
-    final result = await _repo.updateMyGuardian(g.guardianUserId, body);
-    if (!mounted) return;
-    toast(
-      context,
-      switch (result) {
-        Success() => 'Representación actualizada.',
-        FailureResult(failure: final f) => f.message,
-      },
-      error: result is FailureResult,
-    );
-    await _load();
+  Future<void> _revoke(DoctorAccess a) async {
+    if (await revokeSubjectAccess(context, a)) await _reloadAccesses();
   }
+
+  void _review() {
+    final pending = _pending;
+    setState(() => _tab = RecordTab.acceso);
+    if (pending.length == 1) _decide(pending.first);
+  }
+
+  void _back() => context.canPop() ? context.pop() : context.go('/home');
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/profile'),
-        ),
-        title: Text('Mi expediente', style: AppTypography.heading3(context)),
+    final mine = _mine;
+    if (mine == null) return const Center(child: CircularProgressIndicator());
+    return switch (mine) {
+      Success(value: final m) => _record(m),
+      FailureResult(failure: final f) => _NoRecord(
+        unlinked: f is PatientsFailure && f.code == 'SIN_EXPEDIENTE',
+        message: f.message,
+        onBack: _back,
+        onRetry: () {
+          setState(() => _mine = null);
+          _load();
+        },
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _mine == null
-              ? Center(
-                  child: Padding(
-                    padding: AppDimensions.paddingPage,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _failure?.code == 'SIN_EXPEDIENTE'
-                              ? 'Tu cuenta aún no está vinculada a un expediente. '
-                                  'Puedes buscar tu clínica en el directorio para solicitar tu alta, '
-                                  'o pedirle que vincule tu cuenta tras verificar tu identificación.'
-                              : _failure?.message ?? 'No se pudo cargar tu expediente.',
-                          textAlign: TextAlign.center,
-                        ),
-                        AppDimensions.gap16,
-                        ShadButton(
-                          leading: const Icon(LucideIcons.search, size: 16),
-                          onPressed: () => context.go('/directorio'),
-                          child: const Text('Buscar clínicas en el directorio'),
-                        ),
-                      ],
-                    ),
+    };
+  }
+
+  Widget _record(MyPatient m) {
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final pad = context.uiPagePad;
+    final pending = _pending;
+    final myData = UiButton(
+      label: 'Mis datos',
+      icon: Icons.person_outline_rounded,
+      variant: UiButtonVariant.secondary,
+      size: UiButtonSize.sm,
+      onPressed: () => context.push('/profile/patient/datos'),
+    );
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: UiSubpageHeader(
+            title: 'Mi expediente',
+            subtitle: m.patient.fullName,
+            backLabel: 'Inicio',
+            onBack: _back,
+            actions: [myData],
+            phoneAction: myData,
+          ),
+        ),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabsDelegate(
+            color: ui.colors.background,
+            tabs: UiTabs<RecordTab>(
+              tabs: [
+                for (final t in RecordTab.values)
+                  UiTabItem(
+                    id: t,
+                    label: t.label,
+                    count: t == RecordTab.acceso && pending.isNotEmpty ? pending.length : null,
                   ),
-                )
-              : _body(context),
+              ],
+              active: _tab,
+              onChanged: (t) => setState(() => _tab = t),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, wide ? 24 : 18, pad, 40),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: wide && _tab != RecordTab.signos ? 760 : double.infinity,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (pending.isNotEmpty && _tab != RecordTab.acceso) ...[
+                      SubjectAccessRequestNotice(pending: pending, onReview: _review),
+                      const SizedBox(height: 20),
+                    ],
+                    KeyedSubtree(key: ValueKey(_tab), child: _content()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _body(BuildContext context) {
-    final colors = AppColors.of(context);
-    final p = _mine!.patient;
-    Widget row(String label, String? value, {Widget? trailing}) => Padding(
-          padding: const EdgeInsets.only(bottom: AppDimensions.space8),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 150,
-                child: Text(label,
-                    style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-              ),
-              Expanded(child: Text(value == null || value.isEmpty ? '—' : value)),
-              ?trailing,
-            ],
-          ),
-        );
-    Widget verify(bool verified, String channel) => verified
-        ? const StatusBadge(label: 'Verificado', type: StatusType.success, showDot: false)
-        : ShadButton.link(onPressed: () => _verify(channel), child: const Text('Verificar'));
+  Widget _content() => switch (_tab) {
+    RecordTab.notas => SubjectNotes(now: widget.now),
+    RecordTab.signos => const SubjectVitalsSection(),
+    RecordTab.recetas => SubjectPrescriptionsSection(now: widget.now),
+    RecordTab.acceso => switch (_accesses) {
+      null => const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      FailureResult(failure: final f) => UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos cargar los accesos',
+        body: f.message,
+        action: UiButton(
+          label: 'Reintentar',
+          variant: UiButtonVariant.secondary,
+          size: UiButtonSize.sm,
+          onPressed: () {
+            setState(() => _accesses = null);
+            _reloadAccesses();
+          },
+        ),
+      ),
+      Success(value: final list) => SubjectAccessPanel(
+        accesses: list,
+        highlight: _granted,
+        onDecide: _decide,
+        onRevoke: _revoke,
+      ),
+    },
+  };
+}
 
-    return SingleChildScrollView(
-      padding: AppDimensions.paddingPage,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(p.fullName, style: AppTypography.heading2(context)),
-          AppDimensions.gap16,
-          row('Nacimiento', formatDate(p.birthDate)),
-          row('Documento', p.document == null ? null : '${p.document!.type} ${p.document!.number}'),
-          row('Teléfono', p.phone, trailing: p.phone == null ? null : verify(p.phoneVerified, 'WHATSAPP')),
-          row('Correo', p.email, trailing: p.email == null ? null : verify(p.emailVerified, 'EMAIL')),
-          row('Dirección', p.address),
-          AppDimensions.gap8,
-          Wrap(
-            spacing: AppDimensions.space8,
-            runSpacing: AppDimensions.space8,
-            children: [
-              ShadButton.outline(
-                onPressed: _editContact,
-                leading: const Icon(LucideIcons.pencil, size: 14),
-                child: const Text('Editar contacto'),
-              ),
-              ShadButton.outline(
-                onPressed: () => context.push('/directorio'),
-                leading: const Icon(LucideIcons.building2, size: 14),
-                child: const Text('Directorio de clínicas'),
-              ),
-            ],
-          ),
-          AppDimensions.gap8,
-          Text('El nombre, el documento y la fecha de nacimiento los corrige tu clínica.',
-              style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-          AppDimensions.gap32,
-          Text('Mis representantes', style: AppTypography.labelLarge(context)),
-          AppDimensions.gap8,
-          if (_mine!.guardians.isEmpty)
-            Text('Nadie te representa.',
-                style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted)),
-          for (final g in _mine!.guardians)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(g.guardianName),
-              subtitle: Text([
-                relationTypeLabels[g.relationType] ?? g.relationType,
-                guardianStatusLabels[g.status] ?? g.status,
-                if (g.enabledActions.isNotEmpty)
-                  g.enabledActions.map((a) => guardianPermissionLabels[a] ?? a).join(', '),
-              ].join(' · ')),
-              trailing: g.status == 'REVOKED'
-                  ? null
-                  : ShadButton.outline(
-                      size: ShadButtonSize.sm,
-                      onPressed: () => _adjustGuardian(g),
-                      child: const Text('Ajustar'),
+/// Sin expediente vinculado, o no se pudo cargar.
+class _NoRecord extends StatelessWidget {
+  const _NoRecord({
+    required this.unlinked,
+    required this.message,
+    required this.onBack,
+    required this.onRetry,
+  });
+
+  final bool unlinked;
+  final String message;
+  final VoidCallback onBack;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = context.uiPagePad;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        UiSubpageHeader(title: 'Mi expediente', backLabel: 'Inicio', onBack: onBack),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: unlinked
+                  ? UiCard(
+                      child: UiEmptyState(
+                        icon: Icons.folder_shared_outlined,
+                        title: 'Aún no tienes expediente',
+                        body:
+                            'Tu cuenta aún no está ligada a una clínica. Búscala en el '
+                            'directorio para pedir tu alta, o pídele que ligue tu cuenta.',
+                        action: UiButton(
+                          label: 'Buscar clínicas',
+                          icon: Icons.search_rounded,
+                          variant: UiButtonVariant.soft,
+                          onPressed: () => context.go('/directorio'),
+                        ),
+                      ),
+                    )
+                  : UiNotice(
+                      tone: UiTone.error,
+                      icon: Icons.error_outline_rounded,
+                      title: 'No pudimos cargar tu expediente',
+                      body: message,
+                      action: UiButton(
+                        label: 'Reintentar',
+                        variant: UiButtonVariant.secondary,
+                        size: UiButtonSize.sm,
+                        onPressed: onRetry,
+                      ),
                     ),
             ),
-          AppDimensions.gap32,
-          NotificationPreferencesSection.patient(),
-          AppDimensions.gap16,
-          const SubjectVitalsSection(),
-          AppDimensions.gap16,
-          const SubjectPrescriptionsSection(),
-          AppDimensions.gap16,
-          const SubjectClinicalSection(),
-          AppDimensions.gap16,
-          const PanicSection(),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _TabsDelegate extends SliverPersistentHeaderDelegate {
+  _TabsDelegate({required this.tabs, required this.color});
+
+  final Widget tabs;
+  final Color color;
+
+  @override
+  double get minExtent => 48;
+
+  @override
+  double get maxExtent => 48;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox(
+    height: maxExtent,
+    child: ColoredBox(
+      color: color,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [tabs],
+      ),
+    ),
+  );
+
+  @override
+  bool shouldRebuild(_TabsDelegate old) => true;
 }

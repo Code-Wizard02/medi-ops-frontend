@@ -11,6 +11,7 @@ import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../panic/presentation/components/panic_section.dart';
 import '../../../patients/domain/directory_models.dart';
 import '../../../patients/infrastructure/directory_repository.dart';
+import '../../../patients/presentation/pages/my_patient_page.dart' show RecordTab, myRecordPath;
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
 import '../../../scheduling/presentation/components/appointment_widgets.dart'
@@ -338,12 +339,32 @@ class _Record extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void open() => context.push('/profile/patient');
+    void open([RecordTab? tab]) => context.push(myRecordPath(tab));
     const rows = [
-      (Icons.assignment_outlined, 'Notas de consulta', 'Lo que anota tu médico en cada consulta'),
-      (Icons.monitor_heart_outlined, 'Signos vitales', 'Presión, peso y otras tomas'),
-      (Icons.medication_outlined, 'Recetas', 'Las que te emitieron y su vigencia'),
-      (Icons.verified_user_outlined, 'Quién puede verlo', 'Médicos con acceso a tu expediente'),
+      (
+        Icons.assignment_outlined,
+        'Notas de consulta',
+        'Lo que anota tu médico en cada consulta',
+        RecordTab.notas,
+      ),
+      (
+        Icons.monitor_heart_outlined,
+        'Signos vitales',
+        'Presión, peso y otras tomas',
+        RecordTab.signos,
+      ),
+      (
+        Icons.medication_outlined,
+        'Recetas',
+        'Las que te emitieron y su vigencia',
+        RecordTab.recetas,
+      ),
+      (
+        Icons.verified_user_outlined,
+        'Quién puede verlo',
+        'Médicos con acceso a tu expediente',
+        RecordTab.acceso,
+      ),
     ];
     return UiSection(
       title: 'Tu expediente',
@@ -351,18 +372,18 @@ class _Record extends StatelessWidget {
         label: 'Abrir',
         variant: UiButtonVariant.text,
         size: UiButtonSize.sm,
-        onPressed: open,
+        onPressed: () => open(),
       ),
       child: Column(
         children: [
-          for (final (i, (icon, title, detail)) in rows.indexed) ...[
+          for (final (i, (icon, title, detail, tab)) in rows.indexed) ...[
             if (i > 0) Container(height: 1, color: uiSubtleBorder(context.ui.colors)),
             UiListItem(
               leading: UiIconBox(icon: icon, tone: UiTone.neutral, size: 36),
               title: title,
               detail: detail,
               chevron: true,
-              onTap: open,
+              onTap: () => open(tab),
             ),
           ],
         ],

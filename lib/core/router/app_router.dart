@@ -24,6 +24,7 @@ import '../../features/memberships/presentation/pages/memberships_page.dart';
 import '../../features/onboarding/presentation/pages/route_selection_page.dart';
 import '../../features/organizations/presentation/pages/create_organization_page.dart';
 import '../../features/patients/domain/patient_models.dart' show Guardian;
+import '../../features/patients/presentation/pages/my_data_page.dart';
 import '../../features/patients/presentation/pages/my_patient_page.dart';
 import '../../features/patients/presentation/pages/org_directory_page.dart';
 import '../../features/patients/presentation/pages/patient_detail_page.dart';
@@ -233,7 +234,27 @@ final appRouter = GoRouter(
               builder: (context, state) => const AppearanceSettingsPage(),
             ),
             GoRoute(path: 'invitations', builder: (context, state) => const MyInvitationsPage()),
-            GoRoute(path: 'patient', builder: (context, state) => const MyPatientPage()),
+            GoRoute(
+              path: 'patient',
+              builder: (context, state) =>
+                  MyPatientPage(initialTab: RecordTab.parse(state.uri.queryParameters['ver'])),
+              routes: [
+                GoRoute(
+                  path: 'datos',
+                  builder: (context, state) => const MyDataPage(),
+                  routes: [
+                    GoRoute(
+                      path: 'avisos',
+                      builder: (context, state) => const MyDataSettingPage.notifications(),
+                    ),
+                    GoRoute(
+                      path: 'panico',
+                      builder: (context, state) => const MyDataSettingPage.panic(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             GoRoute(
               path: 'represented',
               builder: (context, state) => const RepresentedPage(),
@@ -385,7 +406,19 @@ final appRouter = GoRouter(
           ),
         ),
         // Historial de pagos del paciente o tutor como pagador (HU-058).
-        GoRoute(path: '/mis-pagos', builder: (context, state) => const MyPaymentsPage()),
+        GoRoute(
+          path: '/mis-pagos',
+          builder: (context, state) => const MyPaymentsPage(),
+          routes: [
+            GoRoute(
+              path: 'pago/:paymentId',
+              builder: (context, state) => PaymentReceiptPage(
+                paymentId: state.pathParameters['paymentId']!,
+                args: state.extra is PaymentReceiptArgs ? state.extra! as PaymentReceiptArgs : null,
+              ),
+            ),
+          ],
+        ),
         GoRoute(path: '/clinical/my-patients', builder: (context, state) => const MyPatientsPage()),
         GoRoute(
           path: '/clinical/access-requests',

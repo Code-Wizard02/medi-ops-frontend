@@ -24,6 +24,7 @@ class UiSheet extends StatelessWidget {
     this.actions = const [],
     this.onClose,
     this.closeLabel,
+    this.actionFlex,
   });
 
   final String title;
@@ -34,6 +35,10 @@ class UiSheet extends StatelessWidget {
   final List<Widget> actions;
   final VoidCallback? onClose;
   final String? closeLabel;
+
+  /// En el teléfono, cuánto ancho toma cada acción (p. ej. `[1, 2]` para que la principal,
+  /// con una etiqueta larga, no se corte). Por omisión se reparten por igual.
+  final List<int>? actionFlex;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +122,7 @@ class UiSheet extends StatelessWidget {
                     children: [
                       for (var i = 0; i < actions.length; i++) ...[
                         if (i > 0) const SizedBox(width: 10),
-                        Expanded(child: actions[i]),
+                        Expanded(flex: actionFlex?.elementAtOrNull(i) ?? 1, child: actions[i]),
                       ],
                     ],
                   ),

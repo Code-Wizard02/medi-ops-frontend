@@ -28,40 +28,39 @@ class NotificationPreferencesSection extends StatefulWidget {
   });
 
   factory NotificationPreferencesSection.user({Key? key}) => NotificationPreferencesSection(
-        key: key,
-        target: const NotificationPreferencesTarget.user(),
-        title: 'Preferencias de notificación',
-        subtitle:
-            'Elige por qué canales recibir avisos de citas, recordatorios y alertas de tu cuenta.',
-      );
+    key: key,
+    target: const NotificationPreferencesTarget.user(),
+    title: 'Preferencias de notificación',
+    subtitle:
+        'Elige por qué canales recibir avisos de citas, recordatorios y alertas de tu cuenta.',
+  );
 
   factory NotificationPreferencesSection.patient({Key? key}) => NotificationPreferencesSection(
-        key: key,
-        target: const NotificationPreferencesTarget.patient(),
-        title: 'Notificaciones y recordatorios',
-        subtitle:
-            'Configura correo, WhatsApp y con cuántas horas de anticipación recibir recordatorios '
-            'de tus citas.',
-        showAccountPreferencesLink: true,
-        showVerifyContactShortcut: false,
-      );
+    key: key,
+    target: const NotificationPreferencesTarget.patient(),
+    title: 'Notificaciones y recordatorios',
+    subtitle:
+        'Configura correo, WhatsApp y con cuántas horas de anticipación recibir recordatorios '
+        'de tus citas.',
+    showAccountPreferencesLink: true,
+    showVerifyContactShortcut: false,
+  );
 
   factory NotificationPreferencesSection.represented({
     Key? key,
     required String patientId,
     String? patientName,
-  }) =>
-      NotificationPreferencesSection(
-        key: key,
-        target: NotificationPreferencesTarget.represented(patientId),
-        title: patientName != null && patientName.isNotEmpty
-            ? 'Notificaciones de $patientName'
-            : 'Notificaciones del representado',
-        subtitle:
-            'Preferencias de correo, WhatsApp y recordatorios para este paciente representado '
-            '(requiere el permiso «Recibir notificaciones»).',
-        showAccountPreferencesLink: true,
-      );
+  }) => NotificationPreferencesSection(
+    key: key,
+    target: NotificationPreferencesTarget.represented(patientId),
+    title: patientName != null && patientName.isNotEmpty
+        ? 'Notificaciones de $patientName'
+        : 'Notificaciones del representado',
+    subtitle:
+        'Preferencias de correo, WhatsApp y recordatorios para este paciente representado '
+        '(requiere el permiso «Recibir notificaciones»).',
+    showAccountPreferencesLink: true,
+  );
 
   final NotificationPreferencesTarget target;
   final String? title;
@@ -126,8 +125,7 @@ class _NotificationPreferencesSectionState extends State<NotificationPreferences
     _reminderLeadHours = prefs.reminderLeadHours;
   }
 
-  bool get _needsConsentCheckbox =>
-      _whatsappEnabled && !(_loaded?.hasWhatsappConsent ?? false);
+  bool get _needsConsentCheckbox => _whatsappEnabled && !(_loaded?.hasWhatsappConsent ?? false);
 
   bool get _dirty {
     final l = _loaded;
@@ -442,10 +440,7 @@ class _ChannelToggleTile extends StatelessWidget {
             ),
           ),
           AppDimensions.hGap8,
-          Switch(
-            value: value,
-            onChanged: onChanged,
-          ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );
@@ -453,10 +448,7 @@ class _ChannelToggleTile extends StatelessWidget {
 }
 
 class _PreferenceConflictBanner extends StatelessWidget {
-  const _PreferenceConflictBanner({
-    required this.failure,
-    required this.showVerifyContactShortcut,
-  });
+  const _PreferenceConflictBanner({required this.failure, required this.showVerifyContactShortcut});
 
   final NotificationsFailure failure;
   final bool showVerifyContactShortcut;
@@ -466,7 +458,9 @@ class _PreferenceConflictBanner extends StatelessWidget {
     final colors = AppColors.of(context);
     final isWarning = failure.isWhatsappNotVerified || failure.isConsentRequired;
     final accent = isWarning ? colors.warning : colors.error;
-    final bg = (isWarning ? colors.warningContainer : colors.errorContainer).withValues(alpha: 0.45);
+    final bg = (isWarning ? colors.warningContainer : colors.errorContainer).withValues(
+      alpha: 0.45,
+    );
     final message = switch (failure.code) {
       NotificationErrorCodes.whatsappNotVerified =>
         'Tu número de WhatsApp aún no está verificado. Verifica tu teléfono con el código de '
@@ -502,7 +496,7 @@ class _PreferenceConflictBanner extends StatelessWidget {
             AppDimensions.gap8,
             ShadButton.outline(
               size: ShadButtonSize.sm,
-              onPressed: () => context.push('/profile/patient'),
+              onPressed: () => context.push('/profile/patient/datos'),
               child: const Text('Ir a verificar mi WhatsApp'),
             ),
           ],
