@@ -1,51 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
-import '../../../../core/network/idempotency_key.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_card.dart';
-import '../../../../shared/widgets/status_badge.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
-import '../../../organizations/presentation/cubits/organizations_cubit.dart';
-import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../domain/directory_models.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/directory_repository.dart';
-import '../components/patient_dialogs.dart'
-    show activeOrganizationId, documentTypes, toast;
+import '../../infrastructure/patients_repository.dart';
+import '../components/join_request_sheets.dart';
+import '../components/patient_dialogs.dart';
 
-/// Bandeja de solicitudes de alta de pacientes de la organización activa
-/// (HU-008d, AP-143, AP-145, AP-146). Gated estrictamente por `patients.write`.
+/// Solicitudes de alta de pacientes de la organización activa (HU-008d, AP-143, AP-145,
+/// AP-146). Sólo con `patients.write`.
+///
+/// Subpantalla que vuelve a Pacientes. Una tarjeta por solicitud con quién la pide, cuándo,
+/// los datos que trajo y su motivo; «Rechazar» y «Aprobar» del mismo tamaño. Aprobar y
+/// rechazar van en hojas.
 class PatientJoinRequestsPage extends StatefulWidget {
-  const PatientJoinRequestsPage({super.key});
+  const PatientJoinRequestsPage({super.key, this.now});
+
+  /// Para pruebas: la hora «actual».
+  final DateTime Function()? now;
 
   @override
-  State<PatientJoinRequestsPage> createState() =>
-      _PatientJoinRequestsPageState();
+  State<PatientJoinRequestsPage> createState() => _PatientJoinRequestsPageState();
 }
 
 class _PatientJoinRequestsPageState extends State<PatientJoinRequestsPage> {
   final _repo = serviceLocator<DirectoryRepository>();
 
   String? _org;
+  bool _allowed = false;
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
   List<PatientJoinRequest> _requests = const [];
   String? _nextToken;
 
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
+
   @override
   void initState() {
     super.initState();
     _org = activeOrganizationId(context);
-    if (_org != null && _canWritePatients()) {
+    _allowed = _canWritePatients();
+    if (_org != null && _allowed) {
       _load();
     } else {
       _loading = false;
@@ -83,7 +86,8 @@ class _PatientJoinRequestsPageState extends State<PatientJoinRequestsPage> {
       _loadingMore = false;
       switch (res) {
         case Success(value: final page):
-          _requests = append ? [..._requests, ...page.items] : page.items;
+          final items = page.items.where((r) => r.isPending).toList();
+          _requests = append ? [..._requests, ...items] : items;
           _nextToken = page.nextToken;
           _error = null;
         case FailureResult(failure: final f):
@@ -92,520 +96,327 @@ class _PatientJoinRequestsPageState extends State<PatientJoinRequestsPage> {
     });
   }
 
+  void _back() => context.canPop() ? context.pop() : context.go('/patients');
+
   Future<void> _approve(PatientJoinRequest req) async {
     final org = _org;
     if (org == null) return;
-
-    final existingIdCtrl = TextEditingController();
-    final docNumCtrl = TextEditingController(text: req.documentNumber ?? '');
-    String? docType = req.documentType;
-    var submitting = false;
-    String? dialogError;
-    List<DuplicateCandidate> candidates = const [];
-
-    final approved = await showShadDialog<ApproveJoinRequestResult>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final colors = AppColors.of(dialogContext);
-
-          Future<void> runApprove({String? selectedPatientId}) async {
-            final targetExistingId =
-                selectedPatientId ?? existingIdCtrl.text.trim();
-            if (docNumCtrl.text.trim().isNotEmpty &&
-                (docType == null || docType!.isEmpty)) {
-              setDialogState(
-                () => dialogError = 'Selecciona el tipo de documento.',
-              );
-              return;
-            }
-            setDialogState(() {
-              submitting = true;
-              dialogError = null;
-            });
-
-            final res = await _repo.approveJoinRequest(
-              org,
-              req.userId,
-              input: ApproveJoinRequestInput(
-                existingPatientId:
-                    targetExistingId.isEmpty ? null : targetExistingId,
-                documentType: docType,
-                documentNumber: docNumCtrl.text,
-              ),
-              idempotencyKey: IdempotencyKey.generate(),
-            );
-            if (!dialogContext.mounted) return;
-            switch (res) {
-              case Success(value: final result):
-                Navigator.of(dialogContext).pop(result);
-              case FailureResult(failure: final f):
-                final extra =
-                    f is PatientsFailure ? f.extra : const <String, dynamic>{};
-                final rawCandidates = (extra['duplicateCandidates'] ??
-                        extra['candidates']) as List<dynamic>? ??
-                    const [];
-                final parsed = rawCandidates
-                    .whereType<Map<String, dynamic>>()
-                    .map(DuplicateCandidate.fromJson)
-                    .toList();
-                setDialogState(() {
-                  submitting = false;
-                  dialogError = f.message;
-                  if (parsed.isNotEmpty) candidates = parsed;
-                });
-            }
-          }
-
-          return ShadDialog(
-            title: Text('Aprobar solicitud de ${req.fullName}'),
-            description: const Text(
-              'Al aprobar se creará un expediente nuevo o se asociará a uno '
-              'existente. La vinculación de la cuenta del usuario al expediente '
-              '(HU-008b) sigue siendo un paso separado tras verificar identidad.',
-            ),
-            actions: [
-              ShadButton.outline(
-                onPressed: submitting
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancelar'),
-              ),
-              ShadButton(
-                onPressed: submitting ? null : () => runApprove(),
-                child: Text(submitting ? 'Aprobando...' : 'Aprobar'),
-              ),
-            ],
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDimensions.gap8,
-                  Text(
-                    'Nacimiento: ${req.formattedBirthDate}',
-                    style: AppTypography.bodySmall(dialogContext)
-                        .copyWith(color: colors.textMuted),
-                  ),
-                  AppDimensions.gap12,
-                  ShadInput(
-                    controller: existingIdCtrl,
-                    placeholder: const Text(
-                      'ID de expediente existente (opcional, dejar vacío para crear)',
-                    ),
-                  ),
-                  AppDimensions.gap12,
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 140,
-                        child: ShadSelect<String>(
-                          initialValue: docType ?? '',
-                          options: [
-                            const ShadOption(value: '', child: Text('Documento')),
-                            for (final e in documentTypes.entries)
-                              ShadOption(value: e.key, child: Text(e.value)),
-                          ],
-                          selectedOptionBuilder: (context, v) => Text(
-                            v.isEmpty ? 'Documento' : documentTypes[v] ?? v,
-                          ),
-                          onChanged: (v) => setDialogState(
-                            () => docType = (v == null || v.isEmpty) ? null : v,
-                          ),
-                        ),
-                      ),
-                      AppDimensions.hGap8,
-                      Expanded(
-                        child: ShadInput(
-                          controller: docNumCtrl,
-                          placeholder: const Text('Número de documento (opcional)'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (dialogError != null) ...[
-                    AppDimensions.gap12,
-                    Text(
-                      dialogError!,
-                      style: AppTypography.bodySmall(dialogContext)
-                          .copyWith(color: colors.error),
-                    ),
-                  ],
-                  if (candidates.isNotEmpty) ...[
-                    AppDimensions.gap12,
-                    Text(
-                      'Posibles expedientes duplicados',
-                      style: AppTypography.labelLarge(dialogContext),
-                    ),
-                    AppDimensions.gap8,
-                    for (final c in candidates)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppDimensions.space8,
-                        ),
-                        child: AppCard(
-                          padding: const EdgeInsets.all(AppDimensions.space12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      c.fullName,
-                                      style: AppTypography.labelMedium(
-                                        dialogContext,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${formatDate(c.birthDate)} · ${c.reasons.join(', ')}',
-                                      style: AppTypography.bodySmall(
-                                        dialogContext,
-                                      ).copyWith(color: colors.textMuted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ShadButton.outline(
-                                size: ShadButtonSize.sm,
-                                onPressed: submitting
-                                    ? null
-                                    : () => runApprove(
-                                          selectedPatientId: c.patientId,
-                                        ),
-                                child: const Text('Usar éste'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    final result = await ApproveJoinRequestSheet.show(
+      context,
+      organizationId: org,
+      request: req,
+      directory: _repo,
+      patients: serviceLocator<PatientsRepository>(),
     );
-
-    existingIdCtrl.dispose();
-    docNumCtrl.dispose();
-
-    if (approved == null || !mounted) return;
-    await _showApprovalOutcome(approved);
-    await _load();
-  }
-
-  Future<void> _showApprovalOutcome(ApproveJoinRequestResult result) async {
-    await showShadDialog<void>(
-      context: context,
-      builder: (dialogContext) => ShadDialog(
-        title: const Text('Solicitud aprobada'),
-        description: Text(
-          'Se asoció el expediente ${result.patientId}. Recuerda que la '
-          'vinculación de la cuenta de usuario (HU-008b) se realiza aparte '
-          'desde la ficha del paciente tras verificar su identificación.',
-        ),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cerrar'),
-          ),
-          if (result.patientId.isNotEmpty)
-            ShadButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                context.go('/patients/${result.patientId}');
-              },
-              child: const Text('Abrir expediente'),
-            ),
-        ],
-        child: result.duplicateCandidates.isEmpty
-            ? const SizedBox.shrink()
-            : Padding(
-                padding: const EdgeInsets.only(top: AppDimensions.space12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Se detectaron posibles expedientes similares para revisar:',
-                      style: AppTypography.labelMedium(dialogContext),
-                    ),
-                    AppDimensions.gap8,
-                    for (final c in result.duplicateCandidates)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppDimensions.space4,
-                        ),
-                        child: Text(
-                          '• ${c.fullName} (${formatDate(c.birthDate)}) — ${c.reasons.join(', ')}',
-                          style: AppTypography.bodySmall(dialogContext),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-      ),
+    if (result == null || !mounted) return;
+    setState(() => _requests = _requests.where((r) => r.userId != req.userId).toList());
+    final similar = result.duplicateCandidates.length;
+    showUiToast(
+      context,
+      'Aprobaste a ${req.fullName}',
+      subtitle: similar == 0
+          ? 'Ya está en Pacientes.'
+          : 'Se parece a ${similar == 1 ? 'otra ficha' : '$similar fichas'}: revísalo en su ficha.',
+      icon: Icons.how_to_reg_outlined,
+      actionLabel: result.patientId.isEmpty ? null : 'Abrir ficha',
+      onTap: result.patientId.isEmpty ? null : () => context.push('/patients/${result.patientId}'),
     );
   }
 
   Future<void> _reject(PatientJoinRequest req) async {
     final org = _org;
     if (org == null) return;
-
-    final reasonCtrl = TextEditingController();
-    final reason = await showShadDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final len = reasonCtrl.text.trim().length;
-          final valid = len >= 5 && len <= 500;
-          return ShadDialog(
-            title: Text('Rechazar solicitud de ${req.fullName}'),
-            description: const Text(
-              'Indica el motivo del rechazo (entre 5 y 500 caracteres). '
-              'El solicitante podrá consultar este motivo.',
-            ),
-            actions: [
-              ShadButton.outline(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancelar'),
-              ),
-              ShadButton.destructive(
-                onPressed: valid
-                    ? () =>
-                        Navigator.of(dialogContext).pop(reasonCtrl.text.trim())
-                    : null,
-                child: const Text('Rechazar'),
-              ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppDimensions.space8,
-              ),
-              child: ShadInput(
-                controller: reasonCtrl,
-                placeholder: const Text('Motivo obligatorio (mín. 5 caracteres)'),
-                maxLines: 3,
-                maxLength: 500,
-                onChanged: (_) => setDialogState(() {}),
-              ),
-            ),
-          );
-        },
-      ),
+    final done = await RejectJoinRequestSheet.show(
+      context,
+      request: req,
+      reject: (reason) async {
+        final res = await _repo.rejectJoinRequest(org, req.userId, reason: reason);
+        return switch (res) {
+          Success() => null,
+          FailureResult(failure: final f) => f.message,
+        };
+      },
     );
-    reasonCtrl.dispose();
-    if (reason == null || !mounted) return;
-
-    final res = await _repo.rejectJoinRequest(org, req.userId, reason: reason);
-    if (!mounted) return;
-    switch (res) {
-      case Success():
-        toast(context, 'Solicitud rechazada.');
-        await _load();
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
+    if (done != true || !mounted) return;
+    setState(() => _requests = _requests.where((r) => r.userId != req.userId).toList());
+    showUiToast(
+      context,
+      'Rechazaste la solicitud de ${req.fullName}',
+      subtitle: 'Le avisamos con tu motivo.',
+      icon: Icons.close_rounded,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return BlocListener<OrganizationsCubit, OrganizationsState>(
-      listenWhen: (a, b) => b is ActiveOrganizationLoaded,
-      listener: (context, state) {
-        final next = activeOrganizationId(context);
-        if (next != null && next != _org) {
-          setState(() => _org = next);
-          if (_canWritePatients()) _load();
-        }
-      },
-      child: Padding(
-        padding: AppDimensions.paddingPage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go('/patients'),
-                ),
-                AppDimensions.hGap8,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Solicitudes de alta de pacientes',
-                        style: AppTypography.heading2(context),
-                      ),
-                      Text(
-                        'Revisa solicitudes recibidas desde el directorio público.',
-                        style: AppTypography.bodySmall(context)
-                            .copyWith(color: colors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                ShadButton.outline(
-                  size: ShadButtonSize.sm,
-                  leading: const Icon(LucideIcons.refreshCw, size: 14),
-                  onPressed: _canWritePatients() ? () => _load() : null,
-                  child: const Text('Actualizar'),
-                ),
-              ],
+    final wide = context.uiWide;
+    final pad = context.uiPagePad;
+    final count = _requests.length;
+    final subtitle = !_allowed || _org == null
+        ? null
+        : (_loading || count == 0)
+        ? 'Llegan desde el directorio de clínicas'
+        : '$count${_nextToken != null ? '+' : ''} por revisar · llegan desde el directorio de clínicas';
+    return RefreshIndicator(
+      onRefresh: () => _allowed ? _load() : Future.value(),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 40),
+        children: [
+          UiSubpageHeader(
+            title: 'Solicitudes de alta',
+            subtitle: subtitle,
+            backLabel: 'Pacientes',
+            onBack: _back,
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, wide ? 20 : 8, pad, 0),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 980 : double.infinity),
+                child: _body(wide),
+              ),
             ),
-            AppDimensions.gap16,
-            Expanded(child: _buildBody(context)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
-    final colors = AppColors.of(context);
+  Widget _body(bool wide) {
+    final ui = context.ui;
     if (_org == null) {
-      return const Center(child: Text('Selecciona una organización activa.'));
-    }
-    if (!_canWritePatients()) {
-      return const Center(
-        child: Text(
-          'No cuentas con permiso (patients.write) para gestionar solicitudes de alta.',
-          textAlign: TextAlign.center,
-        ),
+      return const UiEmptyState(
+        icon: Icons.apartment_rounded,
+        title: 'Elige una clínica',
+        body: 'Las solicitudes se ven por clínica.',
       );
     }
-    if (_loading && _requests.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+    if (!_allowed) {
+      return const UiEmptyState(
+        icon: Icons.lock_outline_rounded,
+        title: 'No puedes revisar solicitudes de alta',
+        body:
+            'Se necesita el permiso para registrar pacientes. Pídeselo a la titular de la '
+            'clínica en Equipo.',
+      );
+    }
+    if (_loading) {
+      return Column(
+        children: [
+          for (var i = 0; i < 2; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: SizedBox(height: 210, child: UiShimmer(radius: 22, repeat: true)),
+            ),
+        ],
+      );
     }
     if (_error != null && _requests.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, style: TextStyle(color: colors.error)),
-            AppDimensions.gap12,
-            ShadButton.outline(
-              onPressed: _load,
-              child: const Text('Reintentar'),
-            ),
-          ],
+      return UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos cargar las solicitudes',
+        body: _error,
+        action: UiButton(
+          label: 'Reintentar',
+          size: UiButtonSize.sm,
+          variant: UiButtonVariant.secondary,
+          onPressed: _load,
         ),
       );
     }
     if (_requests.isEmpty) {
-      return Center(
-        child: Text(
-          'No hay solicitudes de alta pendientes en esta organización.',
-          style: AppTypography.bodyMedium(context)
-              .copyWith(color: colors.textMuted),
-        ),
+      return const UiEmptyState(
+        icon: Icons.inbox_outlined,
+        title: 'No hay solicitudes por revisar',
+        body: 'Cuando alguien pida atenderse aquí desde el directorio, aparecerá en esta lista.',
       );
     }
-
-    return ListView.separated(
-      itemCount: _requests.length + (_nextToken != null ? 1 : 0),
-      separatorBuilder: (_, _) => AppDimensions.gap12,
-      itemBuilder: (context, index) {
-        if (index == _requests.length) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppDimensions.space8),
-              child: ShadButton.outline(
-                onPressed: _loadingMore ? null : () => _load(append: true),
-                child: Text(_loadingMore ? 'Cargando...' : 'Cargar más'),
+    final cards = [
+      for (final r in _requests)
+        _RequestCard(
+          request: r,
+          now: _now,
+          onApprove: () => _approve(r),
+          onReject: () => _reject(r),
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide)
+          for (var i = 0; i < cards.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cards[i]),
+                  const SizedBox(width: 16),
+                  Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
+                ],
+              ),
+            )
+        else
+          for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+        if (_nextToken != null)
+          Center(
+            child: UiButton(
+              label: 'Cargar más',
+              variant: UiButtonVariant.secondary,
+              loading: _loadingMore,
+              onPressed: () => _load(append: true),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.verified_user_outlined, size: 15, color: ui.colors.textTertiary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Aprobar crea su ficha o usa la que ya tiene, pero no le da acceso a su '
+                'expediente: eso se hace desde su ficha con «Vincular cuenta», después de '
+                'verificar su identificación.',
+                style: ui.text.meta,
               ),
             ),
-          );
-        }
+          ],
+        ),
+      ],
+    );
+  }
+}
 
-        final req = _requests[index];
-        return AppCard(
-          child: Column(
+/// «Hoy a las 09:12», «Ayer a las 18:40» o «12 dic».
+String requestedLabel(DateTime at, DateTime now) {
+  final l = at.toLocal();
+  final time = '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(l.year, l.month, l.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'hoy a las $time';
+  if (diff == 1) return 'ayer a las $time';
+  final label = birthLabel(l);
+  return 'el ${l.year == now.year ? label.substring(0, label.lastIndexOf(' ')) : label}';
+}
+
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({
+    required this.request,
+    required this.now,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final PatientJoinRequest request;
+  final DateTime now;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final r = request;
+    final birth = DateTime.tryParse(r.birthDate);
+    final data = [
+      if (r.formattedDocument case final d?) (Icons.badge_outlined, d),
+      if (r.phone?.trim().isNotEmpty ?? false) (Icons.phone_outlined, r.phone!.trim()),
+      if (r.email?.trim().isNotEmpty ?? false) (Icons.mail_outline_rounded, r.email!.trim()),
+    ];
+    final motive = r.reason?.trim();
+    return UiCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      req.fullName,
-                      style: AppTypography.labelLarge(context),
-                    ),
-                  ),
-                  StatusBadge(
-                    label: joinRequestStatusLabel(req.status),
-                    type: req.isPending
-                        ? StatusType.warning
-                        : StatusType.neutral,
-                  ),
-                ],
-              ),
-              AppDimensions.gap8,
-              Wrap(
-                spacing: AppDimensions.space16,
-                runSpacing: AppDimensions.space4,
-                children: [
-                  Text(
-                    'Nacimiento: ${req.formattedBirthDate}',
-                    style: AppTypography.bodySmall(context)
-                        .copyWith(color: colors.textMuted),
-                  ),
-                  if (req.formattedDocument != null)
-                    Text(
-                      'Documento: ${req.formattedDocument}',
-                      style: AppTypography.bodySmall(context)
-                          .copyWith(color: colors.textMuted),
-                    ),
-                  if (req.phone != null && req.phone!.isNotEmpty)
-                    Text(
-                      'Teléfono: ${req.phone}',
-                      style: AppTypography.bodySmall(context)
-                          .copyWith(color: colors.textMuted),
-                    ),
-                  if (req.email != null && req.email!.isNotEmpty)
-                    Text(
-                      'Correo: ${req.email}',
-                      style: AppTypography.bodySmall(context)
-                          .copyWith(color: colors.textMuted),
-                    ),
-                ],
-              ),
-              if (req.reason != null && req.reason!.isNotEmpty) ...[
-                AppDimensions.gap8,
-                Text(
-                  'Motivo: ${req.reason}',
-                  style: AppTypography.bodySmall(context),
-                ),
-              ],
-              if (req.isPending) ...[
-                AppDimensions.gap12,
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+              UiAvatar(name: r.fullName, tone: UiTone.info),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShadButton.outline(
-                      size: ShadButtonSize.sm,
-                      onPressed: () => _reject(req),
-                      child: const Text('Rechazar'),
-                    ),
-                    AppDimensions.hGap8,
-                    ShadButton(
-                      size: ShadButtonSize.sm,
-                      onPressed: () => _approve(req),
-                      child: const Text('Aprobar'),
-                    ),
+                    Text(r.fullName, style: ui.text.item),
+                    const SizedBox(height: 2),
+                    Text(birth == null ? r.birthDate : bornLabel(birth), style: ui.text.support),
+                    if (r.createdAt != null)
+                      Text(
+                        'Pidió el alta ${requestedLabel(r.createdAt!, now)}',
+                        style: ui.text.meta,
+                      ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
-        );
-      },
+          if (data.isNotEmpty || (motive?.isNotEmpty ?? false))
+            Padding(
+              padding: const EdgeInsets.only(left: 52, top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (icon, text) in data)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 15, color: ui.colors.textSecondary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: ui.text.support.copyWith(color: ui.colors.text),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (motive?.isNotEmpty ?? false)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: ui.colors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '«$motive»',
+                        style: ui.text.support.copyWith(color: ui.colors.text),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: UiButton(
+                  label: 'Rechazar',
+                  variant: UiButtonVariant.secondary,
+                  expand: true,
+                  onPressed: onReject,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: UiButton(
+                  label: 'Aprobar',
+                  icon: Icons.check_rounded,
+                  expand: true,
+                  onPressed: onApprove,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

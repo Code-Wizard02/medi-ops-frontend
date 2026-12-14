@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart' show ShadButton, ShadDialog, ShadInput, showShadDialog;
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/domain/entities/paginated_list.dart';
@@ -21,6 +20,8 @@ import '../../../scheduling/presentation/components/patient_appointments_section
 import '../../../scheduling/presentation/pages/agenda_page.dart' show StaffScope;
 import '../../../telemedicine/presentation/components/patient_referrals_section.dart';
 import '../../domain/patient_models.dart';
+import '../components/edit_patient_sheet.dart';
+import '../components/guardian_sheets.dart';
 import '../components/patient_dialogs.dart';
 import '../cubits/patient_record_cubit.dart';
 
@@ -172,6 +173,10 @@ class _DetailViewState extends State<_DetailView> {
   /// Sube al cambiar algo desde el encabezado, para que la pestaña vuelva a cargar.
   int _rev = 0;
 
+  /// El representante recién agregado: se marca «Nuevo» y la ficha baja hasta él.
+  String? _newGuardianEmail;
+  final _guardiansKey = GlobalKey();
+
   PatientRecordCubit get _cubit => context.read<PatientRecordCubit>();
   String get _org => _cubit.organizationId;
   String get _pid => _cubit.patientId;
@@ -251,6 +256,46 @@ class _DetailViewState extends State<_DetailView> {
   }
 
   /* ── acciones del encabezado ── */
+
+  // HU-012
+  Future<void> _addGuardian(PatientRecord r) async {
+    final cubit = _cubit;
+    final body = await GuardianSheet.show(context, patientName: r.patient.fullName);
+    if (body == null || !mounted) return;
+    final email = body['guardianEmail'] as String;
+    final error = await cubit.run(
+      (repo) => repo.addGuardian(cubit.organizationId, cubit.patientId, body),
+    );
+    if (!mounted) return;
+    if (error != null) {
+      toast(context, error, error: true);
+      return;
+    }
+    final added = cubit.state.record?.guardians
+        .where((g) => g.guardianEmail.toLowerCase() == email.toLowerCase())
+        .firstOrNull;
+    setState(() {
+      _newGuardianEmail = email;
+      _tab = _Tab.datos;
+    });
+    showUiToast(
+      context,
+      'Agregaste a ${added?.guardianName ?? email}',
+      subtitle: 'Está en Representantes.',
+      icon: Icons.how_to_reg_outlined,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _guardiansKey.currentContext;
+      if (target != null && target.mounted) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          alignment: 0.1,
+        );
+      }
+    });
+  }
 
   Future<void> _after(
     bool changed,
@@ -377,7 +422,7 @@ class _DetailViewState extends State<_DetailView> {
           'Representante',
           'Agregar representante',
           Icons.person_add_alt_outlined,
-          () => _addGuardian(context),
+          () => _addGuardian(r),
         ),
     ];
   }
@@ -388,7 +433,7 @@ class _DetailViewState extends State<_DetailView> {
       builder: (context, state) {
         final record = state.record;
         if (state.loading || (record != null && !_clinicalLoaded)) {
-          return const Center(child: CircularProgressIndicator());
+          return _DetailSkeleton(backLabel: widget.backLabel, onBack: _back);
         }
         if (record == null) return _NotFound(failure: state.failure, onBack: _back);
         final p = _perms(record);
@@ -470,11 +515,20 @@ class _DetailViewState extends State<_DetailView> {
         box(
           UiNotice(
             tone: UiTone.warning,
-            icon: Icons.link_off_rounded,
-            title: 'Asociación inactiva',
+            icon: Icons.block_rounded,
+            title: 'La asociación está desactivada',
             body:
-                'La asociación con esta clínica está inactiva'
-                '${e.reason != null ? ' (${e.reason})' : ''}. No admite cambios hasta reactivarla.',
+                '${e.reason?.trim().isNotEmpty == true ? 'Motivo: «${e.reason!.trim()}». ' : ''}'
+                'No puede agendar aquí. Mientras tanto no se cambian sus datos ni sus '
+                'representantes.',
+            action: record.can(PatientCaps.manage)
+                ? UiButton(
+                    label: 'Reactivar',
+                    icon: Icons.restart_alt_rounded,
+                    size: UiButtonSize.sm,
+                    onPressed: () => _reactivate(context, record),
+                  )
+                : null,
           ),
         ),
       if (p.isDoctor && !(p.hasAccess && !p.readOnly))
@@ -653,7 +707,14 @@ class _DetailViewState extends State<_DetailView> {
           ),
         );
       case _Tab.datos:
-        return _DataSections(record: record, editable: true, columns: wide);
+        return _DataSections(
+          record: record,
+          editable: true,
+          columns: wide,
+          onAddGuardian: () => _addGuardian(record),
+          newGuardianEmail: _newGuardianEmail,
+          guardiansKey: _guardiansKey,
+        );
       case _Tab.accesos:
         return narrow(
           AuthorityAccessPanel(
@@ -682,6 +743,91 @@ Widget _stack(List<Widget> children) => Column(
     for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 24), c],
   ],
 );
+
+/// Mientras carga: el mismo encabezado y las secciones con su forma, para que nada salte al
+/// llegar los datos (antes había spinners que aparecían y desaparecían).
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton({required this.backLabel, required this.onBack});
+
+  final String backLabel;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final pad = context.uiPagePad;
+    Widget block(double h, {double? w, double r = 16}) => SizedBox(
+      height: h,
+      width: w,
+      child: UiShimmer(radius: r, repeat: true),
+    );
+    Widget section(String title, double h) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: ui.text.section),
+        const SizedBox(height: 12),
+        block(h, r: 22),
+      ],
+    );
+    final left = section('Datos administrativos', 300);
+    final right = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section('Representantes', 96),
+        const SizedBox(height: 24),
+        section('Asociación con la clínica', 110),
+      ],
+    );
+    return Semantics(
+      label: 'Cargando la ficha',
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pad, wide ? 10 : 4, pad, 40),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: UiBackButton(onBack: onBack, label: backLabel),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: wide ? 68 : 56,
+                child: const UiShimmer(radius: 40, repeat: true),
+              ),
+              SizedBox(width: wide ? 18 : 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    block(22, w: 220, r: 11),
+                    const SizedBox(height: 8),
+                    block(14, w: 160, r: 7),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: left),
+                const SizedBox(width: 28),
+                Expanded(child: right),
+              ],
+            )
+          else ...[
+            left,
+            const SizedBox(height: 24),
+            right,
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 class _NotFound extends StatelessWidget {
   const _NotFound({required this.failure, required this.onBack});
@@ -975,22 +1121,30 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
 
 /* ───────────── Datos ───────────── */
 
-Future<void> _act(
+/// Corre una acción de la ficha (que la vuelve a cargar) y avisa cómo salió.
+Future<bool> _act(
   BuildContext context,
   Future<AppResult<Object?>> Function(dynamic repo) action, {
   required String ok,
+  String? detail,
+  IconData icon = Icons.check_rounded,
 }) async {
   final cubit = context.read<PatientRecordCubit>();
   final error = await cubit.run((repo) => action(repo));
-  if (!context.mounted) return;
-  toast(context, error ?? ok, error: error != null);
+  if (!context.mounted) return false;
+  if (error != null) {
+    toast(context, error, error: true);
+    return false;
+  }
+  showUiToast(context, ok, subtitle: detail, icon: icon);
+  return true;
 }
 
 // HU-011
 Future<void> _editPatient(BuildContext context, PatientRecord record) async {
   final cubit = context.read<PatientRecordCubit>();
   final p = record.patient;
-  final result = await EditPatientDialog.show(
+  final result = await EditPatientSheet.show(
     context,
     p,
     canEditLegal: record.can(PatientCaps.manage),
@@ -1007,19 +1161,8 @@ Future<void> _editPatient(BuildContext context, PatientRecord record) async {
       changes,
       reason: reason,
     ),
-    ok: 'Ficha actualizada.',
-  );
-}
-
-// HU-012
-Future<void> _addGuardian(BuildContext context) async {
-  final cubit = context.read<PatientRecordCubit>();
-  final body = await GuardianFormDialog.show(context);
-  if (body == null || !context.mounted) return;
-  await _act(
-    context,
-    (repo) => cubit.repository.addGuardian(cubit.organizationId, cubit.patientId, body),
-    ok: 'Representante agregado.',
+    ok: 'Guardaste los datos de ${changes['fullName'] ?? p.fullName}',
+    detail: 'Ficha versión ${p.version + 1}.',
   );
 }
 
@@ -1030,22 +1173,43 @@ String? _phone(String? t) {
 }
 
 /// Datos administrativos y representantes; con [editable], también la asociación, la
-/// cuenta y los duplicados, cada uno con lo que el permiso deja hacer.
+/// cuenta y las fichas parecidas, cada uno con lo que el permiso deja hacer.
 class _DataSections extends StatelessWidget {
-  const _DataSections({required this.record, required this.editable, this.columns = false});
+  const _DataSections({
+    required this.record,
+    required this.editable,
+    this.columns = false,
+    this.onAddGuardian,
+    this.newGuardianEmail,
+    this.guardiansKey,
+  });
 
   final PatientRecord record;
   final bool editable;
   final bool columns;
+  final VoidCallback? onAddGuardian;
+
+  /// El representante recién agregado, que se marca «Nuevo».
+  final String? newGuardianEmail;
+  final GlobalKey? guardiansKey;
 
   @override
   Widget build(BuildContext context) {
     final admin = _AdminSection(record: record, editable: editable);
     final rest = [
-      _GuardiansSection(record: record, editable: editable),
+      KeyedSubtree(
+        key: guardiansKey,
+        child: _GuardiansSection(
+          record: record,
+          editable: editable,
+          onAdd: onAddGuardian,
+          newEmail: newGuardianEmail,
+        ),
+      ),
       if (editable) _EnrollmentSection(record: record),
-      if (editable) _AccountSection(record: record),
-      if (editable && record.can(PatientCaps.manage)) _DuplicatesSection(record: record),
+      if (editable && record.enrollment.isActive) _AccountSection(record: record),
+      if (editable && record.enrollment.isActive && record.can(PatientCaps.manage))
+        _DuplicatesSection(record: record),
     ];
     if (columns) {
       return Row(
@@ -1150,10 +1314,17 @@ const _guardianStatus = {
 
 // HU-012, HU-012a
 class _GuardiansSection extends StatelessWidget {
-  const _GuardiansSection({required this.record, required this.editable});
+  const _GuardiansSection({
+    required this.record,
+    required this.editable,
+    this.onAdd,
+    this.newEmail,
+  });
 
   final PatientRecord record;
   final bool editable;
+  final VoidCallback? onAdd;
+  final String? newEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -1161,13 +1332,13 @@ class _GuardiansSection extends StatelessWidget {
     return UiSection(
       title: 'Representantes',
       bare: record.guardians.isNotEmpty,
-      action: canWrite
+      action: canWrite && onAdd != null
           ? UiButton(
               label: 'Agregar',
               icon: Icons.person_add_alt_outlined,
               variant: UiButtonVariant.text,
               size: UiButtonSize.sm,
-              onPressed: () => _addGuardian(context),
+              onPressed: onAdd,
             )
           : null,
       child: record.guardians.isEmpty
@@ -1178,7 +1349,15 @@ class _GuardiansSection extends StatelessWidget {
           : UiItemList(
               children: [
                 for (final g in record.guardians)
-                  _GuardianItem(guardian: g, canWrite: canWrite, editable: editable),
+                  _GuardianItem(
+                    guardian: g,
+                    patientName: record.patient.fullName,
+                    canWrite: canWrite,
+                    editable: editable,
+                    isNew:
+                        newEmail != null &&
+                        g.guardianEmail.toLowerCase() == newEmail!.toLowerCase(),
+                  ),
               ],
             ),
     );
@@ -1186,15 +1365,55 @@ class _GuardiansSection extends StatelessWidget {
 }
 
 class _GuardianItem extends StatelessWidget {
-  const _GuardianItem({required this.guardian, required this.canWrite, required this.editable});
+  const _GuardianItem({
+    required this.guardian,
+    required this.patientName,
+    required this.canWrite,
+    required this.editable,
+    required this.isNew,
+  });
 
   final Guardian guardian;
+  final String patientName;
   final bool canWrite;
   final bool editable;
+  final bool isNew;
+
+  Future<void> _history(BuildContext context) async {
+    final cubit = context.read<PatientRecordCubit>();
+    final result = await cubit.repository.guardianHistory(
+      cubit.organizationId,
+      cubit.patientId,
+      guardian.guardianUserId,
+    );
+    if (!context.mounted) return;
+    switch (result) {
+      case Success(value: final events):
+        await showGuardianHistory(context, guardian, events);
+      case FailureResult(failure: final f):
+        toast(context, f.message, error: true);
+    }
+  }
+
+  Future<void> _adjust(BuildContext context) async {
+    final cubit = context.read<PatientRecordCubit>();
+    final body = await GuardianSheet.show(context, current: guardian, patientName: patientName);
+    if (body == null || !context.mounted) return;
+    await _act(
+      context,
+      (repo) => cubit.repository.updateGuardian(
+        cubit.organizationId,
+        cubit.patientId,
+        guardian.guardianUserId,
+        body,
+      ),
+      ok: 'Guardaste la representación de ${guardian.guardianName}',
+      detail: 'El cambio quedó en su historial.',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<PatientRecordCubit>();
     final g = guardian;
     final (label, tone) = _guardianStatus[g.status] ?? (g.status, UiTone.neutral);
     final granted = [
@@ -1210,54 +1429,57 @@ class _GuardianItem extends StatelessWidget {
       meta: granted.isEmpty
           ? 'Sin permisos habilitados'
           : '${g.status == 'ACTIVE' ? 'Puede' : 'Al activarse podrá'}: ${granted.join(', ')}',
-      trailing: UiStatusChip(label, tone: tone),
+      trailing: isNew
+          ? const UiStatusChip('Nuevo', tone: UiTone.brand)
+          : UiStatusChip(label, tone: tone),
       footer: editable
           ? [
-              UiButton(
-                label: 'Historial',
-                icon: Icons.history_rounded,
-                variant: UiButtonVariant.text,
-                size: UiButtonSize.sm,
-                onPressed: () async {
-                  final result = await cubit.repository.guardianHistory(
-                    cubit.organizationId,
-                    cubit.patientId,
-                    g.guardianUserId,
-                  );
-                  if (!context.mounted) return;
-                  switch (result) {
-                    case Success(value: final events):
-                      await showGuardianHistory(context, events);
-                    case FailureResult(failure: final f):
-                      toast(context, f.message, error: true);
-                  }
-                },
-              ),
               if (canWrite)
                 UiButton(
                   label: 'Ajustar',
                   icon: Icons.tune_rounded,
                   variant: UiButtonVariant.secondary,
                   size: UiButtonSize.sm,
-                  onPressed: () async {
-                    final body = await GuardianFormDialog.show(context, current: g);
-                    if (body == null || !context.mounted) return;
-                    await _act(
-                      context,
-                      (repo) => cubit.repository.updateGuardian(
-                        cubit.organizationId,
-                        cubit.patientId,
-                        g.guardianUserId,
-                        body,
-                      ),
-                      ok: 'Representación actualizada.',
-                    );
-                  },
+                  onPressed: () => _adjust(context),
                 ),
+              UiButton(
+                label: 'Historial',
+                icon: Icons.history_rounded,
+                variant: UiButtonVariant.text,
+                size: UiButtonSize.sm,
+                onPressed: () => _history(context),
+              ),
             ]
           : const [],
     );
   }
+}
+
+/// Reactivar la asociación (HU-011b): pide el motivo.
+Future<void> _reactivate(BuildContext context, PatientRecord record) async {
+  final cubit = context.read<PatientRecordCubit>();
+  final reason = await askReason(
+    context,
+    title: '¿Reactivar la asociación de ${record.patient.fullName}?',
+    body: 'Podrá volver a agendar y recibir atención en la clínica.',
+    icon: Icons.restart_alt_rounded,
+    confirm: 'Reactivar',
+    keep: 'Mantener inactiva',
+    help: 'Al menos 3 letras. Queda en la ficha.',
+  );
+  if (reason == null || !context.mounted) return;
+  await _act(
+    context,
+    (repo) => cubit.repository.setEnrollmentStatus(
+      cubit.organizationId,
+      cubit.patientId,
+      'ACTIVE',
+      reason,
+    ),
+    ok: 'Reactivaste la asociación',
+    detail: 'Ya puede agendar en la clínica.',
+    icon: Icons.restart_alt_rounded,
+  );
 }
 
 // HU-011b
@@ -1266,11 +1488,40 @@ class _EnrollmentSection extends StatelessWidget {
 
   final PatientRecord record;
 
+  Future<void> _deactivate(BuildContext context) async {
+    final cubit = context.read<PatientRecordCubit>();
+    final reason = await askReason(
+      context,
+      title: '¿Desactivar la asociación de ${record.patient.fullName}?',
+      body:
+          'Ya no podrá agendar ni recibir atención en la clínica. Su ficha y sus citas se '
+          'conservan, y puedes reactivarla cuando quieras.',
+      icon: Icons.block_rounded,
+      danger: true,
+      confirm: 'Desactivar asociación',
+      keep: 'Mantener activa',
+      help: 'Al menos 3 letras. Queda en la ficha.',
+    );
+    if (reason == null || !context.mounted) return;
+    await _act(
+      context,
+      (repo) => cubit.repository.setEnrollmentStatus(
+        cubit.organizationId,
+        cubit.patientId,
+        'INACTIVE',
+        reason,
+      ),
+      ok: 'Desactivaste la asociación',
+      detail: 'Su ficha y sus citas se conservan.',
+      icon: Icons.block_rounded,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = record.enrollment;
-    final cubit = context.read<PatientRecordCubit>();
     final since = e.createdAt != null ? ' desde el ${formatDate(e.createdAt!.toLocal())}' : '';
+    final reason = e.reason?.trim();
     return UiSection(
       title: 'Asociación con la clínica',
       bare: true,
@@ -1279,37 +1530,16 @@ class _EnrollmentSection extends StatelessWidget {
           UiListItem(
             title: e.isActive ? 'Activa$since' : 'Inactiva',
             detail: e.isActive
-                ? 'El paciente puede agendar y recibir atención en esta clínica.'
-                : 'Motivo: ${e.reason ?? 'sin motivo registrado'}',
-            footer: record.can(PatientCaps.manage)
+                ? 'Puede agendar y recibir atención en esta clínica.'
+                : '${reason == null || reason.isEmpty ? '' : 'Motivo: «$reason». '}Su ficha y sus '
+                      'citas se conservan.',
+            footer: e.isActive && record.can(PatientCaps.manage)
                 ? [
                     UiButton(
-                      label: e.isActive ? 'Desactivar asociación' : 'Reactivar asociación',
+                      label: 'Desactivar asociación',
                       variant: UiButtonVariant.secondary,
                       size: UiButtonSize.sm,
-                      onPressed: () async {
-                        final reason = await askReason(
-                          context,
-                          title: e.isActive ? 'Desactivar asociación' : 'Reactivar asociación',
-                          description: e.isActive
-                              ? 'Sólo afecta a esta clínica. No borra historial; impide nuevas '
-                                    'operaciones.'
-                              : 'Reutiliza la misma asociación.',
-                          confirm: e.isActive ? 'Desactivar' : 'Reactivar',
-                          destructive: e.isActive,
-                        );
-                        if (reason == null || !context.mounted) return;
-                        await _act(
-                          context,
-                          (repo) => cubit.repository.setEnrollmentStatus(
-                            cubit.organizationId,
-                            cubit.patientId,
-                            e.isActive ? 'INACTIVE' : 'ACTIVE',
-                            reason,
-                          ),
-                          ok: e.isActive ? 'Asociación desactivada.' : 'Asociación reactivada.',
-                        );
-                      },
+                      onPressed: () => _deactivate(context),
                     ),
                   ]
                 : const [],
@@ -1328,39 +1558,20 @@ class _AccountSection extends StatelessWidget {
 
   Future<void> _link(BuildContext context) async {
     final cubit = context.read<PatientRecordCubit>();
-    final controller = TextEditingController();
-    final email = await showShadDialog<String>(
+    final email = await showUiSheet<String>(
       context: context,
-      builder: (dialogContext) => ShadDialog(
-        title: const Text('Vincular cuenta del paciente'),
-        description: const Text(
-          'Hazlo sólo después de verificar su identificación en persona. Conocer el correo '
-          'no basta para reclamar un expediente.',
-        ),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ShadButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Vincular'),
-          ),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: ShadInput(
-            controller: controller,
-            placeholder: const Text('Correo de la cuenta MediOps del paciente'),
-          ),
-        ),
-      ),
+      isScrollControlled: true,
+      useRootNavigator: true,
+      desktopPlacement: UiSheetPlacement.side,
+      builder: (_) => _LinkAccountSheet(patientName: record.patient.fullName),
     );
-    if (email == null || email.isEmpty || !context.mounted) return;
+    if (email == null || !context.mounted) return;
     await _act(
       context,
       (repo) => cubit.repository.linkAccount(cubit.organizationId, cubit.patientId, email),
-      ok: 'Cuenta vinculada: el paciente ya ve su expediente.',
+      ok: 'Vinculaste su cuenta',
+      detail: 'Ya ve sus citas y su expediente en la app.',
+      icon: Icons.link_rounded,
     );
   }
 
@@ -1368,23 +1579,26 @@ class _AccountSection extends StatelessWidget {
     final cubit = context.read<PatientRecordCubit>();
     final reason = await askReason(
       context,
-      title: 'Desvincular cuenta',
-      description: 'Desvinculación excepcional. Queda auditada con su motivo.',
+      title: '¿Desvincular su cuenta?',
+      body: 'Dejará de ver su expediente en la app. Queda registrado con tu motivo.',
+      icon: Icons.link_off_rounded,
+      danger: true,
       confirm: 'Desvincular',
-      destructive: true,
+      keep: 'Mantener vinculada',
     );
     if (reason == null || !context.mounted) return;
     await _act(
       context,
       (repo) => cubit.repository.unlinkAccount(cubit.organizationId, cubit.patientId, reason),
-      ok: 'Cuenta desvinculada.',
+      ok: 'Desvinculaste su cuenta',
+      icon: Icons.link_off_rounded,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final linked = record.patient.hasLinkedAccount;
-    final canLink = record.can(PatientCaps.write) && record.enrollment.isActive && !linked;
+    final canLink = record.can(PatientCaps.write) && !linked;
     final canUnlink = record.can(PatientCaps.manage) && linked;
     return UiSection(
       title: 'Cuenta en la app',
@@ -1394,12 +1608,13 @@ class _AccountSection extends StatelessWidget {
           UiListItem(
             title: linked ? 'Vinculada' : 'Sin cuenta vinculada',
             detail: linked
-                ? 'El paciente consulta su expediente y actualiza su contacto.'
-                : 'Al vincularla, el paciente ve su expediente en la app.',
+                ? 'Ve sus citas y su expediente, y actualiza su contacto.'
+                : 'Vincúlala después de verificar su identificación en persona.',
             footer: [
               if (canLink)
                 UiButton(
                   label: 'Vincular cuenta',
+                  icon: Icons.link_rounded,
                   variant: UiButtonVariant.secondary,
                   size: UiButtonSize.sm,
                   onPressed: () => _link(context),
@@ -1407,11 +1622,84 @@ class _AccountSection extends StatelessWidget {
               if (canUnlink)
                 UiButton(
                   label: 'Desvincular',
-                  variant: UiButtonVariant.text,
+                  variant: UiButtonVariant.secondary,
                   size: UiButtonSize.sm,
                   onPressed: () => _unlink(context),
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinkAccountSheet extends StatefulWidget {
+  const _LinkAccountSheet({required this.patientName});
+
+  final String patientName;
+
+  @override
+  State<_LinkAccountSheet> createState() => _LinkAccountSheetState();
+}
+
+class _LinkAccountSheetState extends State<_LinkAccountSheet> {
+  final _email = TextEditingController();
+  bool _tried = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    setState(() => _tried = true);
+    if (emailError(_email.text, required: true) != null) return;
+    Navigator.of(context).pop(_email.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _tried ? emailError(_email.text, required: true) : null;
+    return UiSheet(
+      title: 'Vincular su cuenta',
+      subtitle: widget.patientName,
+      actions: [
+        UiButton(
+          label: 'Descartar',
+          variant: UiButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        UiButton(
+          label: 'Vincular',
+          icon: Icons.link_rounded,
+          reason: error != null ? 'Revisa el correo' : null,
+          onPressed: error != null ? null : _save,
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiField(
+            label: 'Correo de su cuenta en MediOps',
+            controller: _email,
+            required: true,
+            hint: 'nombre@correo.com',
+            error: error,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: 16),
+          const UiNotice(
+            tone: UiTone.warning,
+            icon: Icons.how_to_reg_outlined,
+            title: 'Antes, verifica su identificación en persona',
+            body:
+                'Al vincularla verá sus citas y su expediente. Saber el correo de alguien no '
+                'basta para dárselo.',
           ),
         ],
       ),
@@ -1433,13 +1721,6 @@ class _DuplicatesSectionState extends State<_DuplicatesSection> {
   List<DuplicateCandidate>? _candidates;
   bool _loading = false;
 
-  static const _reasons = {
-    'MISMO_NOMBRE': 'mismo nombre',
-    'MISMA_FECHA_NACIMIENTO': 'misma fecha de nacimiento',
-    'MISMO_TELEFONO': 'mismo teléfono',
-    'MISMO_CORREO': 'mismo correo',
-  };
-
   Future<void> _find() async {
     final cubit = context.read<PatientRecordCubit>();
     setState(() => _loading = true);
@@ -1449,7 +1730,7 @@ class _DuplicatesSectionState extends State<_DuplicatesSection> {
       _loading = false;
       _candidates = switch (result) {
         Success(value: final list) => list,
-        FailureResult() => const [],
+        FailureResult() => null,
       };
     });
     if (result case FailureResult(failure: final f)) toast(context, f.message, error: true);
@@ -1459,73 +1740,77 @@ class _DuplicatesSectionState extends State<_DuplicatesSection> {
     final cubit = context.read<PatientRecordCubit>();
     final reason = await askReason(
       context,
-      title: 'Consolidar en esta ficha',
-      description:
-          '«${c.fullName}» quedará consolidada en «${widget.record.patient.fullName}». '
-          'Se reasocian clínicas, representantes y cuenta. No se borra nada y no hay '
-          'deshacer desde la app.',
-      confirm: 'Consolidar',
-      destructive: true,
+      title: '¿Unir ${c.fullName} a esta ficha?',
+      body:
+          'Sus clínicas, representantes y cuenta pasan a esta ficha. No se borra nada, pero no '
+          'se puede deshacer.',
+      icon: Icons.merge_rounded,
+      confirm: 'Unir fichas',
+      keep: 'No unir',
+      help: 'Al menos 3 letras. Queda en las dos fichas.',
     );
     if (reason == null || !mounted) return;
-    await _act(
+    final ok = await _act(
       context,
       (repo) => cubit.repository.merge(cubit.organizationId, cubit.patientId, c.patientId, reason),
-      ok: 'Pacientes consolidados.',
+      ok: 'Uniste las fichas',
+      detail: '${c.fullName} ahora es parte de esta ficha.',
+      icon: Icons.merge_rounded,
     );
-    if (mounted) setState(() => _candidates = null);
+    if (ok && mounted) setState(() => _candidates = _candidates?.where((x) => x != c).toList());
   }
 
   @override
   Widget build(BuildContext context) {
-    final ui = context.ui;
     final candidates = _candidates;
     return UiSection(
-      title: 'Posibles duplicados',
-      bare: candidates != null && candidates.isNotEmpty,
+      title: 'Fichas parecidas',
+      bare: true,
       action: UiButton(
-        label: _loading ? 'Buscando…' : 'Buscar',
-        icon: Icons.search_rounded,
+        label: candidates == null ? 'Buscar' : 'Buscar de nuevo',
+        icon: Icons.manage_search_rounded,
         variant: UiButtonVariant.text,
         size: UiButtonSize.sm,
         loading: _loading,
         onPressed: _loading ? null : _find,
       ),
-      child: candidates == null || candidates.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                candidates == null
-                    ? 'Busca fichas parecidas. La consolidación nunca es automática.'
-                    : 'No hay fichas parecidas.',
-                style: ui.text.support,
-              ),
-            )
-          : UiItemList(
-              children: [
+      child: UiItemList(
+        children: candidates == null || candidates.isEmpty
+            ? [
+                UiListItem(
+                  title: candidates == null
+                      ? 'Busca si esta persona tiene otra ficha'
+                      : 'No encontramos fichas parecidas',
+                  detail:
+                      'Por nombre, fecha de nacimiento, teléfono o correo. Las fichas nunca se '
+                      'unen solas.',
+                ),
+              ]
+            : [
                 for (final c in candidates)
                   UiListItem(
+                    leading: UiAvatar(name: c.fullName, size: 36, tone: UiTone.neutral),
                     title: c.fullName,
-                    detail:
-                        '${formatDate(c.birthDate)} · '
-                        '${c.reasons.map((r) => _reasons[r] ?? r).join(', ')}',
+                    detail: bornLabel(c.birthDate),
+                    body: DuplicateReasons(c.reasons),
                     footer: [
                       UiButton(
-                        label: 'Ver',
-                        variant: UiButtonVariant.text,
+                        label: 'Abrir',
+                        variant: UiButtonVariant.secondary,
                         size: UiButtonSize.sm,
                         onPressed: () => context.push('/patients/${c.patientId}'),
                       ),
                       UiButton(
-                        label: 'Consolidar aquí',
-                        variant: UiButtonVariant.secondary,
+                        label: 'Unir a esta ficha',
+                        icon: Icons.merge_rounded,
+                        variant: UiButtonVariant.text,
                         size: UiButtonSize.sm,
                         onPressed: () => _merge(c),
                       ),
                     ],
                   ),
               ],
-            ),
+      ),
     );
   }
 }

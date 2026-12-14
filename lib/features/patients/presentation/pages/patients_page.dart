@@ -5,14 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/service_locator.dart';
+import '../../../../core/result/app_result.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../organizations/presentation/cubits/organizations_cubit.dart';
 import '../../../organizations/presentation/cubits/organizations_state.dart';
 import '../../domain/patient_models.dart';
+import '../../infrastructure/directory_repository.dart';
 import '../../infrastructure/patients_repository.dart';
 import '../components/patient_dialogs.dart';
+import '../components/register_patient_sheet.dart';
 import '../cubits/patients_list_cubit.dart';
 
 /// Lo que se escribió en el buscador, ya reconocido.
@@ -111,6 +114,11 @@ class _PatientsViewState extends State<_PatientsView> {
   /// Tipo elegido para un documento que no se reconoció.
   String? _docType;
 
+  /// Solicitudes de alta por revisar (null mientras no se sabe); [_pendingMore] si hay más
+  /// de una página.
+  int? _pending;
+  bool _pendingMore = false;
+
   static const _otherDocs = {'INE': 'INE', 'PASAPORTE': 'Pasaporte', 'RFC': 'RFC', 'OTRO': 'Otro'};
 
   @override
@@ -118,7 +126,35 @@ class _PatientsViewState extends State<_PatientsView> {
     super.initState();
     _org = activeOrganizationId(context);
     if (_org != null) context.read<PatientsListCubit>().load(_org!);
+    _loadPending();
   }
+
+  /// Cuántas solicitudes de alta esperan respuesta (sólo con `patients.write`).
+  Future<void> _loadPending() async {
+    final org = _org;
+    if (org == null || !_hasEffectiveCapability(PatientCaps.write)) return;
+    final result = await serviceLocator<DirectoryRepository>().listOrganizationJoinRequests(org);
+    if (!mounted || org != _org) return;
+    if (result case Success(value: final page)) {
+      setState(() {
+        _pending = page.items.where((r) => r.isPending).length;
+        _pendingMore = page.nextToken != null;
+      });
+    }
+  }
+
+  Future<void> _openRequests() async {
+    await context.push('/patients/join-requests');
+    if (!mounted) return;
+    _loadPending();
+    _search();
+  }
+
+  String get _pendingLabel => _pending == null
+      ? 'Personas que piden atenderse aquí'
+      : _pending == 0
+      ? 'Ninguna por revisar'
+      : '$_pending${_pendingMore ? '+' : ''} ${_pending == 1 && !_pendingMore ? 'espera' : 'esperan'} respuesta';
 
   @override
   void dispose() {
@@ -200,12 +236,21 @@ class _PatientsViewState extends State<_PatientsView> {
   Future<void> _register() async {
     final org = _org;
     if (org == null) return;
-    final patientId = await RegisterPatientDialog.show(
+    final outcome = await RegisterPatientSheet.show(
       context,
       org,
       serviceLocator<PatientsRepository>(),
     );
-    if (patientId != null && mounted) context.go('/patients/$patientId');
+    if (outcome == null || !mounted) return;
+    if (outcome.created) {
+      showUiToast(
+        context,
+        'Registraste a ${outcome.name}',
+        subtitle: 'Ya está en Pacientes.',
+        icon: Icons.how_to_reg_outlined,
+      );
+    }
+    context.go('/patients/${outcome.patientId}');
   }
 
   String? get _modeLabel => switch (_parsed) {
@@ -233,9 +278,12 @@ class _PatientsViewState extends State<_PatientsView> {
             _org = next;
             _parsed = const NameQuery('');
             _docType = null;
+            _pending = null;
+            _pendingMore = false;
           });
           _query.clear();
           context.read<PatientsListCubit>().load(next, query: '');
+          _loadPending();
         }
       },
       child: BlocBuilder<PatientsListCubit, PatientsListState>(
@@ -261,21 +309,44 @@ class _PatientsViewState extends State<_PatientsView> {
                       : '${active ? 'Activos' : 'Inactivos'} en $org',
                   titleSize: wide ? 28 : 24,
                   actions: [
-                    if (canRequests)
+                    if (canRequests && wide)
                       UiButton(
-                        label: 'Solicitudes',
+                        label: (_pending ?? 0) > 0
+                            ? 'Solicitudes · $_pending${_pendingMore ? '+' : ''}'
+                            : 'Solicitudes',
                         icon: Icons.inbox_outlined,
                         variant: UiButtonVariant.secondary,
-                        onPressed: () => context.push('/patients/join-requests'),
+                        onPressed: _openRequests,
                       ),
                     if (canWrite)
                       UiButton(
                         label: wide ? 'Registrar paciente' : 'Registrar',
                         icon: Icons.person_add_alt_rounded,
+                        size: wide ? UiButtonSize.md : UiButtonSize.sm,
                         onPressed: _register,
                       ),
                   ],
                 ),
+                // En el teléfono las solicitudes van en su fila, con cuántas esperan.
+                if (canRequests && !wide && _org != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
+                    child: UiItemList(
+                      children: [
+                        UiListItem(
+                          leading: UiIconBox(
+                            icon: Icons.inbox_outlined,
+                            tone: (_pending ?? 0) > 0 ? UiTone.warning : UiTone.neutral,
+                            size: 36,
+                          ),
+                          title: 'Solicitudes de alta',
+                          detail: _pendingLabel,
+                          chevron: true,
+                          onTap: _openRequests,
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_org == null)
                   const Padding(
                     padding: EdgeInsets.all(32),
@@ -384,12 +455,7 @@ class _PatientsViewState extends State<_PatientsView> {
       );
     }
     if (_parsed is IncompleteQuery) return const SizedBox.shrink();
-    if (state.loading && state.items.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
+    if (state.loading && state.items.isEmpty) return const PatientsListSkeleton();
     if (state.error != null && state.items.isEmpty) {
       return UiNotice(
         tone: UiTone.error,
@@ -480,30 +546,55 @@ class _PatientsViewState extends State<_PatientsView> {
     );
   }
 
-  String _detail(PatientSummary p) {
-    final age = ageOf(p.birthDate);
-    return [
-      '$age año${age == 1 ? '' : 's'}',
-      'nació el ${birthLabel(p.birthDate)}',
-      if (age < 18) 'menor de edad',
-    ].join(' · ');
-  }
+  String _detail(PatientSummary p) =>
+      [bornLabel(p.birthDate), if (ageOf(p.birthDate) < 18) 'menor de edad'].join(' · ');
 }
 
-const _months = [
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sep',
-  'oct',
-  'nov',
-  'dic',
-];
+/// La lista mientras carga: filas con la forma de las de verdad.
+class PatientsListSkeleton extends StatelessWidget {
+  const PatientsListSkeleton({super.key, this.rows = 5});
 
-/// «1 jun 1985».
-String birthLabel(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    const widths = [0.62, 0.48, 0.7, 0.54, 0.4];
+    return Semantics(
+      label: 'Cargando pacientes',
+      child: UiItemList(
+        children: [
+          for (var i = 0; i < rows; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const SizedBox.square(dimension: 40, child: UiShimmer(radius: 20, repeat: true)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            height: 13,
+                            width: box.maxWidth * widths[i % widths.length],
+                            child: const UiShimmer(radius: 7, repeat: true),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 10,
+                            width: box.maxWidth * 0.36,
+                            child: const UiShimmer(radius: 5, repeat: true),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

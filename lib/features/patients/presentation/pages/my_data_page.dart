@@ -10,6 +10,7 @@ import '../../../notifications/presentation/components/notification_preferences_
 import '../../../panic/presentation/components/panic_section.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
+import '../components/guardian_sheets.dart';
 import '../components/patient_dialogs.dart';
 
 /// Qué puede hacer un representante, en una frase: «Ve y gestiona tus citas, ve tu
@@ -109,7 +110,7 @@ class _MyDataPageState extends State<MyDataPage> {
   }
 
   Future<void> _adjustGuardian(Guardian g) async {
-    final body = await GuardianFormDialog.show(context, current: g);
+    final body = await GuardianSheet.show(context, current: g);
     if (body == null || !mounted) return;
     final result = await _repo.updateMyGuardian(g.guardianUserId, body);
     if (!mounted) return;

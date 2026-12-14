@@ -162,10 +162,12 @@ List<Widget> receiverActions(
         onPressed: () async {
           final reason = await askReason(
             context,
-            title: 'Rechazar interconsulta',
-            description: 'El médico que la pidió verá el motivo.',
-            confirm: 'Rechazar',
-            destructive: true,
+            title: '¿Rechazar la interconsulta?',
+            body: 'El médico que la pidió verá el motivo.',
+            icon: Icons.close_rounded,
+            confirm: 'Rechazar interconsulta',
+            keep: 'Volver',
+            danger: true,
           );
           if (reason == null || !context.mounted) return;
           await run(
