@@ -1,55 +1,66 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/app_card.dart';
-import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../domain/entities/mfa_models.dart';
 import '../../infrastructure/repositories/mfa_repository.dart';
+import '../widgets/code_boxes.dart';
 
-/// Configuración de autenticación en dos pasos TOTP (HU-002d, AP-12).
+/// Verificación en dos pasos (HU-002d, AP-12): si está activada, qué piden tus clínicas,
+/// y activarla en dos pasos (agregar MediOps a la app de autenticación y escribir su
+/// código) o desactivarla con un código.
 ///
-/// Accesible desde Perfil y Cuenta y Seguridad, y como destino cuando una
-/// organización devuelve `403 MFA_REQUERIDO` sin cerrar la sesión.
+/// También es el destino cuando una clínica responde `403 MFA_REQUERIDO` sin cerrar la
+/// sesión (`?required=1`).
 class MfaSecurityPage extends StatefulWidget {
-  const MfaSecurityPage({super.key, this.requiredByPolicy = false});
+  const MfaSecurityPage({super.key, this.requiredByPolicy = false, this.repository});
 
   final bool requiredByPolicy;
+
+  /// Para pruebas; por omisión, el del localizador.
+  final MfaRepository? repository;
 
   @override
   State<MfaSecurityPage> createState() => _MfaSecurityPageState();
 }
 
 class _MfaSecurityPageState extends State<MfaSecurityPage> {
-  final _repo = serviceLocator<MfaRepository>();
-  final _verifyCode = TextEditingController();
+  late final MfaRepository _repo = widget.repository ?? serviceLocator<MfaRepository>();
+  final _code = TextEditingController();
   final _deviceName = TextEditingController();
 
   MfaStatus? _status;
-  TotpAssociation? _association;
   String? _error;
   bool _loading = true;
   bool _busy = false;
 
+  /// Mientras se activa: la clave que dio el servidor y el paso (1 o 2).
+  TotpAssociation? _association;
+  int _step = 1;
+  String? _codeError;
+
   @override
   void initState() {
     super.initState();
+    _code.addListener(_onCode);
     _loadStatus();
   }
 
   @override
   void dispose() {
-    _verifyCode.dispose();
+    _code.dispose();
     _deviceName.dispose();
     super.dispose();
+  }
+
+  void _onCode() {
+    if (_codeError != null) setState(() => _codeError = null);
+    setState(() {});
   }
 
   void _toast(String message, {bool error = false}) {
@@ -86,463 +97,478 @@ class _MfaSecurityPageState extends State<MfaSecurityPage> {
     setState(() => _busy = false);
     switch (result) {
       case Success(value: final assoc):
-        _verifyCode.clear();
-        setState(() => _association = assoc);
+        _code.clear();
+        setState(() {
+          _association = assoc;
+          _step = 1;
+        });
       case FailureResult(failure: final f):
         _toast(f.message, error: true);
     }
   }
 
+  void _leaveSetup() => setState(() {
+    _association = null;
+    _step = 1;
+    _code.clear();
+    _codeError = null;
+  });
+
   Future<void> _verifyAndEnable() async {
-    final code = _verifyCode.text.trim();
-    if (!isValidTotpCode(code)) {
-      _toast('Ingresa un código numérico de 6 dígitos.', error: true);
-      return;
-    }
+    final code = _code.text.trim();
+    if (!isValidTotpCode(code)) return;
     setState(() => _busy = true);
-    final result = await _repo.verifyTotp(
-      code: code,
-      deviceName: _deviceName.text,
-    );
+    final result = await _repo.verifyTotp(code: code, deviceName: _deviceName.text);
     if (!mounted) return;
     setState(() => _busy = false);
     switch (result) {
       case Success():
-        _verifyCode.clear();
         _deviceName.clear();
-        setState(() => _association = null);
-        _toast('Verificación en dos pasos activada.');
+        _leaveSetup();
+        _toast('Listo: la próxima vez que ingreses te pediremos el código.');
         await _loadStatus();
-      case FailureResult(failure: final f):
-        _toast(f.message, error: true);
+      case FailureResult():
+        _code.clear();
+        setState(
+          () => _codeError = 'Ese código no es válido. Escribe el que muestra la app ahora.',
+        );
     }
   }
 
   Future<void> _confirmDisable() async {
-    final codeCtrl = TextEditingController();
-    final requiresMfa = _status?.isRequiredByAnyOrganization ?? false;
-    final entered = await showShadDialog<String>(
+    final status = _status;
+    if (status == null) return;
+    final code = await showUiSheet<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => ShadDialog(
-          title: const Text('Desactivar verificación en dos pasos'),
-          description: Text(
-            requiresMfa
-                ? 'Al menos una de tus organizaciones exige MFA. Si la desactivas '
-                    'deberás volver a configurarla para acceder a sus módulos.'
-                : 'Ingresa el código actual de 6 dígitos de tu autenticador para confirmar.',
-          ),
-          actions: [
-            ShadButton.outline(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
-            ),
-            ShadButton.destructive(
-              onPressed: isValidTotpCode(codeCtrl.text)
-                  ? () => Navigator.of(dialogContext).pop(codeCtrl.text.trim())
-                  : null,
-              child: const Text('Desactivar'),
-            ),
-          ],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppDimensions.space12),
-            child: ShadInput(
-              controller: codeCtrl,
-              placeholder: const Text('Código de 6 dígitos'),
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setDialogState(() {}),
-            ),
-          ),
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (_) => _DisableSheet(status: status),
     );
-    codeCtrl.dispose();
-    if (entered == null || !mounted) return;
-
+    if (code == null || !mounted) return;
     setState(() => _busy = true);
-    final result = await _repo.disableTotp(code: entered);
+    final result = await _repo.disableTotp(code: code);
     if (!mounted) return;
     setState(() => _busy = false);
     switch (result) {
       case Success():
-        _toast('Verificación en dos pasos desactivada.');
+        _toast('Desactivamos la verificación en dos pasos.');
         await _loadStatus();
       case FailureResult(failure: final f):
         _toast(f.message, error: true);
     }
   }
 
-  Future<void> _copy(String value, String label) async {
+  Future<void> _copy(String value) async {
     await Clipboard.setData(ClipboardData(text: value));
-    if (!mounted) return;
-    _toast('$label copiado al portapapeles.');
+    if (mounted) _toast('Clave copiada.');
   }
 
-  Future<void> _openOtpAuthUri(String uriString) async {
+  Future<void> _openApp(String uriString) async {
     final uri = Uri.tryParse(uriString);
-    if (uri == null) return;
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final launched = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {
-      _toast(
-        'No se pudo abrir una app autenticadora automáticamente. Copia la clave manual.',
-        error: true,
-      );
+      _toast('No se abrió ninguna app. Copia la clave y pégala en la app.', error: true);
     }
   }
 
+  void _back() => context.canPop() ? context.pop() : context.go('/profile');
+
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/profile'),
+    final association = _association;
+    if (association != null) return _setup(association);
+    final pad = context.uiPagePad;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        UiSubpageHeader(
+          title: 'Verificación en dos pasos',
+          subtitle: 'Además de tu contraseña, un código de tu teléfono al ingresar.',
+          backLabel: 'Perfil',
+          onBack: _back,
         ),
-        title: Text(
-          'Seguridad y verificación en dos pasos',
-          style: AppTypography.heading3(context),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: _statusBody(),
+            ),
+          ),
         ),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null && _status == null
-              ? _buildError(context)
-              : _buildContent(context),
+      ],
     );
   }
 
-  Widget _buildError(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: AppDimensions.paddingPage,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.alertCircle, color: colors.error, size: 36),
-            AppDimensions.gap12,
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyMedium(context),
-            ),
-            AppDimensions.gap16,
-            ShadButton.outline(
-              onPressed: _loadStatus,
-              child: const Text('Reintentar'),
-            ),
-          ],
+  Widget _statusBody() {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final status = _status;
+    if (status == null) {
+      return UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos ver si está activada',
+        body: _error,
+        action: UiButton(
+          label: 'Reintentar',
+          variant: UiButtonVariant.secondary,
+          size: UiButtonSize.sm,
+          onPressed: _loadStatus,
         ),
-      ),
-    );
-  }
-
-  Widget _buildContent(BuildContext context) {
-    final colors = AppColors.of(context);
-    final status = _status!;
-    final showRequiredBanner =
-        !status.mfaEnabled &&
-        (widget.requiredByPolicy || status.isRequiredByAnyOrganization);
-
-    return SingleChildScrollView(
-      padding: AppDimensions.paddingPage,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (showRequiredBanner) ...[
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.space16),
-              decoration: BoxDecoration(
-                color: colors.warningContainer,
-                borderRadius: AppDimensions.borderRadiusMd,
-                border: Border.all(color: colors.warning.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(LucideIcons.shieldAlert, color: colors.warning, size: 22),
-                  AppDimensions.hGap12,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Verificación en dos pasos obligatoria',
-                          style: AppTypography.labelLarge(context).copyWith(
-                            color: colors.onWarning,
-                          ),
-                        ),
-                        AppDimensions.gap4,
-                        Text(
-                          'Tu sesión sigue activa, pero necesitas activar TOTP para '
-                          'acceder a los módulos de las organizaciones que lo exigen.',
-                          style: AppTypography.bodySmall(context).copyWith(
-                            color: colors.onWarning,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            AppDimensions.gap16,
-          ],
-
-          // Estado actual
-          AppCard(
-            child: Column(
+      );
+    }
+    final ui = context.ui;
+    final on = status.mfaEnabled;
+    final orgs = status.requiredByOrganizations;
+    final requiring = orgs.isEmpty ? null : orgs.first.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 20,
+      children: [
+        if (widget.requiredByPolicy && !on)
+          UiNotice(
+            tone: UiTone.warning,
+            icon: Icons.warning_amber_rounded,
+            title: requiring == null ? 'Tu clínica la exige' : '$requiring la exige',
+            body: 'Actívala para seguir usando sus módulos. Tu sesión sigue abierta.',
+          ),
+        UiCard(
+          padding: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      status.mfaEnabled
-                          ? LucideIcons.shieldCheck
-                          : LucideIcons.shield,
-                      color: status.mfaEnabled ? colors.success : colors.primary,
-                      size: 24,
-                    ),
-                    AppDimensions.hGap12,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Autenticador TOTP (2FA)',
-                            style: AppTypography.heading3(context),
-                          ),
-                          AppDimensions.gap4,
-                          Text(
-                            status.mfaEnabled
-                                ? 'Método preferido: Aplicación autenticadora (${status.preferredMfa})'
-                                : 'Protege tu cuenta con códigos temporales de 6 dígitos (Google Authenticator, 1Password, Authy, etc.).',
-                            style: AppTypography.bodySmall(context).copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    StatusBadge(
-                      label: status.mfaEnabled ? 'Activa' : 'Inactiva',
-                      type: status.mfaEnabled
-                          ? StatusType.success
-                          : StatusType.neutral,
-                    ),
-                  ],
+                UiIconBox(
+                  icon: on ? Icons.verified_user_rounded : Icons.shield_outlined,
+                  tone: on ? UiTone.success : UiTone.neutral,
+                  size: 44,
                 ),
-                AppDimensions.gap16,
-                if (status.mfaEnabled) ...[
-                  Wrap(
-                    spacing: AppDimensions.space12,
-                    runSpacing: AppDimensions.space8,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (widget.requiredByPolicy)
-                        ShadButton(
-                          onPressed: () => context.go('/home'),
-                          child: const Text('Continuar al panel'),
-                        ),
-                      ShadButton.destructive(
-                        onPressed: _busy ? null : _confirmDisable,
-                        child: const Text('Desactivar 2FA'),
+                      Text(on ? 'Activada' : 'Desactivada', style: ui.text.section),
+                      const SizedBox(height: 4),
+                      Text(
+                        on
+                            ? 'Al ingresar te pedimos la contraseña y el código de 6 dígitos de '
+                                  'tu app de autenticación.'
+                            : 'Hoy sólo te pedimos la contraseña. Con la verificación en dos '
+                                  'pasos, nadie entra a tu cuenta aunque la sepa.',
+                        style: ui.text.support,
+                      ),
+                      const SizedBox(height: 14),
+                      UiButton(
+                        label: on ? 'Desactivar' : 'Activar',
+                        variant: on ? UiButtonVariant.secondary : UiButtonVariant.primary,
+                        loading: _busy,
+                        onPressed: _busy ? null : (on ? _confirmDisable : _startSetup),
                       ),
                     ],
                   ),
-                ] else if (_association == null) ...[
-                  ShadButton(
-                    onPressed: _busy ? null : _startSetup,
-                    leading: const Icon(LucideIcons.keyRound, size: 16),
-                    child: Text(
-                      _busy
-                          ? 'Generando clave...'
-                          : 'Configurar autenticador (TOTP)',
-                    ),
-                  ),
-                ],
+                ),
               ],
             ),
           ),
-
-          // Paso de vinculación TOTP
-          if (!status.mfaEnabled && _association != null) ...[
-            AppDimensions.gap16,
-            _buildTotpSetupCard(context, _association!),
-          ],
-
-          // Organizaciones que exigen MFA
-          AppDimensions.gap24,
-          Text(
-            'Organizaciones que exigen MFA',
-            style: AppTypography.labelLarge(context),
-          ),
-          AppDimensions.gap8,
-          if (status.requiredByOrganizations.isEmpty)
-            AppCard(
-              child: Text(
-                'Ninguna de tus organizaciones actuales exige MFA obligatorio, pero '
-                'te recomendamos mantenerlo activo para proteger la información clínica.',
-                style: AppTypography.bodySmall(context).copyWith(
-                  color: colors.textMuted,
+        ),
+        UiSection(
+          title: 'Lo que piden tus clínicas',
+          bare: orgs.isNotEmpty,
+          child: orgs.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Ninguna de tus clínicas la exige. Te la recomendamos de todos modos: '
+                    'protege tus datos y los de tus pacientes.',
+                    style: ui.text.support,
+                  ),
+                )
+              : UiItemList(
+                  children: [
+                    for (final o in orgs)
+                      UiListItem(
+                        leading: UiAvatar(name: o.name, size: 36),
+                        title: o.name,
+                        detail: o.mfaPolicy == MfaPolicyValues.requiredAll
+                            ? 'La exige a todas las personas'
+                            : 'La exige a su personal',
+                        trailing: on
+                            ? const UiStatusChip('Cumples', tone: UiTone.success)
+                            : const UiStatusChip('Falta', tone: UiTone.warning),
+                      ),
+                  ],
                 ),
-              ),
-            )
-          else
-            for (final org in status.requiredByOrganizations)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppDimensions.space8),
-                child: AppCard(
+        ),
+      ],
+    );
+  }
+
+  Widget _setup(TotpAssociation association) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final pad = context.uiPagePad;
+    final wide = context.uiWide;
+    final digits = _code.text.trim().length;
+
+    final key = Row(
+      children: [
+        Expanded(
+          child: SelectableText(
+            association.formattedSecret,
+            style: ui.text.item.copyWith(fontFamily: 'monospace', letterSpacing: 1),
+          ),
+        ),
+        UiButton(
+          label: 'Copiar',
+          icon: Icons.copy_rounded,
+          variant: UiButtonVariant.text,
+          size: UiButtonSize.sm,
+          onPressed: () => _copy(association.secretCode),
+        ),
+      ],
+    );
+
+    final List<Widget> step = _step == 1
+        ? [
+            Text('Agrega MediOps a tu app de autenticación', style: ui.text.section),
+            const SizedBox(height: 6),
+            Text(
+              'Sirve cualquiera: Google Authenticator, Microsoft Authenticator, 1Password…',
+              style: ui.text.support,
+            ),
+            const SizedBox(height: 18),
+            if (wide) ...[
+              UiCard(
+                padding: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(LucideIcons.building, color: colors.primary, size: 20),
-                      AppDimensions.hGap12,
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: QrImageView(
+                          data: association.otpauthUri,
+                          size: 168,
+                          padding: EdgeInsets.zero,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              org.displayName,
-                              style: AppTypography.labelLarge(context),
+                              'Abre la app en tu teléfono, toca «Agregar» y escanea este '
+                              'código.',
+                              style: ui.text.body,
                             ),
-                            Text(
-                              mfaPolicyLabel(org.mfaPolicy),
-                              style: AppTypography.bodySmall(context).copyWith(
-                                color: colors.textMuted,
-                              ),
-                            ),
+                            const SizedBox(height: 14),
+                            Text('¿No puedes escanearlo? Escribe esta clave:', style: ui.text.meta),
+                            const SizedBox(height: 4),
+                            key,
                           ],
                         ),
                       ),
-                      StatusBadge(
-                        label: status.mfaEnabled ? 'Cumple' : 'Pendiente',
-                        type: status.mfaEnabled
-                            ? StatusType.success
-                            : StatusType.warning,
-                      ),
                     ],
                   ),
                 ),
               ),
-        ],
-      ),
+            ] else ...[
+              UiButton(
+                label: 'Abrir mi app de autenticación',
+                icon: Icons.open_in_new_rounded,
+                expand: true,
+                onPressed: () => _openApp(association.otpauthUri),
+              ),
+              const SizedBox(height: 18),
+              Text('¿No se abre? Copia esta clave y pégala en la app:', style: ui.text.meta),
+              const SizedBox(height: 6),
+              UiCard(
+                padding: EdgeInsets.zero,
+                child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 6, 6), child: key),
+              ),
+            ],
+          ]
+        : [
+            Text('Escribe el código que muestra la app', style: ui.text.section),
+            const SizedBox(height: 6),
+            Text(
+              'Son 6 dígitos y cambian cada 30 segundos. Escribe el que ves ahora.',
+              style: ui.text.support,
+            ),
+            const SizedBox(height: 18),
+            CodeBoxes(
+              controller: _code,
+              autofocus: true,
+              error: _codeError != null,
+              onCompleted: (_) => _verifyAndEnable(),
+            ),
+            if (_codeError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_codeError!, style: ui.text.meta.copyWith(color: c.danger)),
+              ),
+            const SizedBox(height: 20),
+            UiField(
+              label: 'Nombre de este dispositivo (opcional)',
+              controller: _deviceName,
+              hint: 'Mi teléfono',
+            ),
+          ];
+
+    final actions = _step == 1
+        ? [
+            UiButton(
+              label: 'Ya la agregué',
+              expand: !wide,
+              onPressed: () => setState(() => _step = 2),
+            ),
+          ]
+        : [
+            UiButton(
+              label: 'Atrás',
+              variant: UiButtonVariant.secondary,
+              expand: !wide,
+              onPressed: _busy ? null : () => setState(() => _step = 1),
+            ),
+            UiButton(
+              label: 'Activar',
+              expand: !wide,
+              loading: _busy,
+              reason: digits < 6
+                  ? (6 - digits == 1 ? 'Falta 1 dígito' : 'Faltan ${6 - digits} dígitos')
+                  : null,
+              onPressed: digits == 6 && !_busy ? _verifyAndEnable : null,
+            ),
+          ];
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        UiSubpageHeader(
+          title: 'Activar verificación en dos pasos',
+          backLabel: 'Verificación en dos pasos',
+          onBack: _busy ? () {} : _leaveSetup,
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Paso $_step de 2', style: ui.text.meta),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: _step / 2,
+                      minHeight: 4,
+                      color: c.primary,
+                      backgroundColor: c.border,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  ...step,
+                  const SizedBox(height: 24),
+                  if (wide)
+                    Row(mainAxisAlignment: MainAxisAlignment.end, spacing: 10, children: actions)
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: actions.reversed.toList(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _buildTotpSetupCard(BuildContext context, TotpAssociation assoc) {
-    final colors = AppColors.of(context);
-    return AppCard(
+class _DisableSheet extends StatefulWidget {
+  const _DisableSheet({required this.status});
+
+  final MfaStatus status;
+
+  @override
+  State<_DisableSheet> createState() => _DisableSheetState();
+}
+
+class _DisableSheetState extends State<_DisableSheet> {
+  final _code = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _code.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final ok = isValidTotpCode(_code.text.trim());
+    final orgs = widget.status.requiredByOrganizations;
+    return UiSheet(
+      title: '¿Desactivar la verificación en dos pasos?',
+      actions: [
+        UiButton(
+          label: 'Mantenerla',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        UiButton(
+          label: 'Desactivar',
+          variant: UiButtonVariant.danger,
+          expand: !wide,
+          reason: ok ? null : 'Escribe el código',
+          onPressed: ok ? () => Navigator.of(context).pop(_code.text.trim()) : null,
+        ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Paso 1: Agrega la clave en tu aplicación autenticadora',
-            style: AppTypography.labelLarge(context),
-          ),
-          AppDimensions.gap8,
-          Text(
-            'Copia esta clave secreta en tu app autenticadora o abre el enlace otpauth:// directamente.',
-            style: AppTypography.bodySmall(context).copyWith(
-              color: colors.textMuted,
+          if (orgs.isNotEmpty) ...[
+            UiNotice(
+              tone: UiTone.warning,
+              icon: Icons.warning_amber_rounded,
+              title: orgs.first.mfaPolicy == MfaPolicyValues.requiredAll
+                  ? '${orgs.first.name} la exige a todas las personas'
+                  : '${orgs.first.name} la exige al personal',
+              body: 'Sin ella no podrás usar sus módulos hasta que la vuelvas a activar.',
             ),
-          ),
-          AppDimensions.gap12,
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.space12),
-            decoration: BoxDecoration(
-              color: colors.surfaceSubtle,
-              borderRadius: AppDimensions.borderRadiusMd,
-              border: Border.all(color: colors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'CLAVE SECRETA',
-                  style: AppTypography.overline(context),
-                ),
-                AppDimensions.gap4,
-                SelectableText(
-                  assoc.formattedSecret,
-                  style: AppTypography.bodyLarge(context).copyWith(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                AppDimensions.gap8,
-                Wrap(
-                  spacing: AppDimensions.space8,
-                  runSpacing: AppDimensions.space8,
-                  children: [
-                    ShadButton.outline(
-                      size: ShadButtonSize.sm,
-                      leading: const Icon(LucideIcons.copy, size: 14),
-                      onPressed: () => _copy(assoc.secretCode, 'Clave secreta'),
-                      child: const Text('Copiar clave'),
-                    ),
-                    if (assoc.otpauthUri.isNotEmpty) ...[
-                      ShadButton.outline(
-                        size: ShadButtonSize.sm,
-                        leading: const Icon(LucideIcons.link, size: 14),
-                        onPressed: () => _copy(assoc.otpauthUri, 'URI otpauth'),
-                        child: const Text('Copiar URI'),
-                      ),
-                      ShadButton.secondary(
-                        size: ShadButtonSize.sm,
-                        leading: const Icon(LucideIcons.externalLink, size: 14),
-                        onPressed: () => _openOtpAuthUri(assoc.otpauthUri),
-                        child: const Text('Abrir en app autenticadora'),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          AppDimensions.gap20,
-          Text(
-            'Paso 2: Confirma con un código de 6 dígitos',
-            style: AppTypography.labelLarge(context),
-          ),
-          AppDimensions.gap8,
-          ShadInput(
-            controller: _deviceName,
-            placeholder: const Text('Nombre del dispositivo (opcional, ej. Mi teléfono)'),
-          ),
-          AppDimensions.gap12,
-          ShadInput(
-            controller: _verifyCode,
-            placeholder: const Text('Código de 6 dígitos (000000)'),
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => _verifyAndEnable(),
-          ),
-          AppDimensions.gap16,
-          Wrap(
-            spacing: AppDimensions.space12,
-            runSpacing: AppDimensions.space8,
-            children: [
-              ShadButton(
-                onPressed: _busy ? null : _verifyAndEnable,
-                child: Text(_busy ? 'Verificando...' : 'Verificar y activar'),
-              ),
-              ShadButton.ghost(
-                onPressed: _busy
-                    ? null
-                    : () => setState(() => _association = null),
-                child: const Text('Cancelar'),
-              ),
-            ],
-          ),
+            const SizedBox(height: 16),
+          ],
+          Text('Para confirmar, escribe el código de tu app:', style: ui.text.body),
+          const SizedBox(height: 12),
+          CodeBoxes(controller: _code, autofocus: true),
         ],
       ),
     );

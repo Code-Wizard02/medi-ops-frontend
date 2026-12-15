@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../domain/entities/invitation.dart';
+import '../components/invitation_widgets.dart';
 import '../cubits/invitations_cubit.dart';
 import '../cubits/invitations_state.dart';
 
@@ -17,163 +14,154 @@ import '../cubits/invitations_state.dart';
 /// La lista no trae el token: el enlace del correo lo lleva. Pegar el enlace o el
 /// código abre la invitación, que se acepta desde su propia pantalla.
 class MyInvitationsPage extends StatelessWidget {
-  const MyInvitationsPage({super.key});
+  const MyInvitationsPage({super.key, this.cubit});
+
+  /// Para pruebas; por omisión, uno nuevo del localizador.
+  final InvitationsCubit? cubit;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => serviceLocator<InvitationsCubit>()..fetchMyInvitations(),
+      create: (_) => (cubit ?? serviceLocator<InvitationsCubit>())..fetchMyInvitations(),
       child: const _MyInvitationsView(),
     );
   }
 }
 
-class _MyInvitationsView extends HookWidget {
+class _MyInvitationsView extends StatefulWidget {
   const _MyInvitationsView();
 
-  static const _roles = {
-    'DOCTOR': 'Médico',
-    'NURSE': 'Enfermería',
-    'RECEPTIONIST': 'Recepción',
-    'NONE': 'Sólo gestión',
-  };
-  static const _governance = {
-    'ADMIN': 'Administrador',
-    'MEMBER': 'Miembro',
-  };
-
   @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final codeController = useTextEditingController();
-
-    void openInvitation() {
-      final raw = codeController.text.trim();
-      if (raw.isEmpty) return;
-      // Acepta el enlace completo (…/#/invitaciones/<token>) o sólo el código.
-      final token = raw.split('/').where((s) => s.isNotEmpty).last;
-      context.push('/invitaciones/$token');
-    }
-
-    return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-          onPressed: () => context.pop(),
-        ),
-        title: Text('Mis invitaciones', style: AppTypography.heading3(context)),
-      ),
-      body: SingleChildScrollView(
-        padding: AppDimensions.paddingPage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BlocBuilder<InvitationsCubit, InvitationsState>(
-              builder: (context, state) {
-                if (state is InvitationsInitial ||
-                    state is InvitationsLoading) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (state is InvitationsFailureState) {
-                  return Text(state.message,
-                      style: TextStyle(color: colors.error));
-                }
-                if (state is MyInvitationsLoaded) {
-                  if (state.invitations.isEmpty) {
-                    return Text(
-                      'No tienes invitaciones pendientes.',
-                      style: AppTypography.bodyMedium(context)
-                          .copyWith(color: colors.textMuted),
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final inv in state.invitations) ...[
-                        _InvitationTile(invitation: inv),
-                        AppDimensions.gap12,
-                      ],
-                    ],
-                  );
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-            AppDimensions.gap32,
-            Text('¿Tienes el enlace o el código?',
-                style: AppTypography.labelLarge(context)),
-            AppDimensions.gap8,
-            Text(
-              'Pégalo aquí para ver la invitación y aceptarla.',
-              style: AppTypography.bodySmall(context)
-                  .copyWith(color: colors.textMuted),
-            ),
-            AppDimensions.gap12,
-            ShadInput(
-              controller: codeController,
-              placeholder: const Text('Enlace o código de invitación'),
-              onSubmitted: (_) => openInvitation(),
-            ),
-            AppDimensions.gap12,
-            ShadButton(
-              onPressed: openInvitation,
-              child: const Text('Ver invitación'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_MyInvitationsView> createState() => _MyInvitationsViewState();
 }
 
-class _InvitationTile extends StatelessWidget {
-  const _InvitationTile({required this.invitation});
+class _MyInvitationsViewState extends State<_MyInvitationsView> {
+  final _code = TextEditingController();
 
-  final Invitation invitation;
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _open() {
+    final token = invitationTokenFrom(_code.text);
+    if (token != null) context.push('/invitaciones/$token');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final inv = invitation;
-    final expires = inv.expiresAt.toLocal();
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusLg,
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.building, color: colors.primary),
-          AppDimensions.hGap12,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(inv.organizationName ?? inv.organizationId,
-                    style: AppTypography.labelLarge(context)),
-                AppDimensions.gap4,
-                Text(
-                  '${_MyInvitationsView._governance[inv.governanceRole] ?? inv.governanceRole} · '
-                  '${_MyInvitationsView._roles[inv.operationalRole] ?? inv.operationalRole}',
-                  style: AppTypography.bodySmall(context)
-                      .copyWith(color: colors.textMuted),
-                ),
-                AppDimensions.gap4,
-                Text(
-                  'Vence el ${expires.day.toString().padLeft(2, '0')}/'
-                  '${expires.month.toString().padLeft(2, '0')}/${expires.year}',
-                  style: AppTypography.bodySmall(context)
-                      .copyWith(color: colors.textMuted),
-                ),
-              ],
+    final pad = context.uiPagePad;
+    return BlocBuilder<InvitationsCubit, InvitationsState>(
+      builder: (context, state) {
+        final now = DateTime.now();
+        final Widget list = switch (state) {
+          InvitationsFailureState(:final message) => UiNotice(
+            tone: UiTone.error,
+            icon: Icons.error_outline_rounded,
+            title: 'No pudimos cargar tus invitaciones',
+            body: message,
+            action: UiButton(
+              label: 'Reintentar',
+              variant: UiButtonVariant.secondary,
+              size: UiButtonSize.sm,
+              onPressed: context.read<InvitationsCubit>().fetchMyInvitations,
             ),
           ),
-        ],
-      ),
+          MyInvitationsLoaded(:final invitations) => _list(
+            invitations.where((i) => i.status == 'PENDING' && i.expiresAt.isAfter(now)).toList(),
+          ),
+          _ => const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        };
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 40),
+          children: [
+            UiSubpageHeader(
+              title: 'Invitaciones',
+              subtitle: 'Para unirte al equipo de una clínica.',
+              backLabel: 'Perfil',
+              onBack: () => context.canPop() ? context.pop() : context.go('/profile'),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 24,
+                    children: [
+                      list,
+                      UiSection(
+                        title: '¿Te llegó un enlace o un código?',
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              UiField(
+                                label: 'Enlace o código de la invitación',
+                                controller: _code,
+                                hint: 'Pégalo aquí',
+                                textInputAction: TextInputAction.go,
+                                onChanged: (_) => setState(() {}),
+                                onSubmitted: (_) => _open(),
+                              ),
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: UiButton(
+                                  label: 'Ver invitación',
+                                  variant: UiButtonVariant.secondary,
+                                  reason: invitationTokenFrom(_code.text) == null
+                                      ? 'Pega el enlace o el código'
+                                      : null,
+                                  onPressed: invitationTokenFrom(_code.text) == null ? null : _open,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _list(List<Invitation> invitations) {
+    if (invitations.isEmpty) {
+      return const UiCard(
+        child: UiEmptyState(
+          icon: Icons.mail_outline_rounded,
+          title: 'No tienes invitaciones pendientes',
+          body:
+              'Cuando una clínica te invite a su equipo te llegará un correo y aparecerá '
+              'aquí.',
+        ),
+      );
+    }
+    return UiItemList(
+      children: [
+        for (final inv in invitations)
+          UiListItem(
+            leading: UiAvatar(name: invitationOrganization(inv), size: 40),
+            title: invitationOrganization(inv),
+            detail: 'Te invitan al área de ${invitationRole(inv)}',
+            meta:
+                'Vale hasta el ${invitationValidUntil(inv.expiresAt)} · abre el enlace del correo '
+                'para aceptarla',
+          ),
+      ],
     );
   }
 }

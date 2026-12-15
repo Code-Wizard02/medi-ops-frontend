@@ -21,8 +21,11 @@ class ChangePasswordSuccess extends ChangePasswordState {
 
 class ChangePasswordFailure extends ChangePasswordState {
   final String message;
-  const ChangePasswordFailure(this.message);
+
+  /// La contraseña actual no es la de la cuenta: el error va junto a ese campo.
+  final bool wrongCurrent;
+  const ChangePasswordFailure(this.message, {this.wrongCurrent = false});
 
   @override
-  List<Object> get props => [message];
+  List<Object> get props => [message, wrongCurrent];
 }

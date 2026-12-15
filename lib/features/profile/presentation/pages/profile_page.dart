@@ -1,375 +1,414 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../../shared/presentation/utils/modal_utils.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../app/cubits/settings_cubit.dart';
+import '../../../../app/cubits/settings_state.dart';
+import '../../../../app/di/service_locator.dart';
+import '../../../../core/result/app_result.dart';
+import '../../../../ui/design_system/design_system.dart';
+import '../../../auth/domain/entities/mfa_models.dart';
+import '../../../auth/infrastructure/repositories/mfa_repository.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
-import '../../domain/entities/organization_context.dart';
+import '../../../invitations/domain/repositories/invitation_repository.dart';
+import '../../../memberships/presentation/components/team_labels.dart' show teamDate;
+import '../../../patients/infrastructure/patients_repository.dart';
+import '../../../privacy/domain/repositories/privacy_repository.dart';
+import '../../domain/entities/user_profile.dart';
+import '../components/sign_out.dart';
 
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+/// Lo que el Perfil necesita saber además de la sesión: si la cuenta tiene expediente
+/// propio, a cuántos representa, sus invitaciones, los dos pasos y el último aviso aceptado.
+typedef ProfileExtras = ({
+  bool patient,
+  int represented,
+  int invitations,
+  MfaStatus? mfa,
+  DateTime? privacyAcceptedAt,
+});
+
+Future<ProfileExtras> loadProfileExtras() async {
+  final patients = serviceLocator<PatientsRepository>();
+  final (me, represented, invitations, mfa, consents) = await (
+    patients.me(),
+    patients.represented(),
+    serviceLocator<InvitationRepository>().getMyInvitations(),
+    serviceLocator<MfaRepository>().getStatus(),
+    serviceLocator<PrivacyRepository>().getConsentHistory(),
+  ).wait;
+  final now = DateTime.now();
+  return (
+    patient: me is Success,
+    represented: switch (represented) {
+      Success(value: final list) => list.length,
+      _ => 0,
+    },
+    invitations: switch (invitations) {
+      Success(value: final list) =>
+        list.where((i) => i.status == 'PENDING' && i.expiresAt.isAfter(now)).length,
+      _ => 0,
+    },
+    mfa: switch (mfa) {
+      Success(value: final s) => s,
+      _ => null,
+    },
+    privacyAcceptedAt: switch (consents) {
+      Success(value: final list) when list.isNotEmpty =>
+        list.map((c) => c.acceptedAt).reduce((a, b) => a.isAfter(b) ? a : b),
+      _ => null,
+    },
+  );
+}
+
+/// Perfil (propuesta etapa 23): quién eres y tres grupos cortos con sólo lo que esta
+/// cuenta usa. La clínica en uso ya está en la barra; lo que está en la navegación
+/// (Citas, Mis pagos, Clínicas) no se repite aquí.
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key, this.load = loadProfileExtras});
+
+  final Future<ProfileExtras> Function() load;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  ProfileExtras? _extras;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final extras = await widget.load();
+    if (mounted) setState(() => _extras = extras);
+  }
+
+  /// Vuelve de una subpantalla y refresca lo que pudo cambiar (dos pasos, invitaciones).
+  Future<void> _open(String path) async {
+    await context.push(path);
+    if (mounted) _reload();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const _ProfileView();
+    final auth = context.watch<AuthCubit>().state;
+    if (auth is! Authenticated) return const SizedBox.shrink();
+    final profile = auth.profile;
+    final ui = context.ui;
+    final pad = context.uiPagePad;
+    final groups = _Groups(profile: profile, extras: _extras, onOpen: _open);
+    final signOut = Center(child: _SignOutButton(onTap: () => confirmSignOut(context)));
+
+    if (context.uiWide) {
+      return RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(pad, 18, pad, 40),
+          children: [
+            Text('Perfil', style: ui.text.screen.copyWith(fontSize: 28)),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1080),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 340,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          UiCard(child: _Identity(profile: profile, stacked: true)),
+                          const SizedBox(height: 16),
+                          signOut,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 28),
+                    Expanded(child: groups),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pad, 10, pad, 40),
+        children: [
+          _Identity(profile: profile),
+          const SizedBox(height: 22),
+          groups,
+          const SizedBox(height: 16),
+          signOut,
+        ],
+      ),
+    );
   }
 }
 
-class _ProfileView extends StatelessWidget {
-  const _ProfileView();
+class _Identity extends StatelessWidget {
+  const _Identity({required this.profile, this.stacked = false});
+
+  final UserProfile profile;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final ui = context.ui;
+    final name = profile.fullName ?? profile.email;
+    final doctor = profile.doctorProfile;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: ui.text.screen.copyWith(fontSize: 21)),
+        const SizedBox(height: 2),
+        Text(profile.email, style: ui.text.support),
+        if (doctor != null) ...[
+          const SizedBox(height: 4),
+          Text(_doctorLine(doctor.specialty, doctor.licenseNumber), style: ui.text.meta),
+        ],
+      ],
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UiAvatar(name: name, size: 64),
+          const SizedBox(height: 12),
+          text,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        UiAvatar(name: name, size: 56),
+        const SizedBox(width: 16),
+        Expanded(child: text),
+      ],
+    );
+  }
+}
 
-    return BlocBuilder<AuthCubit, AuthState>(
-      builder: (context, state) {
-        if (state is! Authenticated) {
-          return const Center(child: Text('Sesión no encontrada.'));
-        }
+String _doctorLine(String specialty, String license) =>
+    [if (specialty.isNotEmpty) specialty, if (license.isNotEmpty) 'Cédula $license'].join(' · ');
 
-        final profile = state.profile;
-        final doctor = profile.doctorProfile;
+const _paletteNames = {
+  ColorPalette.clinic: 'color clínico',
+  ColorPalette.blue: 'color azul',
+  ColorPalette.green: 'color verde',
+  ColorPalette.violet: 'color violeta',
+  ColorPalette.orange: 'color naranja',
+};
 
-        return SingleChildScrollView(
-          padding: AppDimensions.paddingPage,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+String appearanceSummary(SettingsState s) {
+  final theme = switch (s.themeMode) {
+    ThemeMode.system => 'Tema del sistema',
+    ThemeMode.light => 'Tema claro',
+    ThemeMode.dark => 'Tema oscuro',
+  };
+  return '$theme · ${_paletteNames[s.colorPalette]}';
+}
+
+class _Groups extends StatelessWidget {
+  const _Groups({required this.profile, required this.extras, required this.onOpen});
+
+  final UserProfile profile;
+  final ProfileExtras? extras;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = extras;
+    final doctor = profile.doctorProfile;
+    final settings = context.watch<SettingsCubit>().state;
+    final mfa = e?.mfa;
+    final mfaDetail = switch (mfa) {
+      null => 'Un código de tu teléfono al ingresar',
+      MfaStatus(mfaEnabled: true) => 'Activada · un código de tu teléfono al ingresar',
+      MfaStatus(isRequiredByAnyOrganization: true) => 'Desactivada · tu clínica la exige',
+      _ => 'Desactivada · te la recomendamos',
+    };
+    final mfaMissing = mfa != null && !mfa.mfaEnabled && mfa.isRequiredByAnyOrganization;
+    final represented = e?.represented ?? 0;
+
+    Widget row(
+      IconData icon,
+      String title,
+      String detail,
+      String path, {
+      Widget? trailing,
+      UiTone tone = UiTone.brand,
+    }) => UiListItem(
+      leading: UiIconBox(icon: icon, tone: tone),
+      title: title,
+      detail: detail,
+      trailing: trailing,
+      chevron: true,
+      onTap: () => onOpen(path),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 20,
+      children: [
+        if (e != null && e.patient)
+          _Group(
+            label: 'Tu atención',
             children: [
-              // Welcome Header
-              Text(
-                'Hola, ${profile.fullName ?? profile.email}',
-                style: AppTypography.heading2(context),
+              row(
+                Icons.monitor_heart_outlined,
+                'Mi expediente',
+                'Notas, signos, recetas y quién lo ve',
+                '/profile/patient',
               ),
-              Text(
-                'Configura tu cuenta y perfil profesional',
-                style: AppTypography.bodySmall(context)
-                    .copyWith(color: colors.textMuted),
+              row(
+                Icons.person_outline_rounded,
+                'Mis datos',
+                'Contacto, domicilio y quién te representa',
+                '/profile/patient/datos',
               ),
-              AppDimensions.gap32,
-
-              // Mis organizaciones (HU-007a)
-              if (profile.memberships.isNotEmpty) ...[
-                Text('Mis organizaciones',
-                    style: AppTypography.labelLarge(context)
-                        .copyWith(color: colors.textMuted)),
-                AppDimensions.gap12,
-                for (final m in profile.memberships) ...[
-                  _OrganizationTile(
-                    membership: m,
-                    isActive: m.organizationId == profile.activeOrganizationId,
-                  ),
-                  AppDimensions.gap8,
-                ],
-                AppDimensions.gap24,
-              ],
-
-              // Menu Items
-              if (doctor != null) ...[
-                _MenuContainer(
-                  title: 'Información Profesional',
-                  subtitle: 'Cédula, especialidad, estado y biografía',
-                  icon: LucideIcons.stethoscope,
-                  onTap: () => context.push('/profile/professional-info'),
+              if (represented > 0)
+                row(
+                  Icons.people_outline_rounded,
+                  'Quienes representas',
+                  represented == 1 ? '1 persona' : '$represented personas',
+                  '/profile/represented',
                 ),
-                AppDimensions.gap16,
-              ],
-              _MenuContainer(
-                title: 'Mi expediente',
-                subtitle: 'Mis datos como paciente y quién me representa',
-                icon: LucideIcons.heartPulse,
-                onTap: () => context.push('/profile/patient'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Mis citas',
-                subtitle: 'Agendar, cambiar o cancelar mis citas y las de mis representados',
-                icon: LucideIcons.calendarDays,
-                onTap: () => context.push('/citas'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Mis pagos',
-                subtitle: 'Historial de pagos electrónicos, recibos y reembolsos',
-                icon: LucideIcons.creditCard,
-                onTap: () => context.push('/mis-pagos'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Mis representados',
-                subtitle: 'Pacientes que represento y lo que puedo hacer por ellos',
-                icon: LucideIcons.users,
-                onTap: () => context.push('/profile/represented'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Directorio de clínicas',
-                subtitle: 'Busca organizaciones y consulta tus solicitudes de alta',
-                icon: LucideIcons.building2,
-                onTap: () => context.push('/directorio'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Mis invitaciones',
-                subtitle: 'Invitaciones recibidas para unirte a un equipo',
-                icon: LucideIcons.mailOpen,
-                onTap: () => context.push('/profile/invitations'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Notificaciones y WhatsApp',
-                subtitle: 'Canales de aviso, consentimiento de WhatsApp y recordatorios',
-                icon: LucideIcons.bell,
-                onTap: () => context.push('/notificaciones/preferencias'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Acuerdos de Privacidad',
-                subtitle: 'Historial de consentimientos y términos',
-                icon: LucideIcons.shieldCheck,
-                onTap: () => context.push('/profile/privacy-history'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Apariencia y Accesibilidad',
-                subtitle: 'Tema, colores e idioma',
-                icon: LucideIcons.palette,
-                onTap: () => context.push('/profile/appearance-settings'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Seguridad y verificación en dos pasos',
-                subtitle: 'Configura tu autenticador TOTP (2FA) y revisa requisitos',
-                icon: LucideIcons.keyRound,
-                onTap: () => context.push('/profile/seguridad'),
-              ),
-              AppDimensions.gap16,
-              _MenuContainer(
-                title: 'Cuenta y Seguridad',
-                subtitle: 'Información personal y cambio de contraseña',
-                icon: LucideIcons.userCog,
-                onTap: () => context.push('/profile/account-settings'),
-              ),
-              AppDimensions.gap32,
-
-              // Logout Button
-              SizedBox(
-                width: double.infinity,
-                child: ShadButton.destructive(
-                  child: const Text('Cerrar Sesión'),
-                  onPressed: () {
-                    _showLogoutDialog(context);
-                  },
-                ),
+            ],
+          )
+        else if (represented > 0)
+          _Group(
+            label: 'Representación',
+            children: [
+              row(
+                Icons.people_outline_rounded,
+                'Quienes representas',
+                represented == 1 ? '1 persona' : '$represented personas',
+                '/profile/represented',
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  void _showLogoutDialog(BuildContext context) {
-    final authCubit = context.read<AuthCubit>();
-
-    AppModalUtils.showResponsiveModal<void>(
-      context: context,
-      title: 'Cerrar sesión',
-      description:
-          '¿Deseas cerrar sesión en este dispositivo o en todos los dispositivos?',
-      icon: LucideIcons.logOut,
-      builder: (modalContext) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        if (doctor != null)
+          _Group(
+            label: 'Tu trabajo',
+            children: [
+              row(
+                Icons.medical_services_outlined,
+                'Perfil profesional',
+                _doctorLine(doctor.specialty, doctor.licenseNumber),
+                '/profile/professional-info',
+                trailing: doctor.verificationStatus == 'VERIFIED'
+                    ? const UiStatusChip('Verificado', tone: UiTone.success)
+                    : null,
+              ),
+            ],
+          ),
+        _Group(
+          label: 'Tu cuenta',
           children: [
-            AppDimensions.gap16,
-            ShadButton(
-              onPressed: () {
-                Navigator.of(modalContext).pop();
-                authCubit.signOut(allDevices: false);
-              },
-              child: const Text('Solo en este dispositivo'),
+            row(
+              Icons.lock_outline_rounded,
+              'Datos y contraseña',
+              'Nombre, correo y contraseña',
+              '/profile/account-settings',
             ),
-            AppDimensions.gap8,
-            ShadButton.outline(
-              onPressed: () {
-                Navigator.of(modalContext).pop();
-                authCubit.signOut(allDevices: true);
-              },
-              child: const Text('En todos los dispositivos'),
+            row(
+              Icons.verified_user_outlined,
+              'Verificación en dos pasos',
+              mfaDetail,
+              '/profile/seguridad',
+              trailing: mfaMissing ? const UiStatusChip('Falta', tone: UiTone.warning) : null,
             ),
-            AppDimensions.gap16,
-            ShadButton.ghost(
-              onPressed: () => Navigator.of(modalContext).pop(),
-              child: const Text('Cancelar'),
+            row(
+              Icons.mail_outline_rounded,
+              'Invitaciones',
+              'Para unirte al equipo de una clínica',
+              '/profile/invitations',
+              trailing: (e?.invitations ?? 0) > 0
+                  ? UiStatusChip(
+                      e!.invitations == 1 ? '1 nueva' : '${e.invitations} nuevas',
+                      tone: UiTone.info,
+                    )
+                  : null,
             ),
-            if (MediaQuery.of(modalContext).size.width < 768)
-              AppDimensions.gap16,
           ],
         ),
-      ),
+        _Group(
+          label: 'Preferencias',
+          children: [
+            row(
+              Icons.notifications_none_rounded,
+              'Avisos y WhatsApp',
+              'Qué te avisamos y por dónde',
+              '/notificaciones/preferencias',
+            ),
+            row(
+              Icons.palette_outlined,
+              'Apariencia',
+              appearanceSummary(settings),
+              '/profile/appearance-settings',
+            ),
+            row(Icons.description_outlined, 'Privacidad', switch (e?.privacyAcceptedAt) {
+              final DateTime at => 'Aceptaste el aviso el ${teamDate(at.toLocal())}',
+              null => 'El aviso de privacidad que aceptaste',
+            }, '/profile/privacy-history'),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _MenuContainer extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
+class _Group extends StatelessWidget {
+  const _Group({required this.label, required this.children});
+
+  final String label;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: UiGroupLabel(label)),
+        UiItemList(children: children),
+      ],
+    );
+  }
+}
+
+/// «Cerrar sesión» en rojo, discreto: un texto con su icono, no un botón lleno.
+class _SignOutButton extends StatelessWidget {
+  const _SignOutButton({required this.onTap});
+
   final VoidCallback onTap;
 
-  const _MenuContainer({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-  });
-
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-
-    return GestureDetector(
+    final ui = context.ui;
+    final color = ui.colors.danger;
+    return UiPressable(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: AppDimensions.borderRadiusMd,
-          border: Border.all(color: colors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+      semanticLabel: 'Cerrar sesión',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.space12),
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: AppDimensions.borderRadiusMd,
-              ),
-              child: Icon(icon, color: colors.primary, size: 24),
-            ),
-            AppDimensions.hGap16,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTypography.bodyLarge(context).copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: AppTypography.bodySmall(context).copyWith(
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(LucideIcons.chevronRight, color: colors.textMuted, size: 20),
+            Icon(Icons.logout_rounded, size: 18, color: color),
+            const SizedBox(width: 8),
+            Text('Cerrar sesión', style: ui.text.item.copyWith(color: color)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-String _date(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-class _OrganizationTile extends StatelessWidget {
-  const _OrganizationTile({required this.membership, required this.isActive});
-
-  final OrganizationContext membership;
-  final bool isActive;
-
-  static const _types = {
-    'SOLO_PRACTICE': 'Consultorio',
-    'CLINIC': 'Clínica',
-    'MEDICAL_CENTER': 'Centro médico',
-  };
-  static const _governance = {
-    'OWNER': 'Propietario',
-    'ADMIN': 'Administrador',
-    'MEMBER': 'Miembro',
-  };
-  static const _operational = {
-    'DOCTOR': 'Médico',
-    'NURSE': 'Enfermería',
-    'RECEPTIONIST': 'Recepción',
-    'NONE': 'Sólo gestión',
-  };
-  static const _status = {
-    'ACTIVE': 'Activa',
-    'SUSPENDED': 'Suspendida',
-    'PENDING': 'Pendiente',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final m = membership;
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        border: Border.all(color: isActive ? colors.primary : colors.border),
-        borderRadius: AppDimensions.borderRadiusLg,
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.building,
-              color: isActive ? colors.primary : colors.textMuted),
-          AppDimensions.hGap12,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.name.isNotEmpty ? m.name : m.organizationId,
-                    style: AppTypography.labelLarge(context)),
-                AppDimensions.gap4,
-                Text(
-                  '${_types[m.type] ?? m.type} · '
-                  '${_governance[m.governanceRole] ?? m.governanceRole} · '
-                  '${_operational[m.operationalRole] ?? m.operationalRole}',
-                  style: AppTypography.bodySmall(context)
-                      .copyWith(color: colors.textMuted),
-                ),
-                if (m.memberSince != null) ...[
-                  AppDimensions.gap4,
-                  Text(
-                    'Miembro desde ${_date(m.memberSince!.toLocal())}',
-                    style: AppTypography.bodySmall(context)
-                        .copyWith(color: colors.textMuted),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Text(
-            isActive ? 'En uso' : (_status[m.status] ?? m.status),
-            style: AppTypography.bodySmall(context).copyWith(
-              color: m.status == 'ACTIVE' ? colors.primary : colors.textMuted,
-            ),
-          ),
-        ],
       ),
     );
   }

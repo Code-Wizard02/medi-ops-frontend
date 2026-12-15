@@ -43,6 +43,7 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
         failure is AuthFailure
             ? failure.toUserFriendlyMessage()
             : failure.message,
+        wrongCurrent: failure is InvalidCredentialsFailure,
       )),
     );
   }

@@ -11,6 +11,7 @@ import '../../../features/organizations/presentation/cubits/organizations_cubit.
 import '../../../features/organizations/presentation/cubits/organizations_state.dart';
 import '../../../features/payments/domain/payments_models.dart' show hasAnyPaymentCapability;
 import '../../../features/profile/domain/entities/organization_context.dart';
+import '../../../features/profile/presentation/components/sign_out.dart';
 import '../../../ui/design_system/design_system.dart';
 
 /// Marco de la app con `UiShell` del sistema de diseño (refacto aprobado el 12-dic-2026):
@@ -277,18 +278,7 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
-  Future<void> _confirmSignOut(BuildContext context) async {
-    final authCubit = context.read<AuthCubit>();
-    final ok = await showUiConfirm(
-      context,
-      title: 'Cerrar sesión',
-      body: 'Se cerrará tu sesión en este dispositivo.',
-      confirmLabel: 'Cerrar sesión',
-      cancelLabel: 'Cancelar',
-      danger: true,
-    );
-    if (ok) authCubit.signOut(allDevices: false);
-  }
+  Future<void> _confirmSignOut(BuildContext context) => confirmSignOut(context);
 
   List<_Destination> _destinations(BuildContext context) {
     final membership = _activeMembership(context);
@@ -1087,55 +1077,120 @@ void _chooseOrganization(
   List<OrganizationContext> memberships,
   String? activeId,
 ) {
-  const types = {
-    'SOLO_PRACTICE': 'Consultorio independiente',
-    'CLINIC': 'Clínica',
-    'MEDICAL_CENTER': 'Centro médico',
-  };
   showUiSheet<void>(
     context: context,
-    builder: (sheetContext) => Padding(
-      padding: uiSheetPadding(sheetContext),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const UiSheetHandle(),
-          const UiSheetTitle('Mis organizaciones', subtitle: 'Elige con cuál trabajar ahora'),
-          // Con muchas organizaciones la lista no cabe: se desplaza en vez de desbordar.
-          Flexible(
-            child: SingleChildScrollView(
-              child: UiOptionGroup([
-                for (final m in memberships)
-                  UiOption(
-                    m.name,
-                    detail: [
-                      types[m.type] ?? m.type,
-                      rolLegible(m.governanceRole, m.operationalRole),
-                    ].join(' · '),
-                    icon: Icons.local_hospital_outlined,
-                    selected: m.organizationId == activeId,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      if (m.organizationId != activeId) {
-                        context.read<OrganizationsCubit>().setActiveOrganization(m.organizationId);
-                      }
-                    },
-                  ),
-                UiOption(
-                  'Agregar un consultorio',
-                  detail: 'Crea una clínica o tu práctica independiente',
-                  icon: Icons.add_rounded,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    context.push('/onboarding/route-selection');
-                  },
-                ),
-              ]),
-            ),
-          ),
-        ],
-      ),
+    isScrollControlled: true,
+    builder: (_) => OrganizationChooserSheet(
+      memberships: memberships,
+      activeId: activeId,
+      onChoose: (id) => context.read<OrganizationsCubit>().setActiveOrganization(id),
+      onAdd: () => context.push('/onboarding/route-selection'),
     ),
   );
+}
+
+/// «¿Con qué clínica trabajas?»: la que está en uso primero, el papel en cada una y, con
+/// más de 6, un buscador. «Agregar un consultorio» queda fijo abajo.
+class OrganizationChooserSheet extends StatefulWidget {
+  const OrganizationChooserSheet({
+    super.key,
+    required this.memberships,
+    required this.activeId,
+    required this.onChoose,
+    required this.onAdd,
+  });
+
+  final List<OrganizationContext> memberships;
+  final String? activeId;
+  final ValueChanged<String> onChoose;
+  final VoidCallback onAdd;
+
+  @override
+  State<OrganizationChooserSheet> createState() => _OrganizationChooserSheetState();
+}
+
+class _OrganizationChooserSheetState extends State<OrganizationChooserSheet> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _fold(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp('[áà]'), 'a')
+      .replaceAll(RegExp('[éè]'), 'e')
+      .replaceAll(RegExp('[íì]'), 'i')
+      .replaceAll(RegExp('[óò]'), 'o')
+      .replaceAll(RegExp('[úùü]'), 'u');
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final all = [
+      ...widget.memberships.where((m) => m.organizationId == widget.activeId),
+      ...widget.memberships.where((m) => m.organizationId != widget.activeId),
+    ];
+    final query = _fold(_search.text.trim());
+    final shown = query.isEmpty ? all : all.where((m) => _fold(m.name).contains(query)).toList();
+    return UiSheet(
+      title: '¿Con qué clínica trabajas?',
+      subtitle: 'Lo que ves en el menú depende de la clínica y de tu papel en ella.',
+      actions: [
+        UiButton(
+          label: 'Agregar un consultorio',
+          icon: Icons.add_rounded,
+          variant: UiButtonVariant.secondary,
+          expand: true,
+          onPressed: () {
+            Navigator.of(context).pop();
+            widget.onAdd();
+          },
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (all.length > 6) ...[
+            UiSearchField(
+              controller: _search,
+              hint: 'Nombre de la clínica',
+              color: ui.colors.background,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'Ninguna clínica se llama así.',
+                style: ui.text.support,
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            UiItemList(
+              children: [
+                for (final m in shown)
+                  UiListItem(
+                    leading: UiAvatar(name: m.name, size: 40),
+                    title: m.name,
+                    detail: rolLegible(m.governanceRole, m.operationalRole),
+                    trailing: m.organizationId == widget.activeId
+                        ? const UiStatusChip('En uso', tone: UiTone.success)
+                        : null,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (m.organizationId != widget.activeId) widget.onChoose(m.organizationId);
+                    },
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }

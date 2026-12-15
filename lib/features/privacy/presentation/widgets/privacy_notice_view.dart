@@ -148,20 +148,30 @@ class PrivacyNoticeText extends StatelessWidget {
 }
 
 /// Abre el aviso vigente en una hoja (de lado en ventana ancha). Devuelve true si se tocó
-/// «Aceptar el aviso». Usa el [PrivacyConfigCubit] de quien la abre.
-Future<bool> showPrivacyNoticeSheet(BuildContext context) async {
-  final cubit = context.read<PrivacyConfigCubit>();
+/// «Aceptar el aviso». Usa el [PrivacyConfigCubit] de quien la abre, o [cubit]. Con
+/// [canAccept] en false sólo se lee (desde Privacidad, con el aviso ya aceptado).
+Future<bool> showPrivacyNoticeSheet(
+  BuildContext context, {
+  PrivacyConfigCubit? cubit,
+  bool canAccept = true,
+}) async {
+  final source = cubit ?? context.read<PrivacyConfigCubit>();
   final accepted = await showUiSheet<bool>(
     context: context,
     isScrollControlled: true,
     desktopPlacement: UiSheetPlacement.side,
-    builder: (_) => BlocProvider.value(value: cubit, child: const _PrivacyNoticeSheet()),
+    builder: (_) => BlocProvider.value(
+      value: source,
+      child: _PrivacyNoticeSheet(canAccept: canAccept),
+    ),
   );
   return accepted ?? false;
 }
 
 class _PrivacyNoticeSheet extends StatelessWidget {
-  const _PrivacyNoticeSheet();
+  const _PrivacyNoticeSheet({required this.canAccept});
+
+  final bool canAccept;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +189,7 @@ class _PrivacyNoticeSheet extends StatelessWidget {
               expand: true,
               onPressed: () => Navigator.of(context).pop(false),
             ),
-            if (config != null)
+            if (config != null && canAccept)
               UiButton(
                 label: l10n.privacyAcceptNotice,
                 expand: true,
