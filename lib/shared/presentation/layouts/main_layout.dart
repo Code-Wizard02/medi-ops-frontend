@@ -368,8 +368,9 @@ class _MainLayoutState extends State<MainLayout> {
           Icons.forum_outlined,
           Icons.forum_rounded,
         ),
-      // Épica 9: bitácora y recordatorios organizacionales, sólo con notifications.read (HU-044/045).
-      if (caps.contains('notifications.read'))
+      // Épica 9: bitácora y recordatorios organizacionales (HU-044/045). La dueña y la dirección
+      // la ven siempre; el resto, con notifications.read.
+      if (governs || caps.contains('notifications.read'))
         const _Destination(
           '/notificaciones',
           'Notificaciones',

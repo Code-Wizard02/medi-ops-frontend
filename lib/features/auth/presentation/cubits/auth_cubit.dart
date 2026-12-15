@@ -189,7 +189,7 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> retryConnection() async {
     final current = state;
     if (current is! AuthOffline || current.retrying) return;
-    emit(AuthOffline(current.session, retrying: true));
+    emit(AuthOffline(current.session, retrying: true, serverDown: current.serverDown));
     await _fetchProfileAndEmitState(current.session);
   }
 
@@ -247,8 +247,13 @@ class AuthCubit extends Cubit<AuthState> {
         }
       },
       (failure) {
-        // Sin conexión la sesión sigue guardada: no es lo mismo que no tener sesión.
-        emit(failure is ProfileOfflineFailure ? AuthOffline(session) : const Unauthenticated());
+        // Sin conexión o con el servidor caído la sesión sigue guardada: no es lo mismo que no
+        // tener sesión.
+        emit(switch (failure) {
+          ProfileOfflineFailure() => AuthOffline(session),
+          ProfileServerFailure() => AuthOffline(session, serverDown: true),
+          _ => const Unauthenticated(),
+        });
       },
     );
   }

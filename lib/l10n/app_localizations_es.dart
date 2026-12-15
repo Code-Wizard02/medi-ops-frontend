@@ -9,17 +9,7 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
-  String get appName => 'MediOps';
-
-  @override
-  String get signInTitle => 'Bienvenido de nuevo';
-
-  @override
   String get signUpTitle => 'Crea tu cuenta';
-
-  @override
-  String get signInSubtitle =>
-      'Bienvenido de nuevo, por favor ingresa tus datos';
 
   @override
   String get signUpSubtitle =>
@@ -29,16 +19,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInTab => 'Ingresar';
 
   @override
-  String get signUpTab => 'Registrarse';
-
-  @override
   String get emailLabel => 'Correo electrónico';
-
-  @override
-  String get emailHint => 'nombre@empresa.com';
-
-  @override
-  String get emailErrorEmpty => 'Ingresa un correo electrónico válido';
 
   @override
   String get fullNameLabel => 'Nombre completo';
@@ -47,83 +28,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fullNameHint => 'Nombre y apellidos';
 
   @override
-  String get fullNameErrorEmpty => 'Ingresa tu nombre completo';
-
-  @override
   String get passwordLabel => 'Contraseña';
-
-  @override
-  String get passwordHint => '••••••••';
-
-  @override
-  String get passwordErrorEmpty => 'Ingresa tu contraseña';
-
-  @override
-  String get passwordErrorLength =>
-      'La contraseña debe tener al menos 6 caracteres';
-
-  @override
-  String get continueButton => 'Continuar';
 
   @override
   String get signUpButton => 'Crear cuenta';
 
   @override
-  String get registrationSuccess =>
-      'Registro exitoso. Revisa tu correo para verificar la cuenta.';
-
-  @override
-  String get orContinueWith => 'O CONTINUAR CON';
-
-  @override
   String get forgotPasswordLink => '¿Olvidaste tu contraseña?';
-
-  @override
-  String get forgotPasswordTitle => 'Recuperar Contraseña';
-
-  @override
-  String get forgotPasswordSubtitle =>
-      'Ingresa tu correo para recibir un código de recuperación';
 
   @override
   String get sendCodeButton => 'Enviar código';
 
   @override
-  String get resetPasswordTitle => 'Nueva Contraseña';
-
-  @override
-  String get resetPasswordSubtitle =>
-      'Ingresa el código que enviamos a tu correo y tu nueva contraseña';
-
-  @override
-  String get codeLabel => 'Código de verificación';
-
-  @override
-  String get codeHint => '123456';
-
-  @override
-  String get codeErrorEmpty => 'Ingresa el código';
-
-  @override
-  String get newPasswordLabel => 'Nueva Contraseña';
-
-  @override
-  String get resetButton => 'Restablecer Contraseña';
-
-  @override
-  String get resetSuccess =>
-      'Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña.';
-
-  @override
   String get verifyEmailTitle => 'Revisa tu correo';
-
-  @override
-  String verifyEmailSubtitle(String email) {
-    return 'Hemos enviado un código a $email';
-  }
-
-  @override
-  String get privacyNoticeTitle => 'Aviso de Privacidad';
 
   @override
   String get privacyNoticeCheckbox => 'Leí y acepto el';
@@ -190,9 +107,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mfaTitle => 'Verificación en dos pasos';
 
   @override
-  String get mfaCodeLabel => 'Código';
-
-  @override
   String get mfaCodeHelp => 'Cambia cada 30 segundos. Puedes pegarlo completo.';
 
   @override
@@ -250,10 +164,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get passwordRulesHelp =>
-      'Al menos 8 caracteres, con mayúscula, minúscula y número.';
-
-  @override
   String get signUpErrorTitle => 'No pudimos crear tu cuenta';
 
   @override
@@ -277,9 +187,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get passwordRuleNumber => 'Un número';
-
-  @override
-  String get passwordRulesMissing => 'A la contraseña le falta algo';
 
   @override
   String get privacyFullDocument => 'Documento completo';
@@ -788,4 +695,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get splashAutoRetry => 'Lo intentamos solos cada 10 segundos.';
+
+  @override
+  String get splashServerTitle => 'No pudimos abrir tu cuenta';
+
+  @override
+  String get splashServerBody =>
+      'No es tu internet: nuestro servidor está fallando. Tu sesión sigue guardada en este dispositivo; en cuanto responda, seguimos.';
 }

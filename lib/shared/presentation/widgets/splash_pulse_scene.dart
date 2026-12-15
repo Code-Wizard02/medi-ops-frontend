@@ -1,21 +1,23 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../ui/design_system/design_system.dart';
 
-/// Escena de la carga, variante A «pulso» (maqueta `e01-splash-pulso`, etapa 26).
+/// Escena de la carga elegida en la etapa 26 (maqueta `e01-splash-lava`).
 ///
-/// Todo lo de la variante vive aquí, para cambiarla por otra (órbita, latido) sin tocar la
-/// pantalla: la textura del fondo y el indicador.
-///  - Fondo: papel de electrocardiograma (cuadrícula fina cada 12 y marcada cada 60) que se
-///    desvanece hacia el logo y hacia las orillas, dos manchas de color y grano.
+/// Todo lo de la escena vive aquí, para cambiarla sin tocar la pantalla:
+///  - Fondo: manchas de color difuminadas que flotan como en una lámpara de lava, y grano.
+///    Cada mancha suma tres movimientos con duraciones que no coinciden (horizontal, vertical
+///    y forma), así que el recorrido no se ve repetido.
 ///  - Indicador: un trazo de pulso que se recorre de izquierda a derecha con una luz en la
 ///    punta, como en un monitor; el logo late cuando la luz pasa por el pico.
 ///
 /// Con [loading] en falso el trazo no se pinta y [below] ocupa su lugar (p. ej. «Sin
-/// conexión»). Con «reducir movimiento» del sistema el trazo queda completo y quieto.
+/// conexión»); el fondo sigue moviéndose. Es un indicador de carga, así que se anima aunque
+/// el sistema pida menos movimiento.
 class SplashPulseScene extends StatefulWidget {
   const SplashPulseScene({super.key, required this.loading, this.below, this.semanticLabel});
 
@@ -36,9 +38,15 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
     duration: const Duration(milliseconds: 500),
   )..forward();
 
+  /// Segundos desde que se abrió la carga: el reloj de la lámpara de lava.
+  final _seconds = ValueNotifier<double>(0);
+  late final _lava = createTicker((elapsed) {
+    _seconds.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+  })..start();
+
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  void initState() {
+    super.initState();
     _sync();
   }
 
@@ -48,10 +56,8 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
     _sync();
   }
 
-  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-
   void _sync() {
-    if (widget.loading && !_still) {
+    if (widget.loading) {
       if (!_pulse.isAnimating) _pulse.repeat();
     } else {
       _pulse.stop();
@@ -60,6 +66,8 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
 
   @override
   void dispose() {
+    _lava.dispose();
+    _seconds.dispose();
     _pulse.dispose();
     _enter.dispose();
     super.dispose();
@@ -69,11 +77,10 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
   Widget build(BuildContext context) {
     final ui = context.ui;
     final c = ui.colors;
-    final still = _still;
     final logo = AnimatedBuilder(
       animation: _pulse,
       builder: (context, child) =>
-          Transform.scale(scale: widget.loading && !still ? _beat(_pulse.value) : 1, child: child),
+          Transform.scale(scale: widget.loading ? _beat(_pulse.value) : 1, child: child),
       child: const UiBrandMark(size: 76),
     );
     return Semantics(
@@ -83,7 +90,11 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
         fit: StackFit.expand,
         children: [
           ColoredBox(color: c.background),
-          RepaintBoundary(child: CustomPaint(painter: _MonitorPaper(c))),
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _LavaLamp(time: _seconds, colors: c),
+            ),
+          ),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -116,7 +127,7 @@ class _SplashPulseSceneState extends State<SplashPulseScene> with TickerProvider
                               height: 56,
                               child: RepaintBoundary(
                                 child: CustomPaint(
-                                  painter: _PulseTrace(progress: _pulse, colors: c, still: still),
+                                  painter: _PulseTrace(progress: _pulse, colors: c),
                                 ),
                               ),
                             ),
@@ -185,12 +196,10 @@ double _beat(double t) {
 }
 
 class _PulseTrace extends CustomPainter {
-  _PulseTrace({required this.progress, required this.colors, required this.still})
-    : super(repaint: progress);
+  _PulseTrace({required this.progress, required this.colors}) : super(repaint: progress);
 
   final Animation<double> progress;
   final UiColors colors;
-  final bool still;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -204,10 +213,6 @@ class _PulseTrace extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    if (still) {
-      canvas.drawPath(_ecg, stroke(2.5)..shader = gradient);
-      return;
-    }
     // Pista: el trazo completo, muy tenue.
     canvas.drawPath(_ecg, stroke(2)..color = colors.primary.withValues(alpha: 0.16));
 
@@ -246,70 +251,90 @@ class _PulseTrace extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PulseTrace old) => old.colors != colors || old.still != still;
+  bool shouldRepaint(_PulseTrace old) => old.colors != colors;
 }
 
-/// Papel de electrocardiograma con dos manchas de color y grano.
-class _MonitorPaper extends CustomPainter {
-  _MonitorPaper(this.colors);
+/// Una mancha de la lámpara de lava. [x] e [y] son su esquina, como fracción del ancho y del
+/// alto; [size], como fracción del lado mayor. [dx], [dy] y [shape] son las duraciones (s) de
+/// cada movimiento y [delay] adelanta los tres para que no arranquen juntos.
+class _Blob {
+  const _Blob(
+    this.x,
+    this.y,
+    this.size,
+    this.tone,
+    this.alpha,
+    this.dx,
+    this.dy,
+    this.shape,
+    this.delay,
+  );
 
+  final double x, y, size;
+  final Color Function(UiColors) tone;
+  final double alpha, dx, dy, shape, delay;
+}
+
+final _blobs = [
+  _Blob(-0.12, -0.08, 0.62, (c) => c.primary, 0.34, 23, 17, 13, 1),
+  _Blob(0.40, 0.55, 0.58, (c) => c.accentAlt, 0.32, 19, 29, 11, 2),
+  _Blob(0.48, -0.14, 0.44, (c) => c.success, 0.20, 31, 21, 17, 3),
+  _Blob(-0.14, 0.50, 0.40, (c) => c.primary, 0.24, 27, 15, 19, 4),
+];
+
+/// Va y viene entre -1 y 1 cada [period] segundos, frenando en los extremos.
+double _sway(double t, double period) {
+  final phase = (t / period) % 2;
+  final linear = phase < 1 ? phase : 2 - phase;
+  return Curves.easeInOut.transform(linear) * 2 - 1;
+}
+
+/// Fondo de lámpara de lava: manchas de color difuminadas que flotan sin patrón, y grano.
+class _LavaLamp extends CustomPainter {
+  _LavaLamp({required this.time, required this.colors}) : super(repaint: time);
+
+  final ValueListenable<double> time;
   final UiColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final side = size.shortestSide;
+    final t = time.value;
+    final longest = size.longestSide;
 
-    // Dos manchas: arriba a la izquierda (primario) y abajo a la derecha (acento).
-    void blob(Alignment at, Color color, double alpha) {
-      canvas.drawRect(
-        rect,
+    for (final b in _blobs) {
+      final d = b.size * longest;
+      // Mismo recorrido que la maqueta: ±32 % del tamaño a lo ancho y ±30 % a lo alto.
+      final center = Offset(
+        b.x * size.width + d / 2 + _sway(t + b.dx * 0.37 * b.delay, b.dx) * d * 0.32,
+        b.y * size.height + d / 2 + _sway(t + b.dy * 0.61 * b.delay, b.dy) * d * 0.30,
+      );
+      // La forma respira (crece, se encoge) y se estira hacia un lado que va girando.
+      final s = 2 * math.pi * ((t + b.shape * 0.23 * b.delay) / b.shape);
+      final scale = 1 + 0.15 * math.sin(s) - 0.05 * math.cos(2 * s);
+      final stretch = 1 + 0.12 * math.sin(s * 1.3);
+      final color = b.tone(colors);
+      canvas
+        ..save()
+        ..translate(center.dx, center.dy)
+        ..rotate(0.7 * math.sin(s * 0.5))
+        ..scale(scale * stretch, scale / stretch);
+      final r = d / 2;
+      canvas.drawCircle(
+        Offset.zero,
+        r,
         Paint()
           ..shader = RadialGradient(
-            center: at,
-            radius: 0.9,
             colors: [
-              color.withValues(alpha: alpha),
+              color.withValues(alpha: b.alpha),
+              color.withValues(alpha: b.alpha * 0.4),
               color.withValues(alpha: 0),
             ],
-          ).createShader(rect),
+            stops: const [0, 0.6, 1],
+          ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
       );
+      canvas.restore();
     }
-
-    blob(const Alignment(-0.76, -0.84), colors.primary, 0.16);
-    blob(const Alignment(0.84, 0.92), colors.accentAlt, 0.14);
-
-    // Cuadrícula, que se ve en un anillo: no compite con el logo ni llega a las orillas.
-    canvas.saveLayer(rect, Paint());
-    final fine = Paint()
-      ..color = colors.primary.withValues(alpha: 0.06)
-      ..strokeWidth = 1;
-    final major = Paint()
-      ..color = colors.primary.withValues(alpha: 0.11)
-      ..strokeWidth = 1;
-    final center = rect.center;
-    // Las líneas marcadas pasan por el centro, como en la maqueta.
-    double start(double c, double step) => c - (c / step).ceil() * step;
-    for (var x = start(center.dx, 12); x <= size.width; x += 12) {
-      final isMajor = ((x - center.dx) / 12).round() % 5 == 0;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), isMajor ? major : fine);
-    }
-    for (var y = start(center.dy, 12); y <= size.height; y += 12) {
-      final isMajor = ((y - center.dy) / 12).round() % 5 == 0;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), isMajor ? major : fine);
-    }
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = RadialGradient(
-          radius: 0.5,
-          colors: const [Color(0x00000000), Color(0xFF000000), Color(0x00000000)],
-          stops: const [0.22, 0.62, 1],
-          transform: _Ellipse(size.width * 0.75 / (side / 2), size.height * 0.6 / (side / 2)),
-        ).createShader(rect),
-    );
-    canvas.restore();
 
     // Grano: oscurece un poco en claro y aclara un poco en oscuro.
     canvas.drawRect(
@@ -321,27 +346,10 @@ class _MonitorPaper extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MonitorPaper old) => old.colors != colors;
+  bool shouldRepaint(_LavaLamp old) => old.colors != colors || old.time != time;
 }
 
 final _identity = Matrix4.identity().storage;
-
-/// Escala el degradado radial alrededor del centro para volverlo elipse.
-class _Ellipse extends GradientTransform {
-  const _Ellipse(this.sx, this.sy);
-
-  final double sx;
-  final double sy;
-
-  @override
-  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
-    final c = bounds.center;
-    return Matrix4.identity()
-      ..translateByDouble(c.dx, c.dy, 0, 1)
-      ..scaleByDouble(sx, sy, 1, 1)
-      ..translateByDouble(-c.dx, -c.dy, 0, 1);
-  }
-}
 
 ui.Image? _grainImage;
 

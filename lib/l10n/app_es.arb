@@ -1,51 +1,19 @@
 {
     "@@locale": "es",
-    "appName": "MediOps",
-    "signInTitle": "Bienvenido de nuevo",
     "signUpTitle": "Crea tu cuenta",
-    "signInSubtitle": "Bienvenido de nuevo, por favor ingresa tus datos",
     "signUpSubtitle": "Para pedir citas, ver tu expediente o atender a tus pacientes.",
     "signInTab": "Ingresar",
-    "signUpTab": "Registrarse",
     "verifyEmailTitle": "Revisa tu correo",
-    "verifyEmailSubtitle": "Hemos enviado un código a {email}",
-    "@verifyEmailSubtitle": {
-        "placeholders": {
-            "email": {
-                "type": "String"
-            }
-        }
-    },
-    "privacyNoticeTitle": "Aviso de Privacidad",
     "privacyNoticeCheckbox": "Leí y acepto el",
     "privacyNoticeLink": "Aviso de privacidad",
     "privacyNoticeRequired": "Acepta el aviso para crear tu cuenta.",
     "emailLabel": "Correo electrónico",
-    "emailHint": "nombre@empresa.com",
-    "emailErrorEmpty": "Ingresa un correo electrónico válido",
     "fullNameLabel": "Nombre completo",
     "fullNameHint": "Nombre y apellidos",
-    "fullNameErrorEmpty": "Ingresa tu nombre completo",
     "passwordLabel": "Contraseña",
-    "passwordHint": "••••••••",
-    "passwordErrorEmpty": "Ingresa tu contraseña",
-    "passwordErrorLength": "La contraseña debe tener al menos 6 caracteres",
-    "continueButton": "Continuar",
     "signUpButton": "Crear cuenta",
-    "registrationSuccess": "Registro exitoso. Revisa tu correo para verificar la cuenta.",
-    "orContinueWith": "O CONTINUAR CON",
     "forgotPasswordLink": "¿Olvidaste tu contraseña?",
-    "forgotPasswordTitle": "Recuperar Contraseña",
-    "forgotPasswordSubtitle": "Ingresa tu correo para recibir un código de recuperación",
     "sendCodeButton": "Enviar código",
-    "resetPasswordTitle": "Nueva Contraseña",
-    "resetPasswordSubtitle": "Ingresa el código que enviamos a tu correo y tu nueva contraseña",
-    "codeLabel": "Código de verificación",
-    "codeHint": "123456",
-    "codeErrorEmpty": "Ingresa el código",
-    "newPasswordLabel": "Nueva Contraseña",
-    "resetButton": "Restablecer Contraseña",
-    "resetSuccess": "Contraseña restablecida exitosamente. Inicia sesión con tu nueva contraseña.",
     "signInHeading": "Ingresa a tu cuenta",
     "signInHelp": "Usa el correo con el que te registraste.",
     "signInButton": "Ingresar",
@@ -64,7 +32,6 @@
     "themeLightAction": "Tema claro",
     "languageName": "Español",
     "mfaTitle": "Verificación en dos pasos",
-    "mfaCodeLabel": "Código",
     "mfaCodeHelp": "Cambia cada 30 segundos. Puedes pegarlo completo.",
     "mfaVerify": "Verificar",
     "mfaUseAnotherAccount": "Usar otra cuenta",
@@ -93,7 +60,6 @@
             }
         }
     },
-    "passwordRulesHelp": "Al menos 8 caracteres, con mayúscula, minúscula y número.",
     "signUpErrorTitle": "No pudimos crear tu cuenta",
     "privacyLoadErrorTitle": "No se pudo cargar el aviso de privacidad",
     "privacyLoadingReason": "Cargando el aviso de privacidad…",
@@ -102,7 +68,6 @@
     "passwordRuleUpper": "Una mayúscula",
     "passwordRuleLower": "Una minúscula",
     "passwordRuleNumber": "Un número",
-    "passwordRulesMissing": "A la contraseña le falta algo",
     "privacyFullDocument": "Documento completo",
     "privacyFullDocumentHint": "PDF · se abre en otra pestaña",
     "privacyAcceptNotice": "Aceptar el aviso",
@@ -263,5 +228,7 @@
     "rxPanelDisclaimer": "Las recetas de MediOps son informativas, sin validez oficial.",
     "splashLoading": "Cargando MediOps",
     "splashOfflineBody": "Revisa tu internet. Tu sesión sigue guardada en este dispositivo; en cuanto vuelva la conexión, seguimos.",
-    "splashAutoRetry": "Lo intentamos solos cada 10 segundos."
+    "splashAutoRetry": "Lo intentamos solos cada 10 segundos.",
+    "splashServerTitle": "No pudimos abrir tu cuenta",
+    "splashServerBody": "No es tu internet: nuestro servidor está fallando. Tu sesión sigue guardada en este dispositivo; en cuanto responda, seguimos."
 }

@@ -13,8 +13,8 @@ import '../widgets/splash_pulse_scene.dart';
 /// Carga (propuesta de la etapa 26): el fondo de la app con su textura, el logo, «MediOps» y
 /// el indicador de la variante elegida ([SplashPulseScene]).
 ///
-/// Sin conexión con la sesión guardada lo dice, ofrece reintentar (y reintenta sola cada
-/// 10 segundos) y no saca de la sesión.
+/// Sin conexión (o con el servidor fallando) y con la sesión guardada lo dice, ofrece
+/// reintentar (y reintenta sola cada 10 segundos) y no saca de la sesión.
 class SplashPage extends StatelessWidget {
   const SplashPage({super.key});
 
@@ -30,7 +30,9 @@ class SplashPage extends StatelessWidget {
           return SplashPulseScene(
             loading: offline == null,
             semanticLabel: offline == null ? l10n.splashLoading : null,
-            below: offline == null ? null : _Offline(retrying: offline.retrying),
+            below: offline == null
+                ? null
+                : _Offline(retrying: offline.retrying, serverDown: offline.serverDown),
           );
         },
       ),
@@ -41,9 +43,10 @@ class SplashPage extends StatelessWidget {
 const _autoRetry = Duration(seconds: 10);
 
 class _Offline extends HookWidget {
-  const _Offline({required this.retrying});
+  const _Offline({required this.retrying, required this.serverDown});
 
   final bool retrying;
+  final bool serverDown;
 
   @override
   Widget build(BuildContext context) {
@@ -61,12 +64,20 @@ class _Offline extends HookWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const UiIconBox(icon: Icons.wifi_off_rounded, tone: UiTone.neutral, size: 44),
+          UiIconBox(
+            icon: serverDown ? Icons.cloud_off_rounded : Icons.wifi_off_rounded,
+            tone: serverDown ? UiTone.warning : UiTone.neutral,
+            size: 44,
+          ),
           const SizedBox(height: 12),
-          Text(l10n.offlineTitle, textAlign: TextAlign.center, style: ui.text.item),
+          Text(
+            serverDown ? l10n.splashServerTitle : l10n.offlineTitle,
+            textAlign: TextAlign.center,
+            style: ui.text.item,
+          ),
           const SizedBox(height: 4),
           Text(
-            l10n.splashOfflineBody,
+            serverDown ? l10n.splashServerBody : l10n.splashOfflineBody,
             textAlign: TextAlign.center,
             style: ui.text.support.copyWith(height: 1.45),
           ),

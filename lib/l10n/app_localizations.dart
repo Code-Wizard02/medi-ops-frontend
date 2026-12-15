@@ -98,29 +98,11 @@ abstract class AppLocalizations {
     Locale('es'),
   ];
 
-  /// No description provided for @appName.
-  ///
-  /// In en, this message translates to:
-  /// **'MediOps'**
-  String get appName;
-
-  /// No description provided for @signInTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome Back'**
-  String get signInTitle;
-
   /// No description provided for @signUpTitle.
   ///
   /// In en, this message translates to:
   /// **'Create your account'**
   String get signUpTitle;
-
-  /// No description provided for @signInSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome Back, Please enter Your details'**
-  String get signInSubtitle;
 
   /// No description provided for @signUpSubtitle.
   ///
@@ -134,29 +116,11 @@ abstract class AppLocalizations {
   /// **'Sign In'**
   String get signInTab;
 
-  /// No description provided for @signUpTab.
-  ///
-  /// In en, this message translates to:
-  /// **'Signup'**
-  String get signUpTab;
-
   /// No description provided for @emailLabel.
   ///
   /// In en, this message translates to:
   /// **'Email Address'**
   String get emailLabel;
-
-  /// No description provided for @emailHint.
-  ///
-  /// In en, this message translates to:
-  /// **'name@company.com'**
-  String get emailHint;
-
-  /// No description provided for @emailErrorEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid email address'**
-  String get emailErrorEmpty;
 
   /// No description provided for @fullNameLabel.
   ///
@@ -170,41 +134,11 @@ abstract class AppLocalizations {
   /// **'First and last name'**
   String get fullNameHint;
 
-  /// No description provided for @fullNameErrorEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your full name'**
-  String get fullNameErrorEmpty;
-
   /// No description provided for @passwordLabel.
   ///
   /// In en, this message translates to:
   /// **'Password'**
   String get passwordLabel;
-
-  /// No description provided for @passwordHint.
-  ///
-  /// In en, this message translates to:
-  /// **'••••••••'**
-  String get passwordHint;
-
-  /// No description provided for @passwordErrorEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your password'**
-  String get passwordErrorEmpty;
-
-  /// No description provided for @passwordErrorLength.
-  ///
-  /// In en, this message translates to:
-  /// **'Password must be at least 6 characters'**
-  String get passwordErrorLength;
-
-  /// No description provided for @continueButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get continueButton;
 
   /// No description provided for @signUpButton.
   ///
@@ -212,35 +146,11 @@ abstract class AppLocalizations {
   /// **'Create account'**
   String get signUpButton;
 
-  /// No description provided for @registrationSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Registration successful. Check your email to verify your account.'**
-  String get registrationSuccess;
-
-  /// No description provided for @orContinueWith.
-  ///
-  /// In en, this message translates to:
-  /// **'OR CONTINUE WITH'**
-  String get orContinueWith;
-
   /// No description provided for @forgotPasswordLink.
   ///
   /// In en, this message translates to:
   /// **'Forgot your password?'**
   String get forgotPasswordLink;
-
-  /// No description provided for @forgotPasswordTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset Password'**
-  String get forgotPasswordTitle;
-
-  /// No description provided for @forgotPasswordSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your email to receive a recovery code'**
-  String get forgotPasswordSubtitle;
 
   /// No description provided for @sendCodeButton.
   ///
@@ -248,71 +158,11 @@ abstract class AppLocalizations {
   /// **'Send code'**
   String get sendCodeButton;
 
-  /// No description provided for @resetPasswordTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New Password'**
-  String get resetPasswordTitle;
-
-  /// No description provided for @resetPasswordSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the code we sent to your email and your new password'**
-  String get resetPasswordSubtitle;
-
-  /// No description provided for @codeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Verification code'**
-  String get codeLabel;
-
-  /// No description provided for @codeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'123456'**
-  String get codeHint;
-
-  /// No description provided for @codeErrorEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the code'**
-  String get codeErrorEmpty;
-
-  /// No description provided for @newPasswordLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'New Password'**
-  String get newPasswordLabel;
-
-  /// No description provided for @resetButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset Password'**
-  String get resetButton;
-
-  /// No description provided for @resetSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Password reset successfully. Sign in with your new password.'**
-  String get resetSuccess;
-
   /// No description provided for @verifyEmailTitle.
   ///
   /// In en, this message translates to:
   /// **'Check your email'**
   String get verifyEmailTitle;
-
-  /// No description provided for @verifyEmailSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'We have sent a code to {email}'**
-  String verifyEmailSubtitle(String email);
-
-  /// No description provided for @privacyNoticeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy Notice'**
-  String get privacyNoticeTitle;
 
   /// No description provided for @privacyNoticeCheckbox.
   ///
@@ -440,12 +290,6 @@ abstract class AppLocalizations {
   /// **'Two-step verification'**
   String get mfaTitle;
 
-  /// No description provided for @mfaCodeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Code'**
-  String get mfaCodeLabel;
-
   /// No description provided for @mfaCodeHelp.
   ///
   /// In en, this message translates to:
@@ -530,12 +374,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 digit missing} other{{count} digits missing}}'**
   String mfaMissingDigits(int count);
 
-  /// No description provided for @passwordRulesHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'At least 8 characters, with uppercase, lowercase and a number.'**
-  String get passwordRulesHelp;
-
   /// No description provided for @signUpErrorTitle.
   ///
   /// In en, this message translates to:
@@ -583,12 +421,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One number'**
   String get passwordRuleNumber;
-
-  /// No description provided for @passwordRulesMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'The password is missing something'**
-  String get passwordRulesMissing;
 
   /// No description provided for @privacyFullDocument.
   ///
@@ -1513,6 +1345,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We retry on our own every 10 seconds.'**
   String get splashAutoRetry;
+
+  /// No description provided for @splashServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open your account'**
+  String get splashServerTitle;
+
+  /// No description provided for @splashServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s not your internet: our server is having trouble. Your session is still saved on this device; as soon as it responds, we\'ll continue.'**
+  String get splashServerBody;
 }
 
 class _AppLocalizationsDelegate

@@ -9,16 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'MediOps';
-
-  @override
-  String get signInTitle => 'Welcome Back';
-
-  @override
   String get signUpTitle => 'Create your account';
-
-  @override
-  String get signInSubtitle => 'Welcome Back, Please enter Your details';
 
   @override
   String get signUpSubtitle =>
@@ -28,16 +19,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInTab => 'Sign In';
 
   @override
-  String get signUpTab => 'Signup';
-
-  @override
   String get emailLabel => 'Email Address';
-
-  @override
-  String get emailHint => 'name@company.com';
-
-  @override
-  String get emailErrorEmpty => 'Enter a valid email address';
 
   @override
   String get fullNameLabel => 'Full name';
@@ -46,82 +28,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullNameHint => 'First and last name';
 
   @override
-  String get fullNameErrorEmpty => 'Enter your full name';
-
-  @override
   String get passwordLabel => 'Password';
-
-  @override
-  String get passwordHint => '••••••••';
-
-  @override
-  String get passwordErrorEmpty => 'Enter your password';
-
-  @override
-  String get passwordErrorLength => 'Password must be at least 6 characters';
-
-  @override
-  String get continueButton => 'Continue';
 
   @override
   String get signUpButton => 'Create account';
 
   @override
-  String get registrationSuccess =>
-      'Registration successful. Check your email to verify your account.';
-
-  @override
-  String get orContinueWith => 'OR CONTINUE WITH';
-
-  @override
   String get forgotPasswordLink => 'Forgot your password?';
-
-  @override
-  String get forgotPasswordTitle => 'Reset Password';
-
-  @override
-  String get forgotPasswordSubtitle =>
-      'Enter your email to receive a recovery code';
 
   @override
   String get sendCodeButton => 'Send code';
 
   @override
-  String get resetPasswordTitle => 'New Password';
-
-  @override
-  String get resetPasswordSubtitle =>
-      'Enter the code we sent to your email and your new password';
-
-  @override
-  String get codeLabel => 'Verification code';
-
-  @override
-  String get codeHint => '123456';
-
-  @override
-  String get codeErrorEmpty => 'Enter the code';
-
-  @override
-  String get newPasswordLabel => 'New Password';
-
-  @override
-  String get resetButton => 'Reset Password';
-
-  @override
-  String get resetSuccess =>
-      'Password reset successfully. Sign in with your new password.';
-
-  @override
   String get verifyEmailTitle => 'Check your email';
-
-  @override
-  String verifyEmailSubtitle(String email) {
-    return 'We have sent a code to $email';
-  }
-
-  @override
-  String get privacyNoticeTitle => 'Privacy Notice';
 
   @override
   String get privacyNoticeCheckbox => 'I have read and accept the';
@@ -188,9 +107,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mfaTitle => 'Two-step verification';
 
   @override
-  String get mfaCodeLabel => 'Code';
-
-  @override
   String get mfaCodeHelp =>
       'It changes every 30 seconds. You can paste it whole.';
 
@@ -246,10 +162,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get passwordRulesHelp =>
-      'At least 8 characters, with uppercase, lowercase and a number.';
-
-  @override
   String get signUpErrorTitle => 'We couldn\'t create your account';
 
   @override
@@ -272,9 +184,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordRuleNumber => 'One number';
-
-  @override
-  String get passwordRulesMissing => 'The password is missing something';
 
   @override
   String get privacyFullDocument => 'Full document';
@@ -787,4 +696,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splashAutoRetry => 'We retry on our own every 10 seconds.';
+
+  @override
+  String get splashServerTitle => 'We couldn\'t open your account';
+
+  @override
+  String get splashServerBody =>
+      'It\'s not your internet: our server is having trouble. Your session is still saved on this device; as soon as it responds, we\'ll continue.';
 }

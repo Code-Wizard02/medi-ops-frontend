@@ -8,3 +8,8 @@ class ProfileFailure extends Failure {
 class ProfileOfflineFailure extends ProfileFailure {
   const ProfileOfflineFailure() : super('Sin conexión.');
 }
+
+/// El servidor falló (5xx) al pedir el perfil: tampoco es motivo para soltar la sesión.
+class ProfileServerFailure extends ProfileFailure {
+  const ProfileServerFailure() : super('El servidor no responde.');
+}

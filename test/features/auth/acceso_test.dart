@@ -550,6 +550,18 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       verify(() => _auth.retryConnection()).called(1);
     });
+
+    testWidgets('con el servidor fallando tampoco saca: dice que no es su internet', (
+      tester,
+    ) async {
+      when(() => _auth.state).thenReturn(AuthOffline(_session, serverDown: true));
+      await _pump(tester, '/splash');
+      expect(find.text('No pudimos abrir tu cuenta'), findsOneWidget);
+      expect(find.textContaining('No es tu internet'), findsOneWidget);
+      expect(find.text('Sin conexión'), findsNothing);
+      await tester.tap(find.text('Reintentar'));
+      verify(() => _auth.retryConnection()).called(1);
+    });
   });
 
   group('sesión sin conexión', () {
@@ -596,6 +608,34 @@ void main() {
       seed: () => AuthOffline(_session),
       act: (c) => c.retryConnection(),
       expect: () => [AuthOffline(_session, retrying: true), Authenticated(_session, _active)],
+    );
+
+    blocTest<AuthCubit, AuthState>(
+      'con el servidor fallando (5xx) también conserva la sesión',
+      build: () {
+        when(
+          () => profile(any()),
+        ).thenAnswer((_) async => const FailureResult(ProfileServerFailure()));
+        return cubit;
+      },
+      act: (c) => c.initialize(),
+      expect: () => [const AuthLoading(), AuthOffline(_session, serverDown: true)],
+    );
+
+    blocTest<AuthCubit, AuthState>(
+      'al reintentar con el servidor aún caído lo sigue diciendo',
+      build: () {
+        when(
+          () => profile(any()),
+        ).thenAnswer((_) async => const FailureResult(ProfileServerFailure()));
+        return cubit;
+      },
+      seed: () => AuthOffline(_session, serverDown: true),
+      act: (c) => c.retryConnection(),
+      expect: () => [
+        AuthOffline(_session, retrying: true, serverDown: true),
+        AuthOffline(_session, serverDown: true),
+      ],
     );
 
     blocTest<AuthCubit, AuthState>(

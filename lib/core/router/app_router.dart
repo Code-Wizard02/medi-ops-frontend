@@ -33,6 +33,7 @@ import '../../features/patients/presentation/pages/patient_join_requests_page.da
 import '../../features/patients/presentation/pages/patients_page.dart';
 import '../../features/patients/presentation/pages/represented_page.dart';
 import '../../features/privacy/presentation/pages/privacy_consent_page.dart';
+import '../../features/profile/domain/entities/organization_context.dart';
 import '../../features/profile/presentation/pages/account_settings_page.dart';
 import '../../features/profile/presentation/pages/appearance_settings_page.dart';
 import '../../features/profile/presentation/pages/privacy_history_page.dart';
@@ -489,18 +490,17 @@ final appRouter = GoRouter(
               OrganizationLoaded(organization: final org) => org.id,
               _ => auth.profile.activeOrganizationId,
             };
+            // La dueña y la dirección la ven siempre; el resto, con notifications.read.
+            bool reads(OrganizationContext m) =>
+                m.status == 'ACTIVE' &&
+                (m.governanceRole == 'OWNER' ||
+                    m.governanceRole == 'ADMIN' ||
+                    m.effectiveCapabilities.contains(NotificationCaps.read));
             final canRead = activeOrgId == null
-                ? auth.profile.memberships.any(
-                    (m) =>
-                        m.status == 'ACTIVE' &&
-                        m.effectiveCapabilities.contains(NotificationCaps.read),
-                  )
-                : (auth.profile.memberships
-                          .where((m) => m.organizationId == activeOrgId && m.status == 'ACTIVE')
-                          .firstOrNull
-                          ?.effectiveCapabilities
-                          .contains(NotificationCaps.read) ??
-                      false);
+                ? auth.profile.memberships.any(reads)
+                : auth.profile.memberships.any(
+                    (m) => m.organizationId == activeOrgId && reads(m),
+                  );
             return canRead ? null : '/home';
           },
           builder: (context, state) => const NotificationsConsolePage(),

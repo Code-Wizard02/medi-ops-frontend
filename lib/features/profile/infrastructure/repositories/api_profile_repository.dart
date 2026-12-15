@@ -19,6 +19,9 @@ class ApiProfileRepository implements ProfileRepository {
       return Success(profile);
     } on DioException catch (e) {
       if (e.isOffline) return const FailureResult(ProfileOfflineFailure());
+      if ((e.response?.statusCode ?? 0) >= 500) {
+        return const FailureResult(ProfileServerFailure());
+      }
       return FailureResult(
         ProfileFailure(e.userFriendlyMessage ?? 'Error al obtener el perfil.'),
       );
