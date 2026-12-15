@@ -586,6 +586,7 @@ class _SubjectAppointmentDetailState extends State<SubjectAppointmentDetail> {
         key: ValueKey('avisos-${a.appointmentId}-${a.version}'),
         appointmentId: a.appointmentId,
         patientId: _args.patientId,
+        appointment: a,
       ),
       if (manage)
         Wrap(

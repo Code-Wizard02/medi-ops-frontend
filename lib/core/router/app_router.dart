@@ -58,6 +58,7 @@ import '../../features/telemedicine/domain/telemedicine_models.dart' show Referr
 import '../../features/administration/presentation/pages/audit_page.dart';
 import '../../features/administration/presentation/pages/indicators_page.dart';
 import '../../features/notifications/domain/notifications_models.dart' show NotificationCaps;
+import '../../features/notifications/presentation/components/notification_delivery_detail.dart';
 import '../../features/notifications/presentation/pages/notification_preferences_page.dart';
 import '../../features/notifications/presentation/pages/notifications_console_page.dart';
 import '../../features/organizations/presentation/cubits/organizations_cubit.dart';
@@ -506,7 +507,14 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: 'preferencias',
-              builder: (context, state) => const NotificationPreferencesPage(),
+              builder: (context, state) =>
+                  NotificationPreferencesPage(account: state.uri.queryParameters['cuenta'] == '1'),
+            ),
+            GoRoute(
+              path: 'envio',
+              builder: (context, state) => NotificationDeliveryPage(
+                args: state.extra is DeliveryDetailArgs ? state.extra! as DeliveryDetailArgs : null,
+              ),
             ),
           ],
         ),

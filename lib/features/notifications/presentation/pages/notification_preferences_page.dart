@@ -1,49 +1,106 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../app/di/service_locator.dart';
+import '../../../../core/result/app_result.dart';
+import '../../../../ui/design_system/design_system.dart';
+import '../../../auth/presentation/cubits/auth_cubit.dart';
+import '../../../auth/presentation/cubits/auth_state.dart';
+import '../../../patients/infrastructure/patients_repository.dart';
 import '../components/notification_preferences_section.dart';
 
-/// Página dedicada de preferencias de notificación y consentimiento de WhatsApp
-/// (`/notificaciones/preferencias`, HU-043, HU-044, AP-104).
-class NotificationPreferencesPage extends StatelessWidget {
-  const NotificationPreferencesPage({super.key});
+/// «Avisos y recordatorios» (`/notificaciones/preferencias`, etapa 25): una sola pantalla
+/// según quién la abre.
+///
+/// - Equipo: las de su cuenta (interconsultas y alertas).
+/// - Paciente: las de su expediente, que son las que mandan en los avisos de sus citas.
+/// - Quien sólo representa a alguien, o con `?cuenta=1`: las de su cuenta.
+class NotificationPreferencesPage extends StatefulWidget {
+  const NotificationPreferencesPage({super.key, this.account = false});
+
+  /// Las de la cuenta aunque tenga expediente (lo que le llega de sus representados).
+  final bool account;
+
+  @override
+  State<NotificationPreferencesPage> createState() => _NotificationPreferencesPageState();
+}
+
+class _NotificationPreferencesPageState extends State<NotificationPreferencesPage> {
+  NotificationContact? _contact;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  Future<void> _resolve() async {
+    final email = switch (context.read<AuthCubit>().state) {
+      Authenticated(profile: final p) => p.email,
+      _ => null,
+    };
+    final mine = await serviceLocator<PatientsRepository>().me();
+    if (!mounted) return;
+    setState(() {
+      _ready = true;
+      _contact = switch (mine) {
+        Success(value: final m) => NotificationContact(
+          email: (m.patient.email ?? '').isEmpty ? email : m.patient.email,
+          phone: m.patient.phone,
+          phoneVerified: m.patient.phoneVerified,
+          hasRecord: true,
+        ),
+        FailureResult() => NotificationContact(email: email),
+      };
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
-    return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/profile'),
+    final auth = context.watch<AuthCubit>().state;
+    final staff =
+        auth is Authenticated && auth.profile.memberships.any((m) => m.status == 'ACTIVE');
+    final contact = _contact;
+    final Widget body;
+    if (!_ready || contact == null) {
+      body = const Padding(
+        padding: EdgeInsets.only(top: 40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (staff || widget.account || !contact.hasRecord) {
+      // La cuenta no tiene correo propio distinto: se avisa al de la sesión.
+      final accountEmail = auth is Authenticated ? auth.profile.email : contact.email;
+      body = NotificationPreferencesSection.user(
+        staff: staff,
+        contact: NotificationContact(
+          email: accountEmail,
+          phone: contact.phone,
+          phoneVerified: contact.phoneVerified,
+          hasRecord: contact.hasRecord,
         ),
-        title: Text('Notificaciones y WhatsApp', style: AppTypography.heading3(context)),
-      ),
-      body: SingleChildScrollView(
-        padding: AppDimensions.paddingPage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Administra cómo quieres recibir avisos de tu cuenta. Las preferencias específicas '
-              'de tu expediente de paciente o de tus representados también pueden ajustarse desde '
-              'sus fichas.',
-              style: muted,
-            ),
-            AppDimensions.gap16,
-            NotificationPreferencesSection.user(),
-          ],
+      );
+    } else {
+      body = NotificationPreferencesSection.patient(contact: contact);
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        UiSubpageHeader(
+          title: 'Avisos y recordatorios',
+          subtitle: 'Qué te avisamos y por dónde.',
+          backLabel: 'Perfil',
+          onBack: () => context.canPop() ? context.pop() : context.go('/profile'),
         ),
-      ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: context.uiPagePad),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: body),
+          ),
+        ),
+      ],
     );
   }
 }
