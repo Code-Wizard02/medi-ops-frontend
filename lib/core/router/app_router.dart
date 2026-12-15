@@ -54,6 +54,7 @@ import '../../features/prescriptions/presentation/pages/verify_prescription_page
 import '../../features/panic/presentation/pages/panic_inbox_page.dart';
 import '../../features/panic/presentation/pages/panic_recipients_page.dart';
 import '../../features/telemedicine/presentation/pages/referrals_inbox_page.dart';
+import '../../features/telemedicine/domain/telemedicine_models.dart' show Referral;
 import '../../features/administration/presentation/pages/audit_page.dart';
 import '../../features/administration/presentation/pages/indicators_page.dart';
 import '../../features/notifications/domain/notifications_models.dart' show NotificationCaps;
@@ -446,7 +447,21 @@ final appRouter = GoRouter(
         ),
         GoRoute(path: '/alertas', builder: (context, state) => const PanicInboxPage()),
         GoRoute(path: '/alertas/avisos', builder: (context, state) => const PanicRecipientsPage()),
+        GoRoute(
+          path: '/alertas/:alertId',
+          builder: (context, state) => PanicAlertPage(
+            alertId: state.pathParameters['alertId']!,
+            args: state.extra is PanicAlertArgs ? state.extra! as PanicAlertArgs : null,
+          ),
+        ),
         GoRoute(path: '/interconsultas', builder: (context, state) => const ReferralsInboxPage()),
+        GoRoute(
+          path: '/interconsultas/:referralId',
+          builder: (context, state) => ReferralDetailPage(
+            referralId: state.pathParameters['referralId']!,
+            referral: state.extra is Referral ? state.extra! as Referral : null,
+          ),
+        ),
         GoRoute(
           path: '/notificaciones',
           redirect: (context, state) {

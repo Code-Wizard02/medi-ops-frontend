@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
-import '../../../../shared/widgets/status_badge.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../../scheduling/domain/scheduling_models.dart' show Appointment;
@@ -33,58 +28,39 @@ Future<void> joinVideoRoom(BuildContext context, Future<AppResult<RoomJoin>> req
   }
 }
 
-String _windowText(VideoRoom r) {
-  if (r.opensAt == null || r.closesAt == null) return '';
-  return 'La sala se abre a las ${formatClock(r.opensAt)} y se cierra a las '
-      '${formatClock(r.closesAt)}. No se graba.';
-}
-
 /// La ventana de la sala ya se cerró.
 bool _windowPassed(VideoRoom r) => r.closesAt != null && DateTime.now().isAfter(r.closesAt!);
 
-/// La cita terminó sin que nadie registrara el enlace de Meet: no hubo videoconsulta.
-bool _missedWithoutLink(VideoRoom r) => !r.hasLink && _windowPassed(r);
-
-const _missedText = 'La videoconsulta no se realizó: nunca se registró el enlace de Google Meet.';
-
-String _whyClosed(VideoRoom r) {
-  if (!r.hasLink) {
-    return _missedWithoutLink(r)
-        ? _missedText
-        : 'El médico todavía no registra el enlace de Google Meet. Cuando lo haga podrás '
-              'unirte desde aquí.';
-  }
-  if (r.appointmentStatus != 'CONFIRMED' && r.appointmentStatus != 'IN_ROOM') {
-    return 'La cita no está confirmada.';
-  }
-  final now = DateTime.now();
-  if (r.opensAt != null && now.isBefore(r.opensAt!)) {
-    return 'Podrás entrar desde las ${formatClock(r.opensAt)}.';
-  }
-  return 'La videoconsulta ya terminó.';
-}
-
-/// Sala de la cita para el personal, dentro del detalle de la cita (HU-034, HU-035).
+/// Sala de la cita para el personal, arriba del detalle de la cita (HU-034, HU-035).
 ///
-/// El médico de la cita o recepción capturan el enlace de Google Meet; sólo el médico
-/// de la cita entra, dentro de la ventana. El enlace completo nunca se muestra aquí.
+/// Como la ve el paciente: «Falta el enlace» con «Poner enlace», «Sala lista» con el enlace
+/// enmascarado, o «No se realizó». El médico de la cita o recepción ponen el enlace de
+/// Google Meet; sólo el médico de la cita entra, dentro de la ventana.
 class StaffVideoRoomPanel extends StatefulWidget {
-  const StaffVideoRoomPanel({super.key, required this.organizationId, required this.appointment});
+  const StaffVideoRoomPanel({
+    super.key,
+    required this.organizationId,
+    required this.appointment,
+    this.repository,
+    this.onChanged,
+  });
 
   final String organizationId;
   final Appointment appointment;
+  final TelemedicineRepository? repository;
+
+  /// Se llama al guardar un enlace (la agenda vuelve a revisar sus avisos).
+  final VoidCallback? onChanged;
 
   @override
   State<StaffVideoRoomPanel> createState() => _StaffVideoRoomPanelState();
 }
 
 class _StaffVideoRoomPanelState extends State<StaffVideoRoomPanel> {
-  final _repo = serviceLocator<TelemedicineRepository>();
-  final _link = TextEditingController();
+  late final TelemedicineRepository _repo =
+      widget.repository ?? serviceLocator<TelemedicineRepository>();
   VideoRoom? _room;
-  String? _error;
-  bool _editing = false;
-  bool _saving = false;
+  bool _failed = false;
 
   String get _org => widget.organizationId;
   String get _id => widget.appointment.appointmentId;
@@ -95,160 +71,468 @@ class _StaffVideoRoomPanelState extends State<StaffVideoRoomPanel> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _link.dispose();
-    super.dispose();
-  }
-
   Future<void> _load() async {
+    setState(() => _failed = false);
     final result = await _repo.staffRoom(_org, _id);
     if (!mounted) return;
     setState(() {
       switch (result) {
         case Success(value: final room):
           _room = room;
-          _error = null;
-          _editing = !room.hasLink && room.canEdit && !_windowPassed(room);
-        case FailureResult(failure: final f):
-          _error = f.message;
+        case FailureResult():
+          _failed = true;
       }
     });
   }
 
-  Future<void> _save() async {
-    if (meetCodeOf(_link.text) == null) return;
-    setState(() => _saving = true);
-    final result = await _repo.setLink(_org, _id, _link.text.trim());
-    if (!mounted) return;
-    setState(() => _saving = false);
-    switch (result) {
-      case Success(value: final room):
-        toast(context, 'Enlace de la videoconsulta guardado.');
-        _link.clear();
-        setState(() {
-          _room = room;
-          _editing = false;
-        });
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
+  String get _first {
+    final name = widget.appointment.patientName.trim();
+    return name.isEmpty ? 'El paciente' : name.split(' ').first;
+  }
+
+  Future<void> _setLink() async {
+    final room = await showUiSheet<VideoRoom>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => MeetLinkSheet(
+        organizationId: _org,
+        appointment: widget.appointment,
+        room: _room,
+        repository: _repo,
+      ),
+    );
+    if (room == null || !mounted) return;
+    setState(() => _room = room);
+    final opens = room.opensAt;
+    toast(
+      context,
+      opens == null
+          ? 'Listo: $_first podrá entrar 15 minutos antes.'
+          : 'Listo: $_first podrá entrar desde las ${formatClock(opens)}.',
+    );
+    widget.onChanged?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final muted = AppTypography.bodySmall(context).copyWith(color: colors.textMuted);
+    final ui = context.ui;
     final room = _room;
-    final valid = meetCodeOf(_link.text) != null;
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: AppDimensions.borderRadiusMd,
+    final now = DateTime.now();
+    final window = room?.opensAt != null && room?.closesAt != null
+        ? 'Sala abierta de ${formatClock(room!.opensAt)} a ${formatClock(room.closesAt)} · '
+              'No se graba'
+        : null;
+
+    if (room == null) {
+      return _RoomCard(
+        tone: UiTone.neutral,
+        icon: _failed ? Icons.videocam_off_outlined : Icons.videocam_outlined,
+        loading: !_failed,
+        title: _failed ? 'No pudimos revisar la sala' : 'Revisando la sala…',
+        body: Text(
+          _failed ? 'Revisa tu conexión e inténtalo de nuevo.' : 'Un momento.',
+          style: ui.text.support.copyWith(color: uiBodyText(ui.colors)),
+        ),
+        action: _failed
+            ? UiButton(
+                label: 'Volver a revisar',
+                icon: Icons.refresh_rounded,
+                variant: UiButtonVariant.secondary,
+                expand: true,
+                onPressed: _load,
+              )
+            : null,
+      );
+    }
+
+    final passed = _windowPassed(room);
+    final bodyStyle = ui.text.support.copyWith(color: uiBodyText(ui.colors));
+
+    if (!room.hasLink && passed) {
+      return _RoomCard(
+        tone: UiTone.error,
+        icon: Icons.videocam_off_outlined,
+        title: 'La videoconsulta no se realizó',
+        body: Text(
+          'Nadie puso el enlace de Meet y la sala cerró a las ${formatClock(room.closesAt)}. '
+          'Reprográmala para darle otra hora a $_first.',
+          style: bodyStyle,
+        ),
+      );
+    }
+
+    if (!room.hasLink) {
+      final opens = room.opensAt;
+      final opensText = opens == null
+          ? ''
+          : now.isBefore(opens)
+          ? ' La sala abre a las ${formatClock(opens)}.'
+          : ' La sala ya está abierta.';
+      final doctor = widget.appointment.doctorLabel;
+      return _RoomCard(
+        tone: UiTone.warning,
+        icon: Icons.link_rounded,
+        title: 'Falta el enlace de Google Meet',
+        body: Text(
+          !room.canEdit
+              ? '$_first no podrá entrar hasta que el médico lo ponga.$opensText'
+              : room.participant
+              ? '$_first no podrá entrar hasta que lo pongas.$opensText'
+              : '$_first no podrá entrar hasta que alguien lo ponga. Puedes ponerlo tú; a la '
+                    'sala sólo entra $doctor.',
+          style: bodyStyle,
+        ),
+        action: room.canEdit
+            ? UiButton(
+                label: 'Poner enlace',
+                icon: Icons.link_rounded,
+                variant: UiButtonVariant.secondary,
+                expand: true,
+                onPressed: _setLink,
+              )
+            : null,
+      );
+    }
+
+    final setBy = (room.setByName ?? '').trim();
+    final setAt = room.setAt;
+    final setLine = setBy.isEmpty && setAt == null
+        ? null
+        : [
+            'Lo puso ${setBy.isEmpty ? 'alguien del equipo' : setBy}',
+            if (setAt != null)
+              DateUtils.isSameDay(setAt, now)
+                  ? 'hoy a las ${formatClock(setAt)}'
+                  : 'el ${formatMoment(setAt).split(' ').first} a las ${formatClock(setAt)}',
+          ].join(' ');
+    final String? joinReason = room.canJoin
+        ? null
+        : passed
+        ? 'La sala ya cerró'
+        : room.appointmentStatus != 'CONFIRMED' && room.appointmentStatus != 'IN_ROOM'
+        ? 'La cita no está confirmada'
+        : 'Abre 15 minutos antes de la cita';
+    return _RoomCard(
+      tone: passed ? UiTone.neutral : UiTone.brand,
+      icon: passed ? Icons.videocam_off_outlined : Icons.videocam_outlined,
+      title: passed ? 'La videoconsulta terminó' : 'Sala lista en Google Meet',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if ((room.linkHint ?? '').isNotEmpty)
+            Text(
+              room.linkHint!,
+              style: bodyStyle.copyWith(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w700,
+                color: ui.colors.text,
+              ),
+            ),
+          if (setLine != null) Text('$setLine.', style: bodyStyle),
+        ],
       ),
+      action: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (room.participant && !passed)
+            UiButton(
+              label: 'Entrar a la sala',
+              icon: Icons.videocam_outlined,
+              expand: true,
+              reason: joinReason,
+              onPressed: room.canJoin
+                  ? () => joinVideoRoom(context, _repo.joinAsStaff(_org, _id))
+                  : null,
+            ),
+          if (room.canEdit && !passed) ...[
+            const SizedBox(height: 4),
+            UiButton(
+              label: 'Cambiar enlace',
+              variant: UiButtonVariant.text,
+              size: UiButtonSize.sm,
+              expand: true,
+              onPressed: _setLink,
+            ),
+          ],
+        ],
+      ),
+      footer: passed ? null : window,
+    );
+  }
+}
+
+/// El recuadro de color de la sala: icono, título, texto, acciones y un pie.
+class _RoomCard extends StatelessWidget {
+  const _RoomCard({
+    required this.tone,
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+    this.footer,
+    this.loading = false,
+  });
+
+  final UiTone tone;
+  final IconData icon;
+  final String title;
+  final Widget body;
+  final Widget? action;
+  final String? footer;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final fg = tone.foreground(c);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: tone.container(c), borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(LucideIcons.video, size: 16, color: colors.primary),
-              AppDimensions.hGap8,
-              Expanded(child: Text('Videoconsulta', style: AppTypography.labelMedium(context))),
-              if (room != null && room.hasLink && room.canEdit && !_editing)
-                ShadButton.ghost(
-                  size: ShadButtonSize.sm,
-                  onPressed: () => setState(() => _editing = true),
-                  child: const Text('Cambiar enlace'),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                child: loading
+                    ? Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                      )
+                    : Icon(icon, size: 21, color: fg),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: ui.text.item.copyWith(
+                        fontSize: 16,
+                        color: tone == UiTone.neutral ? c.text : fg,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    body,
+                  ],
+                ),
+              ),
             ],
           ),
-          AppDimensions.gap4,
-          if (_error != null)
-            Text(_error!, style: muted)
-          else if (room == null)
-            const Padding(
-              padding: EdgeInsets.all(AppDimensions.space8),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else ...[
-            if (_missedWithoutLink(room))
-              _MissedNotice(text: _missedText)
-            else
-              Text(
-                room.hasLink
-                    ? 'Sala de Google Meet registrada (${room.linkHint ?? ''})'
-                          '${(room.setByName ?? '').isNotEmpty ? ' por ${room.setByName}' : ''}.'
-                    : 'Sin enlace de Google Meet todavía. El paciente no podrá entrar hasta '
-                          'que se registre.',
-                style: room.hasLink ? muted : muted.copyWith(color: colors.warning),
-              ),
-            if (_windowText(room).isNotEmpty) Text(_windowText(room), style: muted),
-            if (_editing) ...[
-              AppDimensions.gap8,
-              ShadInput(
-                controller: _link,
-                placeholder: const Text('https://meet.google.com/xxx-xxxx-xxx'),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _save(),
-              ),
-              if (_link.text.trim().isNotEmpty && !valid)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppDimensions.space4),
-                  child: Text(
-                    'Pega un enlace de Google Meet: https://meet.google.com/xxx-xxxx-xxx.',
-                    style: muted.copyWith(color: colors.error),
-                  ),
-                ),
-              AppDimensions.gap4,
-              Text(
-                'Crea la reunión en Google Meet y pega aquí su enlace. Sólo lo reciben el '
-                'médico y el paciente, dentro del horario de la cita.',
-                style: muted,
-              ),
-              AppDimensions.gap8,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (room.hasLink)
-                    ShadButton.ghost(
-                      size: ShadButtonSize.sm,
-                      onPressed: () => setState(() {
-                        _editing = false;
-                        _link.clear();
-                      }),
-                      child: const Text('Descartar'),
-                    ),
-                  ShadButton.outline(
-                    size: ShadButtonSize.sm,
-                    onPressed: valid && !_saving ? _save : null,
-                    child: const Text('Guardar enlace'),
-                  ),
-                ],
-              ),
-            ],
-            // Sin enlace no hay sala: no se ofrece «Unirse» (sólo el motivo).
-            if (room.participant && room.hasLink) ...[
-              AppDimensions.gap8,
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ShadButton(
-                  size: ShadButtonSize.sm,
-                  leading: const Icon(LucideIcons.video, size: 14),
-                  onPressed: room.canJoin
-                      ? () => joinVideoRoom(context, _repo.joinAsStaff(_org, _id))
-                      : null,
-                  child: const Text('Unirse a la videoconsulta'),
-                ),
-              ),
-              if (!room.canJoin) Text(_whyClosed(room), style: muted),
-            ],
+          if (action != null) ...[const SizedBox(height: 14), action!],
+          if (footer != null) ...[
+            const SizedBox(height: 6),
+            Text(footer!, textAlign: TextAlign.center, style: ui.text.meta),
           ],
         ],
       ),
     );
   }
 }
+
+/// «Enlace de la videoconsulta»: crear la reunión en Meet y pegar su enlace. Devuelve la
+/// sala ya guardada.
+class MeetLinkSheet extends StatefulWidget {
+  const MeetLinkSheet({
+    super.key,
+    required this.organizationId,
+    required this.appointment,
+    required this.repository,
+    this.room,
+  });
+
+  final String organizationId;
+  final Appointment appointment;
+  final TelemedicineRepository repository;
+  final VideoRoom? room;
+
+  @override
+  State<MeetLinkSheet> createState() => _MeetLinkSheetState();
+}
+
+class _MeetLinkSheetState extends State<MeetLinkSheet> {
+  final _link = TextEditingController();
+  bool _saving = false;
+  String? _serverError;
+
+  @override
+  void dispose() {
+    _link.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _serverError = null;
+    });
+    final result = await widget.repository.setLink(
+      widget.organizationId,
+      widget.appointment.appointmentId,
+      _link.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    switch (result) {
+      case Success(value: final room):
+        Navigator.of(context).pop(room);
+      case FailureResult(failure: final f):
+        final code = f is TelemedicineFailure ? f.code : null;
+        setState(
+          () => _serverError = switch (code) {
+            'ENLACE_EN_USO' => 'Ese enlace ya es de otra cita. Crea una reunión nueva para esta.',
+            'DATOS_INVALIDOS' => _notMeet,
+            _ => f.message,
+          },
+        );
+    }
+  }
+
+  static const _notMeet =
+      'Ese enlace no es de Google Meet. Se ve así: meet.google.com/abc-defg-hij';
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final wide = context.uiWide;
+    final a = widget.appointment;
+    final room = widget.room;
+    final first = a.patientName.trim().isEmpty
+        ? 'el paciente'
+        : a.patientName.trim().split(' ').first;
+    final text = _link.text.trim();
+    final valid = meetCodeOf(text) != null;
+    final error = _serverError ?? (text.isNotEmpty && !valid ? _notMeet : null);
+    final missing = text.isEmpty
+        ? 'Pega el enlace de la reunión'
+        : !valid
+        ? 'Tiene que ser de Google Meet'
+        : _serverError != null
+        ? 'Pega el enlace de una reunión nueva'
+        : null;
+    final start = a.start;
+    final when = start == null
+        ? ''
+        : DateUtils.isSameDay(start, DateTime.now())
+        ? 'hoy a las ${formatClock(start)}'
+        : 'el ${formatMoment(start).split(' ').first} a las ${formatClock(start)}';
+    final window = room?.opensAt != null && room?.closesAt != null
+        ? ', de ${formatClock(room!.opensAt)} a ${formatClock(room.closesAt)}'
+        : ', dentro del horario de la cita';
+
+    Widget step(int n, String title, Widget child) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: UiTone.brand.container(ui.colors),
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            '$n',
+            style: ui.text.meta.copyWith(
+              color: ui.colors.primary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(title, style: ui.text.item.copyWith(fontSize: 15)),
+              ),
+              const SizedBox(height: 8),
+              child,
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return UiSheet(
+      title: 'Enlace de la videoconsulta',
+      subtitle: [patientLabelOf(a), when].where((s) => s.isNotEmpty).join(' · '),
+      actions: [
+        UiButton(
+          label: 'Cancelar',
+          variant: UiButtonVariant.secondary,
+          expand: !wide,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        UiButton(
+          label: 'Guardar enlace',
+          expand: !wide,
+          reason: missing,
+          loading: _saving,
+          onPressed: missing == null && !_saving ? _save : null,
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          step(
+            1,
+            'Crea la reunión en Google Meet',
+            Align(
+              alignment: Alignment.centerLeft,
+              child: UiButton(
+                label: 'Abrir Google Meet',
+                icon: Icons.open_in_new_rounded,
+                variant: UiButtonVariant.secondary,
+                size: UiButtonSize.sm,
+                onPressed: () => launchUrl(
+                  Uri.parse('https://meet.google.com/new'),
+                  webOnlyWindowName: '_blank',
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          step(
+            2,
+            'Copia su enlace y pégalo aquí',
+            UiField(
+              label: 'Enlace de Google Meet',
+              controller: _link,
+              hint: 'meet.google.com/abc-defg-hij',
+              prefixIcon: Icons.link_rounded,
+              suffix: valid && _serverError == null
+                  ? Icon(Icons.check_rounded, size: 18, color: ui.colors.success)
+                  : null,
+              error: error,
+              help: 'Sólo lo reciben tú y $first$window. No se graba.',
+              keyboardType: TextInputType.url,
+              autofocus: true,
+              onChanged: (_) => setState(() => _serverError = null),
+              onSubmitted: (_) {
+                if (missing == null && !_saving) _save();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String patientLabelOf(Appointment a) => a.patientName.isNotEmpty ? a.patientName : 'Paciente';
 
 /// Sala de la videoconsulta en el detalle de la cita del paciente o del tutor que gestiona
 /// sus citas (HU-035): si se puede entrar y, si no, por qué y cuándo. Las condiciones ya
@@ -522,46 +806,22 @@ class _SubjectVideoRoomCardState extends State<SubjectVideoRoomCard> {
   static String _weekday(DateTime d) => _weekdays[d.weekday - 1];
 }
 
-/// Aviso destacado de una videoconsulta que no se realizó por falta de enlace.
-class _MissedNotice extends StatelessWidget {
-  const _MissedNotice({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.space8),
-      decoration: BoxDecoration(
-        color: colors.error.withValues(alpha: 0.10),
-        borderRadius: AppDimensions.borderRadiusMd,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(LucideIcons.videoOff, size: 16, color: colors.error),
-          AppDimensions.hGap8,
-          Expanded(
-            child: Text(
-              text,
-              style: AppTypography.bodySmall(context).copyWith(color: colors.error),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Etiqueta de la agenda del personal para una videoconsulta sin enlace de Meet (HU-034):
-/// avisa antes de que el paciente llegue a la sala y, si la hora pasó, que no se realizó.
+/// El renglón de una videoconsulta en la agenda del personal con su aviso (HU-034):
+/// «· falta el enlace» antes de la hora y «· no se realizó» si la sala cerró sin enlace.
 /// Sólo consulta la sala de las videoconsultas de las próximas 24 horas o de hoy.
 class VideoLinkAgendaTag extends StatefulWidget {
-  const VideoLinkAgendaTag({super.key, required this.organizationId, required this.appointment});
+  const VideoLinkAgendaTag({
+    super.key,
+    required this.organizationId,
+    required this.appointment,
+    required this.label,
+  });
 
   final String organizationId;
   final Appointment appointment;
+
+  /// Lo que dice la fila («Videoconsulta»); el aviso va detrás.
+  final String label;
 
   /// Vale la pena consultar la sala de esta cita.
   static bool applies(Appointment a) {
@@ -599,16 +859,26 @@ class _VideoLinkAgendaTagState extends State<VideoLinkAgendaTag> {
 
   @override
   Widget build(BuildContext context) {
+    final ui = context.ui;
     final room = _room;
-    if (room == null || room.hasLink) return const SizedBox.shrink();
-    final now = DateTime.now();
-    final opens = room.opensAt ?? widget.appointment.start?.subtract(const Duration(minutes: 15));
-    final (label, type) = _windowPassed(room)
-        ? ('No se realizó · sin enlace', StatusType.error)
-        : (opens != null && !now.isBefore(opens))
-        ? ('Falta el enlace de Meet', StatusType.error)
-        : ('Sin enlace de Meet', StatusType.warning);
-    return StatusBadge(label: label, type: type);
+    final (String? tag, Color color) = room == null || room.hasLink
+        ? (null, ui.colors.warning)
+        : _windowPassed(room)
+        ? ('· no se realizó', ui.colors.danger)
+        : ('· falta el enlace', ui.colors.warning);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: widget.label),
+          if (tag != null)
+            TextSpan(
+              text: ' $tag',
+              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            ),
+        ],
+      ),
+      style: ui.text.support,
+    );
   }
 }
 

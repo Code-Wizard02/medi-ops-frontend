@@ -368,6 +368,15 @@ class _AppointmentDetailViewState extends State<AppointmentDetailView> {
           _StepButton(step: step, now: now, busy: _busy, onPressed: () => _step(step)),
           const SizedBox(height: 24),
         ],
+        // Épica 6: la sala de Meet arriba, como la ve el paciente (HU-034, HU-035).
+        if (isVideo(a)) ...[
+          StaffVideoRoomPanel(
+            organizationId: _org,
+            appointment: a,
+            onChanged: () => widget.onChanged?.call(_a),
+          ),
+          const SizedBox(height: 24),
+        ],
         if (a.status == 'PENDING_PAYMENT') ...[
           const UiNotice(
             tone: UiTone.warning,
@@ -397,11 +406,6 @@ class _AppointmentDetailViewState extends State<AppointmentDetailView> {
             appointment: a,
             canInitiate: widget.scope.manages,
           ),
-        ],
-        // Épica 6: la sala de Meet de la videoconsulta (HU-034, HU-035).
-        if (isVideo(a)) ...[
-          const SizedBox(height: 16),
-          StaffVideoRoomPanel(organizationId: _org, appointment: a),
         ],
         if (change || noShow) ...[
           const SizedBox(height: 28),

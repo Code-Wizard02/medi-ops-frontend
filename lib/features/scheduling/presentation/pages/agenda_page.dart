@@ -722,6 +722,7 @@ class _AgendaPageState extends State<AgendaPage> {
                   key: ValueKey('${a.appointmentId}#$_roomsRevision'),
                   organizationId: org,
                   appointment: a,
+                  label: a.serviceName.isEmpty ? (modalityLabels[a.modality] ?? '') : a.serviceName,
                 )
               : null,
           onTap: () => _open(a),
@@ -1042,7 +1043,6 @@ class _AppointmentRow extends StatelessWidget {
         ),
       );
     }
-    if (video != null) footer.add(video!);
 
     final row = UiListItem(
       leading: SizedBox(
@@ -1060,7 +1060,12 @@ class _AppointmentRow extends StatelessWidget {
         ),
       ),
       title: patientLabel(a),
-      detail: a.serviceName.isEmpty ? modalityLabels[a.modality] : a.serviceName,
+      detail: video != null
+          ? null
+          : a.serviceName.isEmpty
+          ? modalityLabels[a.modality]
+          : a.serviceName,
+      body: video,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
