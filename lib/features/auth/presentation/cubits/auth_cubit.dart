@@ -6,6 +6,7 @@ import '../../../../core/errors/backend_error_code.dart';
 import '../../../../core/usecases/use_case.dart';
 import '../../../profile/application/use_cases/get_my_profile.dart';
 import '../../../profile/domain/entities/user_profile.dart';
+import '../../../profile/domain/errors/profile_failure.dart';
 import '../../application/use_cases/get_current_session.dart';
 import '../../application/use_cases/sign_in.dart';
 import '../../application/use_cases/sign_out.dart';
@@ -184,6 +185,14 @@ class AuthCubit extends Cubit<AuthState> {
     await _fetchProfileAndEmitState(session);
   }
 
+  /// Vuelve a pedir el perfil tras quedarse sin conexión, sin soltar la sesión guardada.
+  Future<void> retryConnection() async {
+    final current = state;
+    if (current is! AuthOffline || current.retrying) return;
+    emit(AuthOffline(current.session, retrying: true));
+    await _fetchProfileAndEmitState(current.session);
+  }
+
   /// Relee /users/me sin pasar por la pantalla de carga, p. ej. tras unirse a
   /// otra organización.
   Future<void> refreshProfile() async {
@@ -238,7 +247,8 @@ class AuthCubit extends Cubit<AuthState> {
         }
       },
       (failure) {
-        emit(const Unauthenticated());
+        // Sin conexión la sesión sigue guardada: no es lo mismo que no tener sesión.
+        emit(failure is ProfileOfflineFailure ? AuthOffline(session) : const Unauthenticated());
       },
     );
   }

@@ -453,4 +453,339 @@ class AppLocalizationsEs extends AppLocalizations {
   String signedInAs(String email) {
     return 'Entraste como $email.';
   }
+
+  @override
+  String get forgotHeading => 'Recupera tu contraseña';
+
+  @override
+  String get forgotHelp =>
+      'Escribe el correo de tu cuenta y te enviaremos un código para crear una nueva.';
+
+  @override
+  String get forgotGoogleNote =>
+      'Si siempre entras con Google, tu cuenta no usa contraseña: vuelve y elige «Continuar con Google».';
+
+  @override
+  String get forgotRememberedPrompt => '¿La recordaste?';
+
+  @override
+  String get forgotBack => 'Volver a Ingresar';
+
+  @override
+  String get forgotLimitTitle => 'Pediste varios códigos seguidos';
+
+  @override
+  String get forgotLimitBody =>
+      'Espera unos minutos antes de pedir otro. Si ya te llegó uno, úsalo.';
+
+  @override
+  String get forgotHaveCode => 'Ya tengo un código';
+
+  @override
+  String get forgotLimitReason => 'Inténtalo de nuevo en unos minutos';
+
+  @override
+  String get forgotErrorTitle => 'No pudimos enviar el código';
+
+  @override
+  String get offlineTitle => 'Sin conexión';
+
+  @override
+  String get offlineBody => 'Revisa tu internet e inténtalo de nuevo.';
+
+  @override
+  String get serverErrorBody =>
+      'Algo falló de nuestro lado. Inténtalo de nuevo en unos minutos.';
+
+  @override
+  String get resetHeading => 'Crea tu nueva contraseña';
+
+  @override
+  String resetHelp(String email) {
+    return 'Escribe el código que enviamos a $email y elige una contraseña nueva.';
+  }
+
+  @override
+  String get resetCodeLabel => 'Código de 6 dígitos';
+
+  @override
+  String get resetCodeHelp =>
+      'Puedes pegarlo completo. Revisa también el spam.';
+
+  @override
+  String get resetCodeWrong =>
+      'El código no coincide. Usa el del último correo que te enviamos.';
+
+  @override
+  String get resetNewPassword => 'Contraseña nueva';
+
+  @override
+  String get resetRepeatPassword => 'Repite la contraseña nueva';
+
+  @override
+  String get resetMismatch => 'No coincide con la contraseña nueva';
+
+  @override
+  String get resetSave => 'Guardar contraseña';
+
+  @override
+  String get resetWrongEmailPrompt => '¿No es tu correo?';
+
+  @override
+  String get resetWrongEmailLink => 'Escribir otro';
+
+  @override
+  String get resetExpiredTitle => 'El código ya venció';
+
+  @override
+  String get resetExpiredBody =>
+      'Por seguridad, cada código dura poco tiempo. Pide otro; tu contraseña nueva se queda escrita.';
+
+  @override
+  String get resetSendNew => 'Enviar un código nuevo';
+
+  @override
+  String get resetLimitTitle => 'Demasiados intentos';
+
+  @override
+  String get resetLimitBody =>
+      'Por seguridad pausamos los intentos con este correo. Espera unos minutos y vuelve a intentarlo.';
+
+  @override
+  String get resetUnknownTitle => 'No hay una cuenta con este correo';
+
+  @override
+  String get resetUnknownBody => 'Revisa que esté bien escrito o usa otro.';
+
+  @override
+  String get resetErrorTitle => 'No pudimos guardar tu contraseña';
+
+  @override
+  String get resetReasonEmpty => 'Escribe el código y tu contraseña nueva';
+
+  @override
+  String get resetReasonCode => 'Corrige el código';
+
+  @override
+  String get resetReasonExpired => 'Pide un código nuevo';
+
+  @override
+  String get resetReasonLimit => 'Espera unos minutos';
+
+  @override
+  String get resetReasonRules => 'A la contraseña le falta algo de la lista';
+
+  @override
+  String get resetReasonMismatch => 'Las dos contraseñas deben coincidir';
+
+  @override
+  String get resetReasonRulesMismatch =>
+      'Completa la lista y que las dos coincidan';
+
+  @override
+  String get resetCodeSent => 'Te enviamos un código nuevo';
+
+  @override
+  String get passwordChangedTitle => 'Listo, tu contraseña cambió';
+
+  @override
+  String get passwordChangedBody =>
+      'Ingresa con la nueva. Si tienes la verificación en dos pasos, también te pediremos el código.';
+
+  @override
+  String get googleLoadingTitle => 'Entrando con Google';
+
+  @override
+  String get googleLoadingBody => 'Un momento: estamos confirmando tu cuenta.';
+
+  @override
+  String get googleLoadingFoot => 'Esto toma unos segundos';
+
+  @override
+  String get googleLinkingTitle => 'Uniendo Google a tu cuenta';
+
+  @override
+  String get googleLinkingBody =>
+      'Ya tenías una cuenta con este correo. Desde ahora puedes entrar con tu contraseña o con Google.';
+
+  @override
+  String get googleLinkingFoot => 'Volviendo a Google para terminar…';
+
+  @override
+  String get googleCancelledTitle => 'Ingreso cancelado';
+
+  @override
+  String get googleCancelledBody =>
+      'Cerraste la ventana de Google antes de elegir una cuenta. No pasó nada: puedes intentarlo otra vez.';
+
+  @override
+  String get googleRetry => 'Intentar de nuevo con Google';
+
+  @override
+  String get googleWithEmail => 'Ingresar con correo y contraseña';
+
+  @override
+  String get googlePendingTitle => 'Falta verificar tu correo';
+
+  @override
+  String get googlePendingBody =>
+      'Ya hay una cuenta de MediOps con este correo, pero aún no se verifica. Ingresa con tu contraseña: te pediremos el código que te enviamos y después podrás usar Google también.';
+
+  @override
+  String get googleWithPassword => 'Ingresar con contraseña';
+
+  @override
+  String get googleOtherTitle => 'Usa otra cuenta de Google';
+
+  @override
+  String get googleOtherBody =>
+      'Google no ha confirmado el correo de esa cuenta, así que no podemos usarla para entrar.';
+
+  @override
+  String get googleChooseOther => 'Elegir otra cuenta de Google';
+
+  @override
+  String get googleExistsTitle => 'Ya tienes una cuenta con este correo';
+
+  @override
+  String get googleExistsBody =>
+      'Ingresa con tu correo y contraseña. Si no la recuerdas, puedes crear una nueva.';
+
+  @override
+  String get googleDisabledTitle => 'Tu cuenta está desactivada';
+
+  @override
+  String get googleDisabledBody =>
+      'No puedes entrar con esta cuenta. Escribe a soporte si crees que es un error.';
+
+  @override
+  String get googleErrorTitle => 'Algo falló con Google';
+
+  @override
+  String get googleErrorBody =>
+      'No pudimos confirmar tu cuenta. Inténtalo de nuevo; si sigue pasando, ingresa con tu correo y contraseña.';
+
+  @override
+  String get googleOfflineBody =>
+      'No pudimos confirmar tu cuenta porque no hay conexión. Revisa tu internet e inténtalo de nuevo.';
+
+  @override
+  String get rxVerifyTitle => 'Verificar una receta';
+
+  @override
+  String get rxVerifyHelp =>
+      'Confirma si una receta fue emitida en MediOps y si sigue vigente.';
+
+  @override
+  String get rxVerifyResultHelp => 'Resultado del código que abriste.';
+
+  @override
+  String get rxCodeLabel => 'Código de la receta';
+
+  @override
+  String get rxCodeHint => 'Por ejemplo, KPT8-JJKR-GJZK';
+
+  @override
+  String get rxCodeHelp =>
+      'Está al pie de la receta, junto al código QR. Puedes escribirlo con o sin guiones.';
+
+  @override
+  String get rxCodeMissing => 'Escribe el código completo';
+
+  @override
+  String get rxVerifyButton => 'Verificar';
+
+  @override
+  String get rxTryAgain => 'Volver a intentar';
+
+  @override
+  String get rxNotFound =>
+      'No encontramos una receta con este código. Revisa que esté completo: son 12 letras y números.';
+
+  @override
+  String get rxNotFoundHint =>
+      'Si el código está bien escrito y no aparece, la receta no se emitió en MediOps. Consulta a quien la firmó.';
+
+  @override
+  String get rxOfflineBody =>
+      'No pudimos consultar la receta. Revisa tu internet e inténtalo de nuevo.';
+
+  @override
+  String get rxErrorTitle => 'No pudimos consultar la receta';
+
+  @override
+  String get rxValid => 'Receta vigente';
+
+  @override
+  String get rxValidBody => 'Fue emitida en MediOps y no se ha cancelado.';
+
+  @override
+  String get rxCancelled => 'Receta cancelada';
+
+  @override
+  String get rxCancelledBody =>
+      'Quien la emitió la canceló: ya no debe usarse.';
+
+  @override
+  String get rxCode => 'Código';
+
+  @override
+  String get rxIssued => 'Emitida';
+
+  @override
+  String get rxClinic => 'Clínica';
+
+  @override
+  String get rxDoctor => 'Médico';
+
+  @override
+  String get rxLicense => 'Cédula profesional';
+
+  @override
+  String get rxPrivacy =>
+      'Por privacidad no mostramos al paciente ni los medicamentos. Compara el código, la fecha y el médico con la receta impresa.';
+
+  @override
+  String get rxVerifyOther => 'Verificar otro código';
+
+  @override
+  String get rxGoToApp => 'Ingresar a MediOps';
+
+  @override
+  String get rxPanelHeadline =>
+      'Confirma que una receta fue emitida en MediOps.';
+
+  @override
+  String get rxPanelScanTitle => 'Escanea el QR o escribe el código';
+
+  @override
+  String get rxPanelScanText => 'Los dos están al pie de la receta impresa.';
+
+  @override
+  String get rxPanelStatusTitle => 'Vigente o cancelada';
+
+  @override
+  String get rxPanelStatusText =>
+      'Te decimos si sigue vigente, cuándo se emitió y quién la firmó.';
+
+  @override
+  String get rxPanelPrivacyTitle => 'Sin datos del paciente';
+
+  @override
+  String get rxPanelPrivacyText =>
+      'Por privacidad, aquí no se muestran el paciente ni los medicamentos.';
+
+  @override
+  String get rxPanelDisclaimer =>
+      'Las recetas de MediOps son informativas, sin validez oficial.';
+
+  @override
+  String get splashLoading => 'Cargando MediOps';
+
+  @override
+  String get splashOfflineBody =>
+      'Revisa tu internet. Tu sesión sigue guardada en este dispositivo; en cuanto vuelva la conexión, seguimos.';
+
+  @override
+  String get splashAutoRetry => 'Lo intentamos solos cada 10 segundos.';
 }

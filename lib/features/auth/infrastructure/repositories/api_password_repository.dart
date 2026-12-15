@@ -27,6 +27,7 @@ class ApiPasswordRepository implements PasswordRepository {
       );
       return const Success(null);
     } on DioException catch (e) {
+      if (e.isOffline) return const FailureResult(NetworkFailure());
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
         return switch (statusCode) {
@@ -59,12 +60,20 @@ class ApiPasswordRepository implements PasswordRepository {
       );
       return const Success(null);
     } on DioException catch (e) {
+      if (e.isOffline) return const FailureResult(NetworkFailure());
       if (e.response != null) {
         final statusCode = e.response!.statusCode;
+        final code = e.problemDetails.code;
 
-        return switch (statusCode) {
-          404 => const FailureResult(UserNotFoundFailure()),
-          400 when e.userFriendlyMessage != null =>
+        return switch ((statusCode, code)) {
+          (_, 'CODIGO_INVALIDO') => const FailureResult(InvalidCodeFailure()),
+          (_, 'CODIGO_EXPIRADO') => const FailureResult(ExpiredCodeFailure()),
+          // El servidor responde 400 AUTH_ERROR cuando Cognito pausa los intentos
+          // (LimitExceededException); 429 por si un día lo dice como en forgot-password.
+          (429, _) || (_, 'LIMITE_EXCEDIDO') || (400, 'AUTH_ERROR') =>
+            const FailureResult(TooManyRequestsFailure()),
+          (404, _) => const FailureResult(UserNotFoundFailure()),
+          (400, _) when e.userFriendlyMessage != null =>
             FailureResult(PasswordPolicyFailure(e.userFriendlyMessage!)),
           _ => const FailureResult(ServerFailure()),
         };

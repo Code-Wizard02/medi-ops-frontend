@@ -104,7 +104,10 @@ final appRouter = GoRouter(
       return null;
     }
 
-    final isCheckingAuth = authState is AuthInitial || authState is AuthLoading;
+    // Sin conexión con la sesión guardada se queda en la carga (que lo dice y reintenta)
+    // en vez de caer al ingreso como si no hubiera sesión.
+    final isCheckingAuth =
+        authState is AuthInitial || authState is AuthLoading || authState is AuthOffline;
 
     if (isCheckingAuth) {
       if (state.uri.path == '/splash') return null;
@@ -184,14 +187,25 @@ final appRouter = GoRouter(
           VerifiedEmail(:final email) => email,
           _ => null,
         },
+        passwordChangedEmail: switch (state.extra) {
+          PasswordChanged(:final email) => email,
+          _ => null,
+        },
       ),
     ),
-    GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
+    GoRoute(
+      path: '/forgot-password',
+      builder: (context, state) => ForgotPasswordPage(email: state.extra as String?),
+    ),
     GoRoute(
       path: '/reset-password',
-      builder: (context, state) {
-        final email = state.extra as String? ?? '';
-        return ResetPasswordPage(email: email);
+      builder: (context, state) => switch (state.extra) {
+        ResetPasswordArgs(:final email, :final codeSent) => ResetPasswordPage(
+          email: email,
+          codeSent: codeSent,
+        ),
+        String() => ResetPasswordPage(email: state.extra! as String),
+        _ => const ResetPasswordPage(email: ''),
       },
     ),
     GoRoute(

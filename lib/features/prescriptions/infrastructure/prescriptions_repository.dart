@@ -20,7 +20,9 @@ class PrescriptionsRepository {
       return Success(await run());
     } on DioException catch (e) {
       final data = e.response?.data;
-      final code = data is Map<String, dynamic> ? data['code'] as String? : null;
+      final code = e.isOffline
+          ? PrescriptionFailure.offline
+          : (data is Map<String, dynamic> ? data['code'] as String? : null);
       return FailureResult(
         PrescriptionFailure(
           e.userFriendlyMessage ?? 'No se pudo completar la operación.',

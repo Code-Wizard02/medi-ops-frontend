@@ -5,6 +5,9 @@ import '../../../core/errors/failure.dart';
 class PrescriptionFailure extends Failure {
   const PrescriptionFailure(super.message, {this.code});
 
+  /// [code] cuando la petición no llegó al servidor (sin internet).
+  static const offline = 'SIN_CONEXION';
+
   final String? code;
 
   @override

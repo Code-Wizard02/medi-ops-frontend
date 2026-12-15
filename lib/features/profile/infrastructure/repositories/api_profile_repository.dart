@@ -18,6 +18,7 @@ class ApiProfileRepository implements ProfileRepository {
       final profile = await _remoteDataSource.getMyProfile();
       return Success(profile);
     } on DioException catch (e) {
+      if (e.isOffline) return const FailureResult(ProfileOfflineFailure());
       return FailureResult(
         ProfileFailure(e.userFriendlyMessage ?? 'Error al obtener el perfil.'),
       );

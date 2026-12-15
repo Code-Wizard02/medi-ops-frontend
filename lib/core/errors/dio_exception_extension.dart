@@ -20,4 +20,10 @@ extension DioExceptionX on DioException {
     }
     return null;
   }
+
+  /// La petición no llegó al servidor o no hubo respuesta: sin internet, tiempo agotado.
+  bool get isOffline =>
+      response == null &&
+      type != DioExceptionType.cancel &&
+      type != DioExceptionType.badCertificate;
 }

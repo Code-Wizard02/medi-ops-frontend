@@ -30,6 +30,20 @@ final class Unauthenticated extends AuthState {
   const Unauthenticated();
 }
 
+/// Hay una sesión guardada pero no se pudo pedir el perfil por falta de conexión. No es
+/// «sin sesión»: la carga lo dice, reintenta y no manda al ingreso.
+final class AuthOffline extends AuthState {
+  const AuthOffline(this.session, {this.retrying = false});
+
+  final AuthSession session;
+
+  /// Hay un reintento en curso.
+  final bool retrying;
+
+  @override
+  List<Object?> get props => [session, retrying];
+}
+
 final class Authenticated extends AuthState {
   const Authenticated(this.session, this.profile);
 

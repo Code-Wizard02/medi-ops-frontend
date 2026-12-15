@@ -24,13 +24,21 @@ import '../widgets/sign_in_layout.dart';
 /// cambia el formulario en la misma pantalla. Cuando el servidor pide el segundo paso, la
 /// pantalla muestra la verificación con la flecha para usar otra cuenta.
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key, this.register = false, this.verifiedEmail});
+  const LoginPage({
+    super.key,
+    this.register = false,
+    this.verifiedEmail,
+    this.passwordChangedEmail,
+  });
 
   /// Abre directo en «Crear cuenta» (p. ej. desde el enlace de una invitación).
   final bool register;
 
   /// Recién verificado: el correo ya va escrito, con el aviso «Correo verificado».
   final String? verifiedEmail;
+
+  /// Recién cambiada la contraseña: el correo ya va escrito, con el aviso «Listo».
+  final String? passwordChangedEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -40,16 +48,21 @@ class LoginPage extends StatelessWidget {
         BlocProvider(create: (_) => serviceLocator<OnboardingCubit>()),
         BlocProvider(create: (_) => serviceLocator<PrivacyConfigCubit>()..fetchCurrentConfig()),
       ],
-      child: _SignInView(register: register, verifiedEmail: verifiedEmail),
+      child: _SignInView(
+        register: register,
+        verifiedEmail: verifiedEmail,
+        passwordChangedEmail: passwordChangedEmail,
+      ),
     );
   }
 }
 
 class _SignInView extends HookWidget {
-  const _SignInView({this.register = false, this.verifiedEmail});
+  const _SignInView({this.register = false, this.verifiedEmail, this.passwordChangedEmail});
 
   final bool register;
   final String? verifiedEmail;
+  final String? passwordChangedEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +121,7 @@ class _SignInView extends HookWidget {
                     onGoogle: onGoogle,
                     onCreateAccount: () => registering.value = true,
                     verifiedEmail: verifiedEmail,
+                    passwordChangedEmail: passwordChangedEmail,
                   ),
           ),
         );
@@ -119,6 +133,13 @@ class _SignInView extends HookWidget {
 /// `extra` de la ruta `/` al terminar de verificar el correo.
 class VerifiedEmail {
   const VerifiedEmail(this.email);
+
+  final String email;
+}
+
+/// `extra` de la ruta `/` al terminar de crear la contraseña nueva.
+class PasswordChanged {
+  const PasswordChanged(this.email);
 
   final String email;
 }

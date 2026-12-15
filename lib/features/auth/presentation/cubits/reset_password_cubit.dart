@@ -31,7 +31,12 @@ class ResetPasswordCubit extends Cubit<ResetPasswordState> {
     final validationError =
         <ValueObject>[emailVo, codeVo, passwordVo].validateFirst();
     if (validationError != null) {
-      emit(ResetPasswordFailure(validationError));
+      emit(ResetPasswordFailure(
+        validationError,
+        problem: codeVo.validate() != null
+            ? ResetPasswordProblem.wrongCode
+            : ResetPasswordProblem.password,
+      ));
       return;
     }
 
@@ -49,6 +54,15 @@ class ResetPasswordCubit extends Cubit<ResetPasswordState> {
         failure is AuthFailure
             ? failure.toUserFriendlyMessage()
             : failure.message,
+        problem: switch (failure) {
+          InvalidCodeFailure() => ResetPasswordProblem.wrongCode,
+          ExpiredCodeFailure() => ResetPasswordProblem.expiredCode,
+          TooManyRequestsFailure() => ResetPasswordProblem.tooManyAttempts,
+          PasswordPolicyFailure() => ResetPasswordProblem.password,
+          UserNotFoundFailure() => ResetPasswordProblem.unknownEmail,
+          NetworkFailure() => ResetPasswordProblem.offline,
+          _ => ResetPasswordProblem.other,
+        },
       )),
     );
   }

@@ -49,7 +49,7 @@ class SignInLayout extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Expanded(flex: 52, child: _BrandPanel()),
+                    const Expanded(flex: 52, child: SignInBrandPanel()),
                     const SizedBox(width: 24),
                     Expanded(
                       flex: 48,
@@ -242,8 +242,15 @@ class _BackButton extends StatelessWidget {
 }
 
 /// Panel de marca de la ventana ancha: qué es MediOps en tres puntos.
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
+///
+/// Sin argumentos dice lo del ingreso; otra pantalla sin sesión (p. ej. verificar una
+/// receta) pasa su propio [headline], sus [points] y su [disclaimer].
+class SignInBrandPanel extends StatelessWidget {
+  const SignInBrandPanel({super.key, this.headline, this.points, this.disclaimer});
+
+  final String? headline;
+  final List<(IconData, String, String)>? points;
+  final String? disclaimer;
 
   @override
   Widget build(BuildContext context) {
@@ -323,7 +330,7 @@ class _BrandPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l10n.brandHeadline,
+                        headline ?? l10n.brandHeadline,
                         style: ui.text.screen.copyWith(
                           fontSize: 34,
                           height: 1.15,
@@ -332,17 +339,26 @@ class _BrandPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      point(
-                        Icons.event_available_rounded,
-                        l10n.brandAgendaTitle,
-                        l10n.brandAgendaText,
-                      ),
-                      point(Icons.groups_2_outlined, l10n.brandRecordTitle, l10n.brandRecordText),
-                      point(
-                        Icons.verified_user_outlined,
-                        l10n.brandSecurityTitle,
-                        l10n.brandSecurityText,
-                      ),
+                      for (final (icon, title, text)
+                          in points ??
+                              [
+                                (
+                                  Icons.event_available_rounded,
+                                  l10n.brandAgendaTitle,
+                                  l10n.brandAgendaText,
+                                ),
+                                (
+                                  Icons.groups_2_outlined,
+                                  l10n.brandRecordTitle,
+                                  l10n.brandRecordText,
+                                ),
+                                (
+                                  Icons.verified_user_outlined,
+                                  l10n.brandSecurityTitle,
+                                  l10n.brandSecurityText,
+                                ),
+                              ])
+                        point(icon, title, text),
                     ],
                   ),
                 ),
@@ -350,7 +366,7 @@ class _BrandPanel extends StatelessWidget {
             ),
           ),
           Text(
-            l10n.brandDisclaimer,
+            disclaimer ?? l10n.brandDisclaimer,
             style: ui.text.meta.copyWith(color: white.withValues(alpha: 0.6)),
           ),
         ],

@@ -24,11 +24,15 @@ final class ForgotPasswordSuccess extends ForgotPasswordState {
   List<Object?> get props => [email];
 }
 
+/// Por qué no salió el código: cada caso se dice distinto en la pantalla.
+enum ForgotPasswordProblem { tooManyRequests, offline, other }
+
 final class ForgotPasswordFailure extends ForgotPasswordState {
-  const ForgotPasswordFailure(this.message);
+  const ForgotPasswordFailure(this.message, {this.problem = ForgotPasswordProblem.other});
 
   final String message;
+  final ForgotPasswordProblem problem;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, problem];
 }

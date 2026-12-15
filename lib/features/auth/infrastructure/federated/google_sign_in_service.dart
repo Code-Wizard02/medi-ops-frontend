@@ -162,9 +162,10 @@ class GoogleSignInService {
       return Success(session);
     } on DioException catch (e) {
       final message = e.userFriendlyMessage;
+      if (e.isOffline) return const FailureResult(NetworkFailure());
       return switch (e.response?.statusCode) {
         400 || 403 || 409 when message != null =>
-          FailureResult(InvalidCredentialsFailure(message)),
+          FailureResult(FederatedSignInFailure(message, code: e.problemDetails.code)),
         _ => const FailureResult(ServerFailure()),
       };
     } catch (_) {

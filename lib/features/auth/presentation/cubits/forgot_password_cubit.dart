@@ -35,6 +35,11 @@ class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
         failure is AuthFailure
             ? failure.toUserFriendlyMessage()
             : failure.message,
+        problem: switch (failure) {
+          TooManyRequestsFailure() => ForgotPasswordProblem.tooManyRequests,
+          NetworkFailure() => ForgotPasswordProblem.offline,
+          _ => ForgotPasswordProblem.other,
+        },
       )),
     );
   }

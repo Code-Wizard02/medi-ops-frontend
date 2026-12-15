@@ -52,3 +52,28 @@ final class UserNotFoundFailure extends AuthFailure {
 final class PasswordPolicyFailure extends AuthFailure {
   const PasswordPolicyFailure(super.message);
 }
+
+/// El código de un solo uso no coincide (`CODIGO_INVALIDO`).
+final class InvalidCodeFailure extends AuthFailure {
+  const InvalidCodeFailure() : super('invalid_code');
+}
+
+/// El código de un solo uso ya venció (`CODIGO_EXPIRADO`).
+final class ExpiredCodeFailure extends AuthFailure {
+  const ExpiredCodeFailure() : super('expired_code');
+}
+
+/// La petición no llegó al servidor (sin internet, el servidor no responde).
+final class NetworkFailure extends AuthFailure {
+  const NetworkFailure() : super('network');
+}
+
+/// El servidor rechazó el inicio con Google; [code] dice por qué (p. ej. `CORREO_NO_VERIFICADO`).
+final class FederatedSignInFailure extends AuthFailure {
+  const FederatedSignInFailure(super.message, {this.code});
+
+  final String? code;
+
+  @override
+  List<Object?> get props => [message, code];
+}

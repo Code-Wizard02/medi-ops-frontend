@@ -22,6 +22,7 @@ class LoginFormWidget extends HookWidget {
     required this.onGoogle,
     required this.onCreateAccount,
     this.verifiedEmail,
+    this.passwordChangedEmail,
   });
 
   final VoidCallback onGoogle;
@@ -30,9 +31,12 @@ class LoginFormWidget extends HookWidget {
   /// Recién verificado: el correo va escrito y la contraseña lista para escribirse.
   final String? verifiedEmail;
 
+  /// Recién cambiada la contraseña: igual que [verifiedEmail], con su aviso.
+  final String? passwordChangedEmail;
+
   @override
   Widget build(BuildContext context) {
-    final email = useTextEditingController(text: verifiedEmail ?? '');
+    final email = useTextEditingController(text: verifiedEmail ?? passwordChangedEmail ?? '');
     final password = useTextEditingController();
     final hidden = useState(true);
     final emailError = useState<String?>(null);
@@ -74,6 +78,14 @@ class LoginFormWidget extends HookWidget {
                   body: serverError,
                 ),
                 const SizedBox(height: 18),
+              ] else if (passwordChangedEmail != null) ...[
+                UiNotice(
+                  tone: UiTone.success,
+                  icon: Icons.check_circle_outline_rounded,
+                  title: l10n.passwordChangedTitle,
+                  body: l10n.passwordChangedBody,
+                ),
+                const SizedBox(height: 18),
               ] else if (verifiedEmail != null) ...[
                 UiNotice(
                   tone: UiTone.success,
@@ -100,7 +112,7 @@ class LoginFormWidget extends HookWidget {
                 controller: password,
                 prefixIcon: Icons.lock_outline_rounded,
                 obscureText: hidden.value,
-                autofocus: verifiedEmail != null,
+                autofocus: verifiedEmail != null || passwordChangedEmail != null,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
                 error:
@@ -126,7 +138,7 @@ class LoginFormWidget extends HookWidget {
                     label: l10n.forgotPasswordLink,
                     variant: UiButtonVariant.text,
                     size: UiButtonSize.sm,
-                    onPressed: () => context.push('/forgot-password'),
+                    onPressed: () => context.push('/forgot-password', extra: email.text.trim()),
                   ),
                 ),
               ),
@@ -187,7 +199,7 @@ class SignInAlternatives extends StatelessWidget {
             ],
           ),
         ),
-        _GoogleButton(onTap: onGoogle, label: l10n.continueWithGoogle),
+        GoogleSignInButton(onTap: onGoogle, label: l10n.continueWithGoogle),
         const SizedBox(height: 24),
         Wrap(
           alignment: WrapAlignment.center,
@@ -216,10 +228,11 @@ class SignInAlternatives extends StatelessWidget {
 }
 
 /// Botón secundario de ancho completo con el logo de Google.
-class _GoogleButton extends StatelessWidget {
-  const _GoogleButton({required this.onTap, required this.label});
+class GoogleSignInButton extends StatelessWidget {
+  const GoogleSignInButton({super.key, required this.onTap, required this.label});
 
-  final VoidCallback onTap;
+  /// Null lo muestra apagado (p. ej. mientras sale hacia Google).
+  final VoidCallback? onTap;
   final String label;
 
   @override

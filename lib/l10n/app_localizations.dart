@@ -907,6 +907,612 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {email}.'**
   String signedInAs(String email);
+
+  /// No description provided for @forgotHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover your password'**
+  String get forgotHeading;
+
+  /// No description provided for @forgotHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your account email and we\'ll send you a code to create a new one.'**
+  String get forgotHelp;
+
+  /// No description provided for @forgotGoogleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'If you always sign in with Google, your account has no password: go back and choose “Continue with Google”.'**
+  String get forgotGoogleNote;
+
+  /// No description provided for @forgotRememberedPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembered it?'**
+  String get forgotRememberedPrompt;
+
+  /// No description provided for @forgotBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get forgotBack;
+
+  /// No description provided for @forgotLimitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked for several codes in a row'**
+  String get forgotLimitTitle;
+
+  /// No description provided for @forgotLimitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a few minutes before asking for another one. If one already arrived, use it.'**
+  String get forgotLimitBody;
+
+  /// No description provided for @forgotHaveCode.
+  ///
+  /// In en, this message translates to:
+  /// **'I already have a code'**
+  String get forgotHaveCode;
+
+  /// No description provided for @forgotLimitReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a few minutes'**
+  String get forgotLimitReason;
+
+  /// No description provided for @forgotErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t send the code'**
+  String get forgotErrorTitle;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet and try again.'**
+  String get offlineBody;
+
+  /// No description provided for @serverErrorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on our side. Try again in a few minutes.'**
+  String get serverErrorBody;
+
+  /// No description provided for @resetHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your new password'**
+  String get resetHeading;
+
+  /// No description provided for @resetHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code we sent to {email} and choose a new password.'**
+  String resetHelp(String email);
+
+  /// No description provided for @resetCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit code'**
+  String get resetCodeLabel;
+
+  /// No description provided for @resetCodeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'You can paste it whole. Check your spam folder too.'**
+  String get resetCodeHelp;
+
+  /// No description provided for @resetCodeWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'The code doesn\'t match. Use the one from the last email we sent you.'**
+  String get resetCodeWrong;
+
+  /// No description provided for @resetNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get resetNewPassword;
+
+  /// No description provided for @resetRepeatPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the new password'**
+  String get resetRepeatPassword;
+
+  /// No description provided for @resetMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t match the new password'**
+  String get resetMismatch;
+
+  /// No description provided for @resetSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save password'**
+  String get resetSave;
+
+  /// No description provided for @resetWrongEmailPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Not your email?'**
+  String get resetWrongEmailPrompt;
+
+  /// No description provided for @resetWrongEmailLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another'**
+  String get resetWrongEmailLink;
+
+  /// No description provided for @resetExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired'**
+  String get resetExpiredTitle;
+
+  /// No description provided for @resetExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For security, each code lasts a short time. Ask for another one; your new password stays typed.'**
+  String get resetExpiredBody;
+
+  /// No description provided for @resetSendNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get resetSendNew;
+
+  /// No description provided for @resetLimitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts'**
+  String get resetLimitTitle;
+
+  /// No description provided for @resetLimitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For security we paused attempts with this email. Wait a few minutes and try again.'**
+  String get resetLimitBody;
+
+  /// No description provided for @resetUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no account with this email'**
+  String get resetUnknownTitle;
+
+  /// No description provided for @resetUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that it\'s spelled right or use another one.'**
+  String get resetUnknownBody;
+
+  /// No description provided for @resetErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t save your password'**
+  String get resetErrorTitle;
+
+  /// No description provided for @resetReasonEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code and your new password'**
+  String get resetReasonEmpty;
+
+  /// No description provided for @resetReasonCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix the code'**
+  String get resetReasonCode;
+
+  /// No description provided for @resetReasonExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a new code'**
+  String get resetReasonExpired;
+
+  /// No description provided for @resetReasonLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a few minutes'**
+  String get resetReasonLimit;
+
+  /// No description provided for @resetReasonRules.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is missing something from the list'**
+  String get resetReasonRules;
+
+  /// No description provided for @resetReasonMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Both passwords must match'**
+  String get resetReasonMismatch;
+
+  /// No description provided for @resetReasonRulesMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the list and make both match'**
+  String get resetReasonRulesMismatch;
+
+  /// No description provided for @resetCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent you a new code'**
+  String get resetCodeSent;
+
+  /// No description provided for @passwordChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Done, your password changed'**
+  String get passwordChangedTitle;
+
+  /// No description provided for @passwordChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with the new one. If you have two-step verification, we\'ll also ask for the code.'**
+  String get passwordChangedBody;
+
+  /// No description provided for @googleLoadingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in with Google'**
+  String get googleLoadingTitle;
+
+  /// No description provided for @googleLoadingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'One moment: we\'re confirming your account.'**
+  String get googleLoadingBody;
+
+  /// No description provided for @googleLoadingFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'This takes a few seconds'**
+  String get googleLoadingFoot;
+
+  /// No description provided for @googleLinkingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Linking Google to your account'**
+  String get googleLinkingTitle;
+
+  /// No description provided for @googleLinkingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You already had an account with this email. From now on you can sign in with your password or with Google.'**
+  String get googleLinkingBody;
+
+  /// No description provided for @googleLinkingFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Going back to Google to finish…'**
+  String get googleLinkingFoot;
+
+  /// No description provided for @googleCancelledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in cancelled'**
+  String get googleCancelledTitle;
+
+  /// No description provided for @googleCancelledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You closed the Google window before choosing an account. Nothing happened: you can try again.'**
+  String get googleCancelledBody;
+
+  /// No description provided for @googleRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again with Google'**
+  String get googleRetry;
+
+  /// No description provided for @googleWithEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with email and password'**
+  String get googleWithEmail;
+
+  /// No description provided for @googlePendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email isn\'t verified yet'**
+  String get googlePendingTitle;
+
+  /// No description provided for @googlePendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s already a MediOps account with this email, but it isn\'t verified yet. Sign in with your password: we\'ll ask for the code we sent you and then you can use Google too.'**
+  String get googlePendingBody;
+
+  /// No description provided for @googleWithPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with password'**
+  String get googleWithPassword;
+
+  /// No description provided for @googleOtherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another Google account'**
+  String get googleOtherTitle;
+
+  /// No description provided for @googleOtherBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Google hasn\'t confirmed that account\'s email, so we can\'t use it to sign in.'**
+  String get googleOtherBody;
+
+  /// No description provided for @googleChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another Google account'**
+  String get googleChooseOther;
+
+  /// No description provided for @googleExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an account with this email'**
+  String get googleExistsTitle;
+
+  /// No description provided for @googleExistsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your email and password. If you don\'t remember it, you can create a new one.'**
+  String get googleExistsBody;
+
+  /// No description provided for @googleDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is disabled'**
+  String get googleDisabledTitle;
+
+  /// No description provided for @googleDisabledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t sign in with this account. Contact support if you think it\'s a mistake.'**
+  String get googleDisabledBody;
+
+  /// No description provided for @googleErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong with Google'**
+  String get googleErrorTitle;
+
+  /// No description provided for @googleErrorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm your account. Try again; if it keeps happening, sign in with your email and password.'**
+  String get googleErrorBody;
+
+  /// No description provided for @googleOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm your account because there\'s no connection. Check your internet and try again.'**
+  String get googleOfflineBody;
+
+  /// No description provided for @rxVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify a prescription'**
+  String get rxVerifyTitle;
+
+  /// No description provided for @rxVerifyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether a prescription was issued in MediOps and is still valid.'**
+  String get rxVerifyHelp;
+
+  /// No description provided for @rxVerifyResultHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Result for the code you opened.'**
+  String get rxVerifyResultHelp;
+
+  /// No description provided for @rxCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription code'**
+  String get rxCodeLabel;
+
+  /// No description provided for @rxCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, KPT8-JJKR-GJZK'**
+  String get rxCodeHint;
+
+  /// No description provided for @rxCodeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s at the bottom of the prescription, next to the QR code. You can type it with or without dashes.'**
+  String get rxCodeHelp;
+
+  /// No description provided for @rxCodeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the whole code'**
+  String get rxCodeMissing;
+
+  /// No description provided for @rxVerifyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get rxVerifyButton;
+
+  /// No description provided for @rxTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get rxTryAgain;
+
+  /// No description provided for @rxNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find a prescription with this code. Check that it\'s complete: it\'s 12 letters and numbers.'**
+  String get rxNotFound;
+
+  /// No description provided for @rxNotFoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If the code is spelled right and doesn\'t show up, the prescription wasn\'t issued in MediOps. Ask whoever signed it.'**
+  String get rxNotFoundHint;
+
+  /// No description provided for @rxOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t look up the prescription. Check your internet and try again.'**
+  String get rxOfflineBody;
+
+  /// No description provided for @rxErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t look up the prescription'**
+  String get rxErrorTitle;
+
+  /// No description provided for @rxValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid prescription'**
+  String get rxValid;
+
+  /// No description provided for @rxValidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was issued in MediOps and hasn\'t been cancelled.'**
+  String get rxValidBody;
+
+  /// No description provided for @rxCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled prescription'**
+  String get rxCancelled;
+
+  /// No description provided for @rxCancelledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever issued it cancelled it: it must not be used anymore.'**
+  String get rxCancelledBody;
+
+  /// No description provided for @rxCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get rxCode;
+
+  /// No description provided for @rxIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get rxIssued;
+
+  /// No description provided for @rxClinic.
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic'**
+  String get rxClinic;
+
+  /// No description provided for @rxDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor'**
+  String get rxDoctor;
+
+  /// No description provided for @rxLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional license'**
+  String get rxLicense;
+
+  /// No description provided for @rxPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'For privacy we don\'t show the patient or the medications. Compare the code, the date and the doctor with the printed prescription.'**
+  String get rxPrivacy;
+
+  /// No description provided for @rxVerifyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify another code'**
+  String get rxVerifyOther;
+
+  /// No description provided for @rxGoToApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to MediOps'**
+  String get rxGoToApp;
+
+  /// No description provided for @rxPanelHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that a prescription was issued in MediOps.'**
+  String get rxPanelHeadline;
+
+  /// No description provided for @rxPanelScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR or type the code'**
+  String get rxPanelScanTitle;
+
+  /// No description provided for @rxPanelScanText.
+  ///
+  /// In en, this message translates to:
+  /// **'Both are at the bottom of the printed prescription.'**
+  String get rxPanelScanText;
+
+  /// No description provided for @rxPanelStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid or cancelled'**
+  String get rxPanelStatusTitle;
+
+  /// No description provided for @rxPanelStatusText.
+  ///
+  /// In en, this message translates to:
+  /// **'We tell you if it\'s still valid, when it was issued and who signed it.'**
+  String get rxPanelStatusText;
+
+  /// No description provided for @rxPanelPrivacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No patient data'**
+  String get rxPanelPrivacyTitle;
+
+  /// No description provided for @rxPanelPrivacyText.
+  ///
+  /// In en, this message translates to:
+  /// **'For privacy, the patient and the medications aren\'t shown here.'**
+  String get rxPanelPrivacyText;
+
+  /// No description provided for @rxPanelDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'MediOps prescriptions are informational, with no official validity.'**
+  String get rxPanelDisclaimer;
+
+  /// No description provided for @splashLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading MediOps'**
+  String get splashLoading;
+
+  /// No description provided for @splashOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet. Your session is still saved on this device; as soon as the connection is back, we\'ll continue.'**
+  String get splashOfflineBody;
+
+  /// No description provided for @splashAutoRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'We retry on our own every 10 seconds.'**
+  String get splashAutoRetry;
 }
 
 class _AppLocalizationsDelegate
