@@ -344,8 +344,10 @@ void main() {
       expect(find.text('Las tuyas y las de quienes representas.'), findsOneWidget);
       expect(find.text('Próximas'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
-      expect(find.text('Tuyas'), findsOneWidget);
-      expect(find.text('Mateo Expediente'), findsOneWidget);
+      // Una sola lista por fecha; cada cita dice para quién.
+      expect(find.text('Tuyas'), findsNothing);
+      expect(find.text('Para ti'), findsNWidgets(2));
+      expect(find.text('Para Mateo'), findsOneWidget);
       expect(find.text('10:00 · Consulta presencial'), findsOneWidget);
       expect(find.text('Falta pagar'), findsOneWidget);
       // El precio sale del catálogo de la clínica.
@@ -375,8 +377,8 @@ void main() {
       );
       await _pump(tester);
       expect(find.text('Entrar a la sala'), findsOneWidget);
-      // Sin representados no hace falta separar «Tuyas».
-      expect(find.text('Tuyas'), findsNothing);
+      // Sin representados no hace falta decir para quién.
+      expect(find.textContaining('Para '), findsNothing);
       expect(find.text('Tus citas en cada clínica.'), findsOneWidget);
     });
 

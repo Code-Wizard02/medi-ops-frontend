@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -263,8 +264,11 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: ':patientId',
                   builder: (context, state) => RepresentedClinicalPage(
+                    // Otra persona es otra página: no se reusa lo cargado de la anterior.
+                    key: ValueKey(state.pathParameters['patientId']),
                     patientId: state.pathParameters['patientId']!,
                     guardian: state.extra is Guardian ? state.extra as Guardian : null,
+                    initialTab: RepresentedTab.parse(state.uri.queryParameters['ver']),
                   ),
                 ),
               ],

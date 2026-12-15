@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' show LucideIcons;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
 import '../../../../ui/design_system/design_system.dart';
+import '../../../auth/presentation/cubits/auth_cubit.dart';
+import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../patients/presentation/components/patient_dialogs.dart' show toast;
 import '../../domain/panic_models.dart';
 import '../../infrastructure/panic_repository.dart';
@@ -58,6 +61,66 @@ Future<void> callEmergency(BuildContext context) async {
   if (!ok && context.mounted) toast(context, 'Marca 911 desde tu teléfono.', error: true);
 }
 
+/// El nombre de quien usa la app, si hay sesión (en pruebas puede no haberla).
+String? _accountName(BuildContext context) {
+  try {
+    final auth = context.read<AuthCubit>().state;
+    return auth is Authenticated ? auth.profile.fullName : null;
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+/// Pide ayuda por [subject]: la hoja, el envío y el resultado. Devuelve si la alerta quedó
+/// registrada (nueva o sumada a una abierta). [patientId] null es el propio expediente.
+///
+/// [onSending] avisa al empezar el envío y [onAnswered] cuando el servidor responde, antes
+/// de mostrar el resultado.
+Future<bool> raisePanicAlert(
+  BuildContext context, {
+  required SubjectPanic subject,
+  String? patientId,
+  DateTime? now,
+  VoidCallback? onSending,
+  VoidCallback? onAnswered,
+}) async {
+  final name = patientId == null ? null : subject.patientName;
+  final request = await showUiSheet<PanicRequest>(
+    context: context,
+    isScrollControlled: true,
+    desktopPlacement: UiSheetPlacement.side,
+    builder: (_) => _RequestSheet(organizations: subject.organizations, patientName: name),
+  );
+  if (request == null || !context.mounted) return false;
+  onSending?.call();
+  final result = await serviceLocator<PanicRepository>().raise(
+    request.organizationId,
+    message: request.message,
+    patientId: patientId,
+  );
+  onAnswered?.call();
+  if (!context.mounted) return result is Success;
+  switch (result) {
+    case Success(value: final outcome):
+      final me = _accountName(context);
+      await showUiSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        desktopPlacement: UiSheetPlacement.side,
+        builder: (_) => _ResultSheet(
+          outcome: outcome,
+          now: now ?? DateTime.now(),
+          patientName: name,
+          myName: me,
+        ),
+      );
+      return true;
+    case FailureResult(failure: final f):
+      toast(context, f.message, error: true);
+      return false;
+  }
+}
+
 /// Pedir ayuda (HU-041) del paciente o de su representado.
 ///
 /// [patientId] null es el propio expediente; con un patientId es un representado y el
@@ -89,44 +152,20 @@ class _PanicSectionState extends State<PanicSection> {
 
   Future<AppResult<SubjectPanic>> _load() => _repo.forSubject(patientId: widget.patientId);
 
-  Future<void> _raise(SubjectPanic subject) async {
-    final request = await showUiSheet<PanicRequest>(
-      context: context,
-      isScrollControlled: true,
-      desktopPlacement: UiSheetPlacement.side,
-      builder: (_) => _RequestSheet(
-        organizations: subject.organizations,
-        patientName: widget.patientId == null ? null : subject.patientName,
-      ),
-    );
-    if (request == null || !mounted) return;
-    setState(() => _sending = true);
-    final result = await _repo.raise(
-      request.organizationId,
-      message: request.message,
-      patientId: widget.patientId,
-    );
-    if (!mounted) return;
-    setState(() {
-      _sending = false;
-      _future = _load();
-    });
-    switch (result) {
-      case Success(value: final outcome):
-        await showUiSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          desktopPlacement: UiSheetPlacement.side,
-          builder: (_) => _ResultSheet(
-            outcome: outcome,
-            now: _now,
-            patientName: widget.patientId == null ? null : subject.patientName,
-          ),
-        );
-      case FailureResult(failure: final f):
-        toast(context, f.message, error: true);
-    }
-  }
+  Future<void> _raise(SubjectPanic subject) => raisePanicAlert(
+    context,
+    subject: subject,
+    patientId: widget.patientId,
+    now: _now,
+    onSending: () => setState(() => _sending = true),
+    onAnswered: () {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _future = _load();
+      });
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +427,7 @@ class _Overview extends StatelessWidget {
     final ui = context.ui;
     final c = ui.colors;
     final canRaise = subject.canRaise && subject.organizations.isNotEmpty;
-    final name = subject.patientName;
+    final name = subject.patientName.trim().split(RegExp(r'\s+')).first;
     final bullets = represented
         ? [
             'La alerta llega a la bandeja del personal de la clínica de $name.',
@@ -438,7 +477,7 @@ class _Overview extends StatelessWidget {
               const SizedBox(height: 14),
               if (canRaise)
                 UiButton(
-                  label: 'Pedir ayuda',
+                  label: represented ? 'Pedir ayuda por $name' : 'Pedir ayuda',
                   variant: UiButtonVariant.danger,
                   icon: LucideIcons.siren,
                   expand: true,
@@ -578,7 +617,7 @@ class _RequestSheetState extends State<_RequestSheet> {
     final ui = context.ui;
     final many = widget.organizations.length > 1;
     final only = widget.organizations.first;
-    final who = widget.patientName;
+    final who = widget.patientName?.trim().split(RegExp(r'\s+')).first;
     final subtitle = many
         ? 'Avisamos al personal de la clínica que elijas.'
         : 'Avisamos al personal de ${_name(only.$1, only.$2)}.';
@@ -619,7 +658,9 @@ class _RequestSheetState extends State<_RequestSheet> {
           UiField(
             label: '¿Qué está pasando? (opcional)',
             controller: _message,
-            hint: 'Por ejemplo, cómo te sientes o dónde estás',
+            hint: who == null
+                ? 'Por ejemplo, cómo te sientes o dónde estás'
+                : 'Por ejemplo, qué le pasa o dónde está',
             help: length == 0 ? 'Lo lee el personal.' : 'Lo lee el personal. $length/280',
             lines: 3,
             inputFormatters: [LengthLimitingTextInputFormatter(280)],
@@ -691,11 +732,27 @@ class _OrgOption extends StatelessWidget {
 /// Un reintento en la ventana se dice tal cual (HU-041), y nunca se afirma que la ayuda
 /// está en camino: sólo que el personal la verá.
 class _ResultSheet extends StatelessWidget {
-  const _ResultSheet({required this.outcome, required this.now, this.patientName});
+  const _ResultSheet({required this.outcome, required this.now, this.patientName, this.myName});
 
   final RaiseOutcome outcome;
   final DateTime now;
+
+  /// El representado; null si es el propio paciente.
   final String? patientName;
+
+  /// Quien pide ahora, para saber si la alerta abierta la pidió él.
+  final String? myName;
+
+  /// Quién pidió la alerta que ya estaba abierta; null si fuiste tú.
+  String? _askedBy(PanicAlert a) {
+    final other = a.requestedByName?.trim();
+    if (patientName == null) return a.byGuardian ? (other ?? 'Quien te representa') : null;
+    if (!a.byGuardian) return _first(patientName!);
+    if (other == null || other.isEmpty || other == myName?.trim()) return null;
+    return other;
+  }
+
+  static String _first(String full) => full.trim().split(RegExp(r'\s+')).first;
 
   @override
   Widget build(BuildContext context) {
@@ -708,33 +765,59 @@ class _ResultSheet extends StatelessWidget {
     final seen = a.status == 'ACKNOWLEDGED' || a.status == 'CLOSED';
     final sent = panicAt(a.createdAt, now);
     final tries = a.retries > 0 ? ' · ${a.retries + 1} intentos' : '';
+    final who = patientName == null ? null : _first(patientName!);
+    final asked = repeated ? _askedBy(a) : null;
+    final lead = asked == null
+        ? (who == null ? 'Pediste ayuda ' : 'Pediste ayuda por $who ')
+        : who == null
+        ? '$asked pidió ayuda por ti '
+        : asked == who
+        ? '$who pidió ayuda '
+        : '$asked pidió ayuda por $who ';
     final sentence = repeated
         ? TextSpan(
             children: [
-              TextSpan(text: 'Tu alerta ${sent.startsWith('a las') ? 'de las' : 'del'} '),
-              TextSpan(text: sent.replaceFirst(RegExp(r'^(a las|el) '), ''), style: strong),
+              TextSpan(text: lead),
+              TextSpan(text: sent, style: strong),
               TextSpan(
-                text: a.status == 'OPEN'
-                    ? ' sigue abierta en $org. No mandamos otra: le sumamos este intento para '
-                          'que el personal vea que insistes.'
-                    : ' ya la vio el personal de $org. No mandamos otra: le sumamos este '
-                          'intento para que vean que insistes.',
+                text:
+                    '${a.status == 'OPEN' ? ' y sigue abierta en $org.' : ' y ya la vio el personal de $org.'}'
+                    ' No mandamos otra: le sumamos tu intento para que el personal vea que es '
+                    'urgente.',
               ),
             ],
           )
         : TextSpan(
             children: [
-              const TextSpan(text: 'Tu alerta llegó a la bandeja del personal de '),
+              TextSpan(
+                text: who == null
+                    ? 'Tu alerta llegó a la bandeja del personal de '
+                    : 'La alerta llegó a la bandeja del personal de ',
+              ),
               TextSpan(text: org, style: strong),
-              TextSpan(text: ' $sent. Aquí verás cuando alguien la abra.'),
+              TextSpan(
+                text: who == null
+                    ? ' $sent. Aquí verás cuando alguien la abra.'
+                    : ' $sent. En la página de $who verás cuando alguien la abra.',
+              ),
             ],
           );
+    final title = repeated
+        ? who != null
+              ? 'Ya había una alerta para $who'
+              : asked == null
+              ? 'Ya habías pedido ayuda'
+              : 'Ya habían pedido ayuda por ti'
+        : who == null
+        ? 'Avisamos a tu clínica'
+        : 'Avisamos a la clínica de $who';
+    final askedNote = !repeated
+        ? ''
+        : asked == null
+        ? ' · la pediste tú'
+        : ' · la pidió $asked';
     return UiSheet(
-      title: repeated
-          ? 'Ya habías pedido ayuda'
-          : patientName == null
-          ? 'Avisamos a tu clínica'
-          : 'Avisamos a la clínica',
+      title: title,
       actions: [
         UiButton(
           label: 'Llamar al 911',
@@ -773,7 +856,7 @@ class _ResultSheet extends StatelessWidget {
                   title: 'Enviada',
                   detail:
                       '${_capital(panicDay(a.createdAt, now)).replaceFirst(', ', ' a las ')}'
-                      '$tries',
+                      '$askedNote$tries',
                 ),
                 _Step(
                   icon: LucideIcons.eye,
@@ -784,10 +867,10 @@ class _ResultSheet extends StatelessWidget {
                             '${panicDay(a.acknowledgedAt, now, lower: true)}'
                       : 'Aún no',
                 ),
-                const _Step(
+                _Step(
                   icon: LucideIcons.circleCheck,
                   done: false,
-                  title: 'Te contactan o la cierran',
+                  title: who == null ? 'Te contactan o la cierran' : 'La contactan o la cierran',
                   detail: 'Aún no',
                 ),
               ],
@@ -798,7 +881,7 @@ class _ResultSheet extends StatelessWidget {
             patientName == null
                 ? 'Esto no significa que te atiendan de inmediato. Si alguien te representa, '
                       'también le avisamos por correo o WhatsApp.'
-                : 'Esto no significa que atiendan a $patientName de inmediato. También avisamos '
+                : 'Esto no significa que atiendan a $who de inmediato. También avisamos '
                       'a sus otros representantes por correo o WhatsApp.',
             style: ui.text.meta,
           ),

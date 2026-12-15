@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' show LucideIcons;
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/domain/entities/paginated_list.dart';
@@ -8,14 +9,22 @@ import '../../../../core/result/app_result.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
+import '../../../clinical/infrastructure/clinical_repository.dart';
+import '../../../clinical/presentation/pages/represented_clinical_page.dart'
+    show RepresentedTab, representedPath;
+import '../../../panic/domain/panic_models.dart';
+import '../../../panic/infrastructure/panic_repository.dart';
 import '../../../panic/presentation/components/panic_section.dart';
+import '../../../patients/domain/patient_models.dart' show Guardian, relationTypeLabels;
+import '../../../patients/infrastructure/patients_repository.dart';
+import '../../../patients/presentation/components/represented_widgets.dart';
 import '../../../patients/domain/directory_models.dart';
 import '../../../patients/infrastructure/directory_repository.dart';
 import '../../../patients/presentation/pages/my_patient_page.dart' show RecordTab, myRecordPath;
 import '../../../scheduling/domain/scheduling_models.dart';
 import '../../../scheduling/infrastructure/scheduling_repository.dart';
 import '../../../scheduling/presentation/components/appointment_widgets.dart'
-    show AppointmentDateBlock, SubjectAppointmentArgs, subjectAppointmentPath;
+    show AppointmentDateBlock, AppointmentRow, SubjectAppointmentArgs, subjectAppointmentPath;
 import '../../../telemedicine/infrastructure/telemedicine_repository.dart';
 import '../../../telemedicine/presentation/components/video_room_widgets.dart'
     show isJoinableVideo, joinVideoRoom;
@@ -41,16 +50,54 @@ String shortDate(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]}';
 
 /// Lo que el inicio del paciente necesita del servidor.
 class SubjectHomeData {
-  const SubjectHomeData({this.mine, this.represented = const [], this.requests = const []});
+  const SubjectHomeData({
+    this.mine,
+    this.represented = const [],
+    this.requests = const [],
+    this.guardians = const [],
+    this.panics = const {},
+    this.pendingAccesses = const {},
+  });
 
   /// Su propio expediente; `null` si ninguna clínica lo atiende todavía.
   final SubjectAppointments? mine;
+
+  /// Las citas de quienes representa y puede ver.
   final List<RepresentedAppointments> represented;
 
   /// Sus solicitudes de alta (para decir cuáles siguen en revisión).
   final List<PatientJoinRequest> requests;
 
+  /// A quiénes representa, con lo que puede hacer por cada uno.
+  final List<Guardian> guardians;
+
+  /// El pánico de cada representado que puede activar o ver, por patientId.
+  final Map<String, SubjectPanic> panics;
+
+  /// Cuántos médicos esperan que decida el acceso al expediente, por patientId.
+  final Map<String, int> pendingAccesses;
+
   List<PatientJoinRequest> get pending => requests.where((r) => r.isPending).toList();
+
+  SubjectHomeData copyWith({
+    Map<String, SubjectPanic>? panics,
+    Map<String, int>? pendingAccesses,
+  }) => SubjectHomeData(
+    mine: mine,
+    represented: represented,
+    requests: requests,
+    guardians: guardians,
+    panics: panics ?? this.panics,
+    pendingAccesses: pendingAccesses ?? this.pendingAccesses,
+  );
+
+  /// Sólo representa: no tiene expediente propio.
+  bool get onlyGuardian => mine == null && (guardians.isNotEmpty || represented.isNotEmpty);
+
+  /// La alerta abierta (enviada o vista) de un representado, si la hay.
+  PanicAlert? openAlert(String patientId) => panics[patientId]?.alerts
+      .where((a) => a.status == 'OPEN' || a.status == 'ACKNOWLEDGED')
+      .firstOrNull;
 }
 
 Future<SubjectHomeData> loadSubjectHome() async {
@@ -60,6 +107,7 @@ Future<SubjectHomeData> loadSubjectHome() async {
     scheduling.subjectAppointments(),
     scheduling.guardianAgenda(),
     directory.listMyJoinRequests(),
+    serviceLocator<PatientsRepository>().represented(),
   ]);
   return SubjectHomeData(
     mine: switch (results[0]) {
@@ -74,6 +122,41 @@ Future<SubjectHomeData> loadSubjectHome() async {
       Success(value: final PaginatedList<PatientJoinRequest> v) => v.items,
       _ => const [],
     },
+    guardians: switch (results[3]) {
+      Success(value: final List<Guardian> v) => v,
+      _ => const <Guardian>[],
+    },
+  );
+}
+
+/// Lo que espera algo de cada representado: una alerta abierta, un médico por decidir.
+/// Se carga después del inicio, para no hacerlo esperar.
+Future<SubjectHomeData> loadGuardianExtras(SubjectHomeData data) async {
+  final guardians = data.guardians;
+  final panicIds = [
+    for (final g in guardians)
+      if (guardianCan(g, 'raisePanicAlert') || guardianCan(g, 'receiveNotifications')) g.patientId,
+  ];
+  final accessIds = [
+    for (final g in guardians)
+      if (guardianCan(g, 'approveDoctorAccess')) g.patientId,
+  ];
+  if (panicIds.isEmpty && accessIds.isEmpty) return data;
+  final panicRepo = serviceLocator<PanicRepository>();
+  final clinical = serviceLocator<ClinicalRepository>();
+  final (panics, accesses) = await (
+    Future.wait([for (final id in panicIds) panicRepo.forSubject(patientId: id)]),
+    Future.wait([for (final id in accessIds) clinical.subjectAccesses(patientId: id)]),
+  ).wait;
+  return data.copyWith(
+    panics: {
+      for (final (i, id) in panicIds.indexed)
+        if (panics[i] case Success(value: final p)) id: p,
+    },
+    pendingAccesses: {
+      for (final (i, id) in accessIds.indexed)
+        if (accesses[i] case Success(value: final list)) id: list.where((a) => a.isPending).length,
+    },
   );
 }
 
@@ -84,9 +167,17 @@ Future<SubjectHomeData> loadSubjectHome() async {
 /// expediente, a quién representa y sus clínicas. Sin clínica todavía, los tres pasos
 /// para llegar a una (o cómo va la solicitud que ya envió).
 class SubjectHome extends StatefulWidget {
-  const SubjectHome({super.key, this.load = loadSubjectHome, this.now = DateTime.now});
+  const SubjectHome({
+    super.key,
+    this.load = loadSubjectHome,
+    this.loadExtras = loadGuardianExtras,
+    this.now = DateTime.now,
+  });
 
   final Future<SubjectHomeData> Function() load;
+
+  /// Lo que espera algo de cada representado; llega después de lo demás.
+  final Future<SubjectHomeData> Function(SubjectHomeData) loadExtras;
   final DateTime Function() now;
 
   @override
@@ -94,30 +185,33 @@ class SubjectHome extends StatefulWidget {
 }
 
 class _SubjectHomeState extends State<SubjectHome> {
-  late Future<SubjectHomeData> _future = widget.load();
+  SubjectHomeData? _data;
+  int _round = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
 
   Future<void> _reload() async {
-    final next = widget.load();
-    setState(() => _future = next);
-    await next;
+    final round = ++_round;
+    final data = await widget.load();
+    if (!mounted || round != _round) return;
+    setState(() => _data = data);
+    final full = await widget.loadExtras(data);
+    if (mounted && round == _round && !identical(full, data)) setState(() => _data = full);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<SubjectHomeData>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final data = snapshot.data ?? const SubjectHomeData();
-        return RefreshIndicator(
-          onRefresh: _reload,
-          child: data.mine == null && data.represented.isEmpty
-              ? _NoClinic(data: data, now: widget.now())
-              : _Home(data: data, now: widget.now()),
-        );
-      },
+    final data = _data;
+    if (data == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: data.mine == null && data.represented.isEmpty && data.guardians.isEmpty
+          ? _NoClinic(data: data, now: widget.now())
+          : _Home(data: data, now: widget.now(), onChanged: _reload),
     );
   }
 }
@@ -161,10 +255,11 @@ class _Greeting extends StatelessWidget {
 /* ───────────── Con clínica ───────────── */
 
 class _Home extends StatelessWidget {
-  const _Home({required this.data, required this.now});
+  const _Home({required this.data, required this.now, required this.onChanged});
 
   final SubjectHomeData data;
   final DateTime now;
+  final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -174,12 +269,25 @@ class _Home extends StatelessWidget {
     final orgs = mine?.organizations ?? const <(String, String)>[];
     final orgNames = orgs.map((o) => o.$2.isNotEmpty ? o.$2 : o.$1).join(', ');
     final next = mine?.appointments.where((a) => a.isOpen).firstOrNull;
+    final guardianOnly = data.onlyGuardian;
+    final count = data.guardians.isNotEmpty ? data.guardians.length : data.represented.length;
 
-    final help = mine == null ? null : const PanicSection(compact: true);
-    final appointment = mine == null ? null : _NextAppointment(appointment: next, now: now);
+    final help = mine != null
+        ? const PanicSection(compact: true)
+        : _GuardianHelp(data: data, now: now, onChanged: onChanged);
+    final appointment = mine != null
+        ? _NextAppointment(appointment: next, now: now)
+        : data.represented.isEmpty
+        ? null
+        : _GuardianAppointments(data: data, now: now);
     final record = mine == null ? null : const _Record();
-    final represented = data.represented.isEmpty ? null : _Represented(people: data.represented);
-    final clinics = _Clinics(organizations: orgs, pending: data.pending);
+    final represented = data.guardians.isEmpty && data.represented.isEmpty
+        ? null
+        : _Represented(data: data, now: now);
+    final clinics = guardianOnly && data.pending.isEmpty
+        ? null
+        : _Clinics(organizations: orgs, pending: data.pending);
+    final note = guardianOnly && wide ? const _GuardianNote() : null;
 
     List<Widget> spaced(List<Widget?> items, double gap) => [
       for (final w in items.whereType<Widget>()) ...[w, SizedBox(height: gap)],
@@ -190,9 +298,11 @@ class _Home extends StatelessWidget {
       children: [
         _Greeting(
           name: mine?.patientName.isNotEmpty == true ? mine!.patientName : _accountName(context),
-          subtitle: orgNames.isEmpty
-              ? 'Aquí ves a quienes representas.'
-              : 'Te atienden en $orgNames',
+          subtitle: orgNames.isNotEmpty
+              ? 'Te atienden en $orgNames'
+              : count == 1
+              ? 'Representas a una persona.'
+              : 'Representas a $count personas.',
           now: now,
         ),
         Padding(
@@ -212,7 +322,7 @@ class _Home extends StatelessWidget {
                       width: 360,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: spaced([help, clinics], 28),
+                        children: spaced([help, clinics, note], 28),
                       ),
                     ),
                   ],
@@ -223,6 +333,316 @@ class _Home extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/* ───────────── Tutor ───────────── */
+
+/// «Lo que puedes hacer lo decide su clínica», al lado en la ventana ancha.
+class _GuardianNote extends StatelessWidget {
+  const _GuardianNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    return UiCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const UiIconBox(icon: Icons.info_outline_rounded, tone: UiTone.info, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Lo que puedes hacer por cada persona lo decide su clínica. Si te falta algo, '
+              'pídeselo a la clínica.',
+              style: ui.text.support.copyWith(color: uiBodyText(ui.colors)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pedir ayuda por alguien, arriba. Si hay una alerta abierta de un representado, dice
+/// cómo va y lleva a su página.
+class _GuardianHelp extends StatefulWidget {
+  const _GuardianHelp({required this.data, required this.now, required this.onChanged});
+
+  final SubjectHomeData data;
+  final DateTime now;
+  final Future<void> Function() onChanged;
+
+  @override
+  State<_GuardianHelp> createState() => _GuardianHelpState();
+}
+
+class _GuardianHelpState extends State<_GuardianHelp> {
+  bool _sending = false;
+
+  List<Guardian> get _canRaise => [
+    for (final g in widget.data.guardians)
+      if (guardianCan(g, 'raisePanicAlert')) g,
+  ];
+
+  Future<void> _raise() async {
+    final people = _canRaise;
+    if (people.isEmpty) return;
+    var id = people.first.patientId;
+    if (people.length > 1) {
+      final picked = await pickPerson(
+        context,
+        title: '¿Por quién pides ayuda?',
+        subtitle: 'Avisamos al personal de su clínica.',
+        people: [
+          for (final g in people)
+            (
+              id: g.patientId,
+              name: representedName(g),
+              detail: relationTypeLabels[g.relationType] ?? '',
+              reason: null,
+            ),
+        ],
+        footnote: 'Sólo aparecen las personas por las que puedes pedir ayuda.',
+      );
+      if (picked == null || picked.id == null || !mounted) return;
+      id = picked.id!;
+    }
+    var subject = widget.data.panics[id];
+    if (subject == null) {
+      final result = await serviceLocator<PanicRepository>().forSubject(patientId: id);
+      if (!mounted) return;
+      if (result case Success(value: final s)) subject = s;
+    }
+    if (subject == null || !mounted) return;
+    if (subject.organizations.isEmpty) {
+      showUiToast(
+        context,
+        'Aún no hay una clínica a la cual avisar',
+        subtitle: 'Si es grave, llama al 911.',
+        icon: Icons.info_outline_rounded,
+        tone: UiTone.warning,
+      );
+      return;
+    }
+    final sent = await raisePanicAlert(
+      context,
+      subject: subject,
+      patientId: id,
+      now: widget.now,
+      onSending: () => setState(() => _sending = true),
+      onAnswered: () {
+        if (mounted) setState(() => _sending = false);
+      },
+    );
+    if (sent) await widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final c = ui.colors;
+    final data = widget.data;
+    final now = widget.now;
+    final open = [
+      for (final g in data.guardians)
+        if (data.openAlert(g.patientId) case final a?) (g, a),
+    ];
+    final canRaise = _canRaise.isNotEmpty;
+    if (open.isEmpty && !canRaise) return const SizedBox.shrink();
+
+    final (Guardian, PanicAlert)? first = open.firstOrNull;
+    final String title;
+    final String text;
+    if (first != null) {
+      final (g, a) = first;
+      final name = firstNameOf(g.patientName);
+      final org = a.organizationName.isEmpty ? 'su clínica' : a.organizationName;
+      title = a.byGuardian ? 'Se pidió ayuda por $name' : '$name pidió ayuda';
+      text = '${panicDay(a.createdAt, now)}, en $org.';
+    } else {
+      title = '¿Alguien necesita ayuda?';
+      text = 'Avisamos a su clínica. Si es grave, llama al 911.';
+    }
+    final raise = UiButton(
+      label: 'Pedir ayuda',
+      variant: UiButtonVariant.danger,
+      size: UiButtonSize.sm,
+      loading: _sending,
+      onPressed: _sending ? null : _raise,
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: UiTone.error.container(c),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(LucideIcons.siren, size: 20, color: c.danger),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: ui.text.item.copyWith(fontSize: 15)),
+                    Text(
+                      text,
+                      style: ui.text.support.copyWith(fontSize: 12.5, color: uiBodyText(c)),
+                    ),
+                  ],
+                ),
+              ),
+              if (first == null) ...[const SizedBox(width: 10), raise],
+            ],
+          ),
+          if (first != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, left: 52),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      UiStatusChip(
+                        subjectPanicStatus[first.$2.status] ?? first.$2.status,
+                        tone: subjectPanicTone(first.$2.status),
+                        dot: true,
+                      ),
+                      Text(
+                        first.$2.status == 'OPEN'
+                            ? 'Nadie la ha visto aún'
+                            : 'La vio ${first.$2.acknowledgedByName ?? 'el personal'}',
+                        style: ui.text.meta,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      UiButton(
+                        label: 'Ver',
+                        variant: UiButtonVariant.secondary,
+                        size: UiButtonSize.sm,
+                        onPressed: () => context.push(
+                          representedPath(first.$1.patientId, RepresentedTab.ayuda),
+                          extra: first.$1,
+                        ),
+                      ),
+                      if (canRaise) raise,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Las próximas citas de quienes representa, en una lista; cada una dice para quién.
+class _GuardianAppointments extends StatelessWidget {
+  const _GuardianAppointments({required this.data, required this.now});
+
+  final SubjectHomeData data;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = context.ui;
+    final entries = [
+      for (final g in data.represented)
+        for (final a in g.appointments)
+          if (a.isOpen) (g, a),
+    ]..sort((x, y) => '${x.$2.date} ${x.$2.time}'.compareTo('${y.$2.date} ${y.$2.time}'));
+    final without = [
+      for (final g in data.represented)
+        if (!g.appointments.any((a) => a.isOpen))
+          g.patientName.isNotEmpty ? g.patientName : 'Representado',
+    ];
+    final shown = entries.take(2).toList();
+    final line = without.isEmpty || shown.isEmpty
+        ? null
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(Icons.event_outlined, size: 16, color: ui.colors.textSecondary),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(withoutAppointmentsText(without), style: ui.text.meta)),
+            ],
+          );
+    return UiSection(
+      title: 'Próximas citas',
+      bare: true,
+      action: UiButton(
+        label: 'Ver todas',
+        variant: UiButtonVariant.text,
+        size: UiButtonSize.sm,
+        onPressed: () => context.go('/citas'),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (shown.isEmpty)
+            const UiCard(
+              padding: EdgeInsets.zero,
+              child: UiListItem(
+                leading: UiIconBox(icon: Icons.event_outlined, tone: UiTone.neutral, size: 36),
+                title: 'Nadie tiene citas próximas',
+              ),
+            )
+          else
+            UiCard(
+              padding: EdgeInsets.zero,
+              clip: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (g, a)) in shown.indexed) ...[
+                    if (i > 0) Container(height: 1, color: uiSubtleBorder(ui.colors)),
+                    AppointmentRow(
+                      appointment: a,
+                      forOther: true,
+                      forName: firstNameOf(g.patientName),
+                      onTap: () => context.push(
+                        subjectAppointmentPath(a.appointmentId, patientId: g.patientId),
+                        extra: SubjectAppointmentArgs(
+                          appointment: a,
+                          patientId: g.patientId,
+                          patientName: g.patientName,
+                          canManage: g.canManage,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (line != null) ...[const SizedBox(height: 12), line],
+        ],
+      ),
     );
   }
 }
@@ -392,32 +812,82 @@ class _Record extends StatelessWidget {
   }
 }
 
+/// Quienes representa: su próxima cita y, a la derecha, lo que espera algo (una alerta
+/// abierta, un médico por decidir). Cada fila abre la página de la persona.
 class _Represented extends StatelessWidget {
-  const _Represented({required this.people});
+  const _Represented({required this.data, required this.now});
 
-  final List<RepresentedAppointments> people;
+  final SubjectHomeData data;
+  final DateTime now;
+
+  String _next(Appointment a) {
+    final day = DateTime.tryParse(a.date);
+    if (day != null && DateUtils.isSameDay(day, now)) return '${a.serviceName} hoy, ${a.time}';
+    return 'Cita el ${formatDay(a.date, weekday: false)}, ${a.time}';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final groups = {for (final r in data.represented) r.patientId: r};
+    // Sin la lista de representaciones (falló), al menos los que tienen citas.
+    final people = data.guardians.isNotEmpty
+        ? [for (final g in data.guardians) (g.patientId, representedName(g), g)]
+        : [
+            for (final r in data.represented)
+              (r.patientId, r.patientName.isNotEmpty ? r.patientName : 'Representado', null),
+          ];
     return UiSection(
-      title: 'Personas que representas',
+      title: data.mine == null ? 'Quienes representas' : 'Personas que representas',
       child: Column(
         children: [
-          for (final (i, r) in people.indexed) ...[
+          for (final (i, (id, name, g)) in people.indexed) ...[
             if (i > 0) Container(height: 1, color: uiSubtleBorder(context.ui.colors)),
-            UiListItem(
-              leading: UiAvatar(name: r.patientName.isNotEmpty ? r.patientName : r.patientId),
-              title: r.patientName.isNotEmpty ? r.patientName : r.patientId,
-              detail: r.appointments.isEmpty
-                  ? 'Sin citas próximas'
-                  : 'Próxima cita: ${formatDay(r.appointments.first.date)}, '
-                        '${r.appointments.first.time}',
-              chevron: true,
-              onTap: () => context.push('/profile/represented/${r.patientId}'),
-            ),
+            _personRow(context, id, name, g, groups[id]),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _personRow(
+    BuildContext context,
+    String id,
+    String name,
+    Guardian? g,
+    RepresentedAppointments? group,
+  ) {
+    final alert = data.openAlert(id);
+    final pending = data.pendingAccesses[id] ?? 0;
+    final next = group?.appointments.where((a) => a.isOpen).firstOrNull;
+    final detail = next != null
+        ? _next(next)
+        : group != null
+        ? 'Sin citas próximas'
+        : g != null
+        ? guardianSentence(g)
+        : null;
+    final Widget? trailing = alert != null
+        ? UiStatusChip(
+            alert.byGuardian ? 'Alerta abierta' : 'Pidió ayuda',
+            tone: UiTone.error,
+            dot: true,
+          )
+        : pending > 0
+        ? UiStatusChip('$pending por decidir', tone: UiTone.warning, dot: true)
+        : null;
+    final tab = alert != null
+        ? RepresentedTab.ayuda
+        : pending > 0
+        ? RepresentedTab.acceso
+        : null;
+    return UiListItem(
+      leading: UiAvatar(name: name),
+      title: name,
+      detail: detail,
+      meta: g == null ? null : relationTypeLabels[g.relationType],
+      trailing: trailing,
+      chevron: true,
+      onTap: () => context.push(representedPath(id, tab), extra: g),
     );
   }
 }

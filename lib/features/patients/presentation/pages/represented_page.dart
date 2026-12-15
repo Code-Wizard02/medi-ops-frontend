@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
-import '../../../../shared/theme/app_colors.dart';
-import '../../../../shared/theme/app_dimensions.dart';
-import '../../../../shared/theme/app_typography.dart';
+import '../../../../ui/design_system/design_system.dart';
 import '../../domain/patient_models.dart';
 import '../../infrastructure/patients_repository.dart';
+import '../components/represented_widgets.dart';
 
-/// Pacientes que represento (HU-013): sólo relaciones activas y vigentes, cada una con
-/// sus acciones habilitadas. Elegir un representado no evita la validación por recurso.
+/// Quienes representas (HU-013): sólo relaciones activas y vigentes. Cada persona con su
+/// relación y, en una frase, lo que puedes hacer por ella; tocarla abre su página.
 class RepresentedPage extends StatefulWidget {
   const RepresentedPage({super.key});
 
@@ -20,94 +18,103 @@ class RepresentedPage extends StatefulWidget {
 }
 
 class _RepresentedPageState extends State<RepresentedPage> {
-  late final Future<AppResult<List<Guardian>>> _future =
-      serviceLocator<PatientsRepository>().represented();
+  late Future<AppResult<List<Guardian>>> _future = _load();
+
+  Future<AppResult<List<Guardian>>> _load() => serviceLocator<PatientsRepository>().represented();
+
+  void _back() => context.canPop() ? context.pop() : context.go('/home');
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: colors.textHeading),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/profile'),
-        ),
-        title: Text('Mis representados', style: AppTypography.heading3(context)),
-      ),
-      body: FutureBuilder<AppResult<List<Guardian>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          final result = snapshot.data;
-          if (result == null) return const Center(child: CircularProgressIndicator());
-          return switch (result) {
-            FailureResult(failure: final f) => Center(child: Text(f.message)),
-            Success(value: final list) when list.isEmpty => Center(
-                child: Padding(
-                  padding: AppDimensions.paddingPage,
-                  child: Text(
-                    'No representas a ningún paciente. La clínica registra la relación '
-                    'con tu correo y define qué puedes hacer.',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.bodyMedium(context).copyWith(color: colors.textMuted),
+    final ui = context.ui;
+    final pad = context.uiPagePad;
+    return FutureBuilder<AppResult<List<Guardian>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final result = snapshot.data;
+        final Widget body = switch (result) {
+          null => const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          FailureResult(failure: final f) => UiNotice(
+            tone: UiTone.error,
+            icon: Icons.error_outline_rounded,
+            title: 'No pudimos cargar a quienes representas',
+            body: f.message,
+            action: UiButton(
+              label: 'Reintentar',
+              variant: UiButtonVariant.secondary,
+              size: UiButtonSize.sm,
+              onPressed: () => setState(() => _future = _load()),
+            ),
+          ),
+          Success(value: final list) when list.isEmpty => const UiCard(
+            child: UiEmptyState(
+              icon: Icons.people_outline_rounded,
+              title: 'Aún no representas a nadie',
+              body:
+                  'La clínica registra que representas a alguien (por ejemplo, a tu hijo) con tu '
+                  'correo y decide qué puedes hacer. Cuando lo haga, aparecerá aquí.',
+            ),
+          ),
+          Success(value: final list) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              UiItemList(
+                children: [
+                  for (final g in list)
+                    UiListItem(
+                      leading: UiAvatar(name: representedName(g), size: 44),
+                      title: representedName(g),
+                      detail: guardianSentence(g),
+                      meta: guardianMeta(g),
+                      chevron: true,
+                      onTap: () => context.push('/profile/represented/${g.patientId}', extra: g),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Si falta alguien o necesitas hacer algo más, pídeselo a su clínica: ella '
+                'registra la relación con tu correo.',
+                style: ui.text.meta,
+              ),
+            ],
+          ),
+        };
+        final loaded = result is Success<List<Guardian>> && result.value.isNotEmpty;
+        return RefreshIndicator(
+          onRefresh: () async {
+            final next = _load();
+            setState(() => _future = next);
+            await next;
+          },
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 40),
+            children: [
+              UiSubpageHeader(
+                title: 'Quienes representas',
+                subtitle: loaded
+                    ? 'Lo que puedes hacer por cada persona lo decide su clínica.'
+                    : null,
+                backLabel: 'Inicio',
+                onBack: _back,
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: body,
                   ),
                 ),
               ),
-            Success(value: final list) => ListView.separated(
-                padding: AppDimensions.paddingPage,
-                itemCount: list.length,
-                separatorBuilder: (_, _) => AppDimensions.gap12,
-                itemBuilder: (context, i) {
-                  final g = list[i];
-                  return Container(
-                    padding: const EdgeInsets.all(AppDimensions.space16),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: colors.border),
-                      borderRadius: AppDimensions.borderRadiusLg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(g.patientName, style: AppTypography.labelLarge(context)),
-                        AppDimensions.gap4,
-                        Text(
-                          '${relationTypeLabels[g.relationType] ?? g.relationType}'
-                          '${g.validUntil != null ? ' · vigente hasta ${formatDate(g.validUntil!)}' : ''}',
-                          style: AppTypography.bodySmall(context).copyWith(color: colors.textMuted),
-                        ),
-                        AppDimensions.gap12,
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: g.enabledActions.isEmpty
-                              ? [const Text('Sin acciones habilitadas todavía.')]
-                              : [
-                                  for (final a in g.enabledActions)
-                                    ShadBadge(child: Text(guardianPermissionLabels[a] ?? a)),
-                                ],
-                        ),
-                        if (g.enabledActions.contains('viewHistory') ||
-                            g.enabledActions.contains('approveDoctorAccess')) ...[
-                          AppDimensions.gap12,
-                          ShadButton.outline(
-                            size: ShadButtonSize.sm,
-                            leading: const Icon(LucideIcons.fileText, size: 14),
-                            onPressed: () =>
-                                context.push('/profile/represented/${g.patientId}', extra: g),
-                            child: const Text('Expediente y accesos'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-              ),
-          };
-        },
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

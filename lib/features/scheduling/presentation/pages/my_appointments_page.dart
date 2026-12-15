@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/service_locator.dart';
 import '../../../../core/result/app_result.dart';
+import '../../../patients/domain/patient_models.dart' show relationTypeLabels;
 import '../../../../ui/design_system/design_system.dart';
+import '../../../patients/infrastructure/patients_repository.dart';
+import '../../../patients/presentation/components/represented_widgets.dart';
 import '../../../payments/presentation/components/payment_widgets.dart'
     show startAppointmentPayment;
 import '../../../telemedicine/infrastructure/telemedicine_repository.dart';
@@ -118,24 +121,74 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     _ => null,
   };
 
-  List<_Entry> get _upcoming => [
+  List<_Entry> get _upcoming => _sorted([
     for (final a in _ownPage?.appointments ?? const <Appointment>[]) _Entry(a),
     for (final g in _groups)
       for (final a in g.appointments)
         _Entry(a, patientId: g.patientId, patientName: g.patientName, canManage: g.canManage),
-  ];
+  ]);
+
+  /// Por fecha y hora; el historial, de la más reciente a la más vieja.
+  static List<_Entry> _sorted(List<_Entry> entries, {bool newestFirst = false}) {
+    String key(_Entry e) => '${e.appointment.date} ${e.appointment.time}';
+    return entries
+      ..sort((a, b) => newestFirst ? key(b).compareTo(key(a)) : key(a).compareTo(key(b)));
+  }
+
+  /// «Para Ana» sólo cuando la lista mezcla personas.
+  String? _forName(_Entry e) {
+    if (_groups.isEmpty) return null;
+    final name = e.patientName;
+    if (e.patientId == null) return 'ti';
+    return name == null || name.isEmpty ? 'tu representado' : firstNameOf(name);
+  }
 
   bool get _canBook =>
       (_ownPage?.organizations.isNotEmpty ?? false) || _groups.any((g) => g.canManage);
 
   Future<void> _book({String? patientId}) async {
+    var who = patientId;
+    if (who == null && _groups.isNotEmpty) {
+      final picked = await _pickWho();
+      if (picked == null || !mounted) return;
+      who = picked.id;
+    }
     await context.push(
-      Uri(
-        path: '/citas/agendar',
-        queryParameters: patientId == null ? null : {'para': patientId},
-      ).toString(),
+      Uri(path: '/citas/agendar', queryParameters: who == null ? null : {'para': who}).toString(),
     );
     if (mounted) await _load();
+  }
+
+  /// «¿Para quién es la cita?»: quien no se puede agendar sale apagado y dice por qué.
+  Future<({String? id})?> _pickWho() async {
+    final own = _ownPage?.organizations.isNotEmpty ?? false;
+    final relations = switch (await serviceLocator<PatientsRepository>().represented()) {
+      Success(value: final list) => {
+        for (final g in list) g.patientId: relationTypeLabels[g.relationType] ?? '',
+      },
+      FailureResult() => const <String, String>{},
+    };
+    if (!mounted) return null;
+    final people = <PersonChoice>[
+      if (own) (id: null, name: 'Para mí', detail: 'Tu propia cita', reason: null),
+      for (final g in _groups)
+        (
+          id: g.patientId,
+          name: g.patientName.isNotEmpty ? g.patientName : 'Representado',
+          detail: relations[g.patientId] ?? '',
+          reason: g.canManage ? null : 'Sólo puedes ver sus citas',
+        ),
+    ];
+    final open = people.where((p) => p.reason == null).toList();
+    if (open.length == 1 && open.length == people.length) return (id: open.first.id);
+    return pickPerson(
+      context,
+      title: '¿Para quién es la cita?',
+      people: people,
+      footnote: people.any((p) => p.reason != null)
+          ? 'Para agendarle a alguien más, pide a su clínica el permiso de gestionar sus citas.'
+          : null,
+    );
   }
 
   SubjectAppointmentArgs _args(_Entry e) => SubjectAppointmentArgs(
@@ -209,6 +262,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
             AppointmentRow(
               appointment: e.appointment,
               forOther: e.patientId != null,
+              forName: _forName(e),
               showOrganization: orgs.length > 1,
               selected: panel && e.appointment.appointmentId == _selected,
               action: actions ? _action(e) : null,
@@ -263,64 +317,82 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     );
   }
 
-  Widget _upcomingBody({required bool panel}) {
+  /// Quienes pueden ver sus citas pero no tienen próximas: una línea, no un bloque cada uno.
+  Widget? _withoutAppointments() {
+    final names = [
+      for (final g in _groups)
+        if (g.appointments.isEmpty) g.patientName.isNotEmpty ? g.patientName : 'Representado',
+    ];
+    if (names.isEmpty) return null;
     final ui = context.ui;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.event_outlined, size: 16, color: ui.colors.textSecondary),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text(withoutAppointmentsText(names), style: ui.text.meta)),
+      ],
+    );
+  }
+
+  Widget _upcomingBody({required bool panel}) {
     final own = _ownPage;
-    final sections = <Widget>[];
-    if (own != null) {
-      final mine = [for (final a in own.appointments) _Entry(a)];
-      final content = mine.isEmpty ? _ownEmpty(own) : _list(mine, panel: panel);
-      sections.add(
-        _groups.isEmpty ? content : UiSection(title: 'Tuyas', bare: true, child: content),
-      );
-    } else if (_groups.isEmpty) {
+    final entries = _upcoming;
+    if (own == null && _groups.isEmpty) {
       final f = switch (_own) {
         FailureResult(failure: final f) => f.message,
         _ => null,
       };
-      sections.add(
-        UiNotice(
-          tone: UiTone.error,
-          icon: Icons.error_outline_rounded,
-          title: 'No pudimos cargar tus citas',
-          body: _groupsError ?? f,
-          action: UiButton(
-            label: 'Reintentar',
-            variant: UiButtonVariant.text,
-            size: UiButtonSize.sm,
-            onPressed: _load,
-          ),
+      return UiNotice(
+        tone: UiTone.error,
+        icon: Icons.error_outline_rounded,
+        title: 'No pudimos cargar tus citas',
+        body: _groupsError ?? f,
+        action: UiButton(
+          label: 'Reintentar',
+          variant: UiButtonVariant.text,
+          size: UiButtonSize.sm,
+          onPressed: _load,
         ),
       );
     }
-    for (final g in _groups) {
-      final entries = [
-        for (final a in g.appointments)
-          _Entry(a, patientId: g.patientId, patientName: g.patientName, canManage: g.canManage),
-      ];
-      sections.add(
-        UiSection(
-          title: g.patientName.isNotEmpty ? g.patientName : 'Representado',
-          bare: true,
-          action: g.canManage
+    final without = _withoutAppointments();
+    final Widget main;
+    if (entries.isNotEmpty) {
+      main = _list(entries, panel: panel);
+    } else if (own != null) {
+      main = _ownEmpty(own);
+    } else {
+      main = UiCard(
+        child: UiEmptyState(
+          icon: Icons.event_outlined,
+          title: 'Nadie tiene citas próximas',
+          body: _canBook
+              ? 'Agenda para quien puedas, o pídeselo a su clínica.'
+              : 'Cuando su clínica les agende una cita, la verás aquí.',
+          action: _canBook
               ? UiButton(
-                  label: 'Agendar',
+                  label: 'Agendar cita',
                   icon: Icons.edit_calendar_outlined,
-                  variant: UiButtonVariant.text,
+                  variant: UiButtonVariant.soft,
                   size: UiButtonSize.sm,
-                  onPressed: () => _book(patientId: g.patientId),
+                  onPressed: _book,
                 )
               : null,
-          child: entries.isEmpty
-              ? UiCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('Sin citas próximas.', style: ui.text.support),
-                )
-              : _list(entries, panel: panel),
         ),
       );
+      return main;
     }
-    return _gap(sections);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        main,
+        if (without != null) ...[const SizedBox(height: 12), without],
+      ],
+    );
   }
 
   Widget _pastBody() {
@@ -332,36 +404,19 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     }
     final sections = <Widget>[];
     final byMonth = <String, List<_Entry>>{};
-    for (final a in _ownPast) {
-      final d = DateTime.tryParse(a.date);
-      byMonth.putIfAbsent(d == null ? 'Antes' : monthTitle(d), () => []).add(_Entry(a));
+    final past = _sorted([
+      for (final a in _ownPast) _Entry(a),
+      for (final g in _groups)
+        for (final a in _groupsPast[g.patientId] ?? const <Appointment>[])
+          _Entry(a, patientId: g.patientId, patientName: g.patientName, canManage: g.canManage),
+    ], newestFirst: true);
+    for (final e in past) {
+      final d = DateTime.tryParse(e.appointment.date);
+      byMonth.putIfAbsent(d == null ? 'Antes' : monthTitle(d), () => []).add(e);
     }
     for (final MapEntry(key: month, value: entries) in byMonth.entries) {
       sections.add(
         UiSection(title: month, bare: true, child: _list(entries, panel: false, actions: false)),
-      );
-    }
-    for (final g in _groups) {
-      final past = _groupsPast[g.patientId] ?? const [];
-      if (past.isEmpty) continue;
-      sections.add(
-        UiSection(
-          title: g.patientName.isNotEmpty ? g.patientName : 'Representado',
-          bare: true,
-          child: _list(
-            [
-              for (final a in past)
-                _Entry(
-                  a,
-                  patientId: g.patientId,
-                  patientName: g.patientName,
-                  canManage: g.canManage,
-                ),
-            ],
-            panel: false,
-            actions: false,
-          ),
-        ),
       );
     }
     if (sections.isEmpty) {
@@ -434,6 +489,8 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
             title: 'Citas',
             subtitle: _groups.isEmpty
                 ? 'Tus citas en cada clínica.'
+                : _ownPage == null
+                ? 'De quienes representas.'
                 : 'Las tuyas y las de quienes representas.',
             titleSize: wide ? 28 : 24,
             actions: [

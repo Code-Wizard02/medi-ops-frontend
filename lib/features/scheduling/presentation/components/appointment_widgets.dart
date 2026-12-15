@@ -207,11 +207,15 @@ class AppointmentRow extends StatelessWidget {
     this.selected = false,
     this.showOrganization = false,
     this.forOther = false,
+    this.forName,
     this.action,
   });
 
   final Appointment appointment;
   final VoidCallback onTap;
+
+  /// «Para Ana»: en las listas que mezclan citas de varias personas.
+  final String? forName;
 
   /// La que se ve en el panel de la derecha (ventana ancha).
   final bool selected;
@@ -251,6 +255,14 @@ class AppointmentRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (forName != null)
+                          Text(
+                            'Para $forName',
+                            style: ui.text.meta.copyWith(
+                              color: c.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         Text('${a.time} · ${a.serviceName}', style: ui.text.item),
                         const SizedBox(height: 2),
                         Text(

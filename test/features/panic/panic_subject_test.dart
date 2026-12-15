@@ -206,7 +206,7 @@ void main() {
       verify(() => _repo.raise('o2', message: '', patientId: null)).called(1);
       // El repetido lo dice tal cual, con los intentos.
       expect(find.text('Ya habías pedido ayuda'), findsOneWidget);
-      expect(find.text('Hoy a las 16:33 · 2 intentos'), findsOneWidget);
+      expect(find.text('Hoy a las 16:33 · la pediste tú · 2 intentos'), findsOneWidget);
     });
 
     testWidgets('en ventana ancha la hoja va al lado', (tester) async {
