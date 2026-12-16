@@ -3,11 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/service_locator.dart';
+import '../../../../core/notifications/native_notifications.dart';
 import '../../../../core/result/app_result.dart';
 import '../../../../ui/design_system/design_system.dart';
 import '../../../auth/presentation/cubits/auth_cubit.dart';
 import '../../../auth/presentation/cubits/auth_state.dart';
 import '../../../patients/infrastructure/patients_repository.dart';
+import '../../../patients/presentation/components/patient_dialogs.dart';
 import '../components/notification_preferences_section.dart';
 
 /// «Avisos y recordatorios» (`/notificaciones/preferencias`, etapa 25): una sola pantalla
@@ -97,10 +99,62 @@ class _NotificationPreferencesPageState extends State<NotificationPreferencesPag
           padding: EdgeInsets.symmetric(horizontal: context.uiPagePad),
           child: Align(
             alignment: Alignment.topLeft,
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: body),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  body,
+                  if (_ready && NativeNotifications.instance.supported) ...[
+                    const SizedBox(height: 24),
+                    const _PhoneNoticeTest(),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Prueba: un aviso nativo con el sonido de MediOps. Llega a los 5 segundos para que dé tiempo
+/// de salir de la app y verlo como lo verá cuando lo mande el servidor.
+class _PhoneNoticeTest extends StatelessWidget {
+  const _PhoneNoticeTest();
+
+  Future<void> _send(BuildContext context) async {
+    final notices = NativeNotifications.instance;
+    final allowed = await notices.requestPermission();
+    if (!context.mounted) return;
+    if (!allowed) {
+      toast(
+        context,
+        'Activa las notificaciones de MediOps en los ajustes del teléfono.',
+        error: true,
+      );
+      return;
+    }
+    toast(context, 'Sal de la app: el aviso llega en 5 segundos.');
+    await Future<void>.delayed(const Duration(seconds: 5));
+    await notices.show(
+      title: 'Alerta de Ana López',
+      body: '«Me siento mareada y con el pecho apretado». Ábrela para atenderla.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return UiSection(
+      title: 'Prueba en este teléfono',
+      child: UiListItem(
+        leading: const UiIconBox(icon: Icons.notifications_active_outlined),
+        title: 'Probar un aviso',
+        detail: 'Llega en 5 segundos con el sonido de MediOps, aunque estés fuera de la app.',
+        chevron: true,
+        onTap: () => _send(context),
+      ),
     );
   }
 }
