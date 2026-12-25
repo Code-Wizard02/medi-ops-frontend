@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/di/service_locator.dart';
+import '../../../core/router/app_router.dart' show appBackButtonDispatcher;
+import '../../../core/router/back_navigation.dart' show topLevelRoutes;
 import '../../../features/auth/presentation/cubits/auth_cubit.dart';
 import '../../../features/auth/presentation/cubits/auth_state.dart';
 import '../../../features/organizations/presentation/cubits/organizations_cubit.dart';
@@ -100,7 +102,6 @@ class _MainLayoutState extends State<MainLayout> {
     // (ni Perfil) va sin barras, y se sale con la flecha o el retroceso nativo.
     final menuRoute = location == '/profile' || nav.all.any((d) => d.path == location);
     final fullScreen = !wide && !menuRoute;
-    final parent = menuRoute ? null : _parentOf(location);
 
     void onSelected(int i) {
       final d = items[i];
@@ -141,8 +142,8 @@ class _MainLayoutState extends State<MainLayout> {
                 const _PhoneTopBar()
               // Las subpantallas ya traen su flecha; las de primer nivel que no son del
               // menú (p. ej. el resultado de un pago) la reciben aquí.
-              else if (_topLevelRoutes.contains(location))
-                _BackRow(onBack: () => _goBack(context, parent!)),
+              else if (topLevelRoutes.contains(location))
+                _BackRow(onBack: () => _goBack(context)),
               // Las páginas fijan su propio padding, así que el espacio de la barra
               // flotante (que UiShell reserva en MediaQuery) se deja aquí.
               Expanded(
@@ -170,24 +171,18 @@ class _MainLayoutState extends State<MainLayout> {
       ),
     );
 
-    // El retroceso nativo vuelve a la pantalla de arriba aunque no haya historial
-    // (se llegó con `go`), en lugar de cerrar la app.
-    if (parent == null || GoRouter.of(context).canPop()) return scaffold;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(parent);
-      },
-      child: scaffold,
-    );
+    // El retroceso nativo (historial y «¿Salir?») lo resuelve appBackButtonDispatcher.
+    return scaffold;
   }
 
-  void _goBack(BuildContext context, String parent) {
+  /// La flecha de las pantallas de primer nivel fuera del menú: lo apilado con `push`
+  /// vuelve con `pop`; lo demás, a la pantalla anterior del historial.
+  void _goBack(BuildContext context) {
     final router = GoRouter.of(context);
     if (router.canPop()) {
       router.pop();
     } else {
-      context.go(parent);
+      appBackButtonDispatcher.back();
     }
   }
 
@@ -314,12 +309,21 @@ class _MainLayoutState extends State<MainLayout> {
           Icons.medication_outlined,
           Icons.medication_rounded,
         ),
-      if (isDoctor || caps.contains('appointments.manage') || caps.contains('org.admin'))
+      // La agenda es de quien atiende o la gestiona; la página no le muestra nada a los
+      // demás. Quien administra sin operarla (la dueña) conserva los servicios.
+      if (isDoctor || caps.contains('appointments.manage'))
         const _Destination(
           '/agenda',
           'Agenda',
           Icons.calendar_month_outlined,
           Icons.calendar_month_rounded,
+        )
+      else if (caps.contains('org.admin'))
+        const _Destination(
+          '/agenda/servicios',
+          'Servicios',
+          Icons.tune_outlined,
+          Icons.tune_rounded,
         ),
       // Paciente o tutor sin equipo: sus citas, pagos y directorio van en la barra;
       // al personal, en su perfil.
@@ -439,6 +443,7 @@ const _priority = [
   '/indicadores',
   '/auditoria',
   '/pagos',
+  '/agenda/servicios',
   '/notificaciones',
 ];
 
@@ -454,6 +459,7 @@ const _groups = {
   '/auditoria': 'Gestión',
   '/pagos': 'Gestión',
   '/notificaciones': 'Gestión',
+  '/agenda/servicios': 'Gestión',
 };
 
 const _descriptions = {
@@ -467,6 +473,7 @@ const _descriptions = {
   '/auditoria': 'Quién hizo qué y cuándo',
   '/pagos': 'Cobros y conciliación',
   '/notificaciones': 'Avisos y recordatorios enviados',
+  '/agenda/servicios': 'Lo que ofrece la clínica y cómo se confirman las citas',
   '/directorio': 'Clínicas a las que puedes unirte',
 };
 
@@ -509,29 +516,7 @@ class _NavPlan {
 /// Rutas de primer nivel del marco (las de `ShellRoute` en app_router.dart). Sus
 /// páginas no dibujan flecha de regreso; las subrutas (`/patients/:id`,
 /// `/profile/seguridad`…) sí.
-const _topLevelRoutes = {
-  '/home',
-  '/profile',
-  '/patients',
-  '/directorio',
-  '/agenda',
-  '/citas',
-  '/recetas',
-  '/indicadores',
-  '/auditoria',
-  '/pagos',
-  '/pagos/mock-checkout',
-  '/mis-pagos',
-  '/clinical/my-patients',
-  '/clinical/access-requests',
-  '/memberships',
-  '/alertas',
-  '/interconsultas',
-  '/notificaciones',
-};
 
-/// A dónde regresa una pantalla completa sin historial: la ruta de arriba
-/// (`/patients/123` → `/patients`); las de primer nivel, al inicio.
 /// La ruta que se ve. Con `push` el estado del shell sigue siendo el de la ruta base
 /// (`/agenda`), así que se toma la última pantalla apilada (`/agenda/cita/…`).
 String _visiblePath(BuildContext context) {
@@ -539,18 +524,6 @@ String _visiblePath(BuildContext context) {
   final last = config.isEmpty ? null : config.last;
   if (last is ImperativeRouteMatch) return last.matches.uri.path;
   return GoRouterState.of(context).uri.path;
-}
-
-String _parentOf(String location) {
-  if (_topLevelRoutes.contains(location)) return '/home';
-  // Los resultados (cita agendada, pago) traen sus propias acciones y regresan a Citas.
-  if (location == '/pagos/resultado' || location == '/citas/agendada') return '/citas';
-  // El detalle de una cita: /citas/cita/… regresa a /citas, no a /citas/cita.
-  if (location.startsWith('/citas/cita/') && !location.endsWith('/cambiar')) return '/citas';
-  if (location.startsWith('/mis-pagos/pago/')) return '/mis-pagos';
-  if (location.startsWith('/pagos/pago/')) return '/pagos';
-  final cut = location.lastIndexOf('/');
-  return cut <= 0 ? '/home' : location.substring(0, cut);
 }
 
 OrganizationContext? _activeMembership(BuildContext context) {

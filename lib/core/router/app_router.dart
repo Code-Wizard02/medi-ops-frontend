@@ -49,6 +49,7 @@ import '../../features/scheduling/presentation/pages/subject_booking_page.dart';
 import '../../features/scheduling/presentation/pages/services_page.dart';
 import '../../shared/presentation/layouts/main_layout.dart';
 import '../../shared/presentation/pages/splash_page.dart';
+import 'back_navigation.dart';
 import 'go_router_refresh_stream.dart';
 import '../../features/prescriptions/presentation/pages/issued_prescriptions_page.dart';
 import '../../features/prescriptions/presentation/pages/verify_prescription_page.dart';
@@ -72,8 +73,14 @@ import '../../features/payments/presentation/pages/payment_result_page.dart';
 
 final AuthCubit _authCubit = serviceLocator<AuthCubit>();
 
+final _popups = PopupTracker();
+
+/// El retroceso nativo con historial y la pregunta antes de salir.
+final appBackButtonDispatcher = AppBackButtonDispatcher(appRouter, _popups);
+
 final appRouter = GoRouter(
   initialLocation: '/',
+  observers: [_popups.observer()],
   refreshListenable: GoRouterRefreshStream(_authCubit.stream),
   redirect: (context, state) {
     final authState = _authCubit.state;
@@ -222,6 +229,7 @@ final appRouter = GoRouter(
       },
     ),
     ShellRoute(
+      observers: [_popups.observer()],
       builder: (context, state, child) {
         return MainLayout(child: child);
       },
@@ -498,9 +506,7 @@ final appRouter = GoRouter(
                     m.effectiveCapabilities.contains(NotificationCaps.read));
             final canRead = activeOrgId == null
                 ? auth.profile.memberships.any(reads)
-                : auth.profile.memberships.any(
-                    (m) => m.organizationId == activeOrgId && reads(m),
-                  );
+                : auth.profile.memberships.any((m) => m.organizationId == activeOrgId && reads(m));
             return canRead ? null : '/home';
           },
           builder: (context, state) => const NotificationsConsolePage(),
