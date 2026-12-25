@@ -100,6 +100,21 @@ class _ServicesPageState extends State<ServicesPage> {
 
   void _back() => context.canPop() ? context.pop() : context.go('/agenda');
 
+  /// Quien administra la clínica sin operar agendas (la dueña) entra aquí desde el menú:
+  /// la pantalla es de primer nivel y no regresa a una agenda que no tiene.
+  /// Con [ServicesPage.organizationId] dado (pruebas) se toma como parte de la agenda.
+  bool _operatesAgenda(BuildContext context) {
+    if (widget.organizationId != null) return true;
+    final auth = context.read<AuthCubit>().state;
+    if (auth is! Authenticated) return true;
+    final org = _org ?? activeOrganizationId(context);
+    final m = auth.profile.memberships
+        .where((m) => m.organizationId == org && m.status == 'ACTIVE')
+        .firstOrNull;
+    if (m == null) return true;
+    return m.operationalRole == 'DOCTOR' || m.effectiveCapabilities.contains(SchedulingCaps.manage);
+  }
+
   Future<void> _savePolicy() async {
     final value = _policy!;
     setState(() => _savingPolicy = true);
@@ -168,20 +183,24 @@ class _ServicesPageState extends State<ServicesPage> {
     final wide = context.uiWide;
     final catalog = _catalog;
     final empty = catalog != null && catalog.services.isEmpty;
-    final header = UiSubpageHeader(
-      title: 'Servicios',
-      subtitle: 'Lo que ofreces al agendar y cómo se confirman las citas.',
-      backLabel: 'Agenda',
-      onBack: _back,
-      titleAction: catalog == null || empty
-          ? null
-          : UiButton(
-              label: 'Nuevo servicio',
-              icon: Icons.add_rounded,
-              size: wide ? UiButtonSize.md : UiButtonSize.sm,
-              onPressed: () => _edit(),
-            ),
-    );
+    const subtitle = 'Lo que ofreces al agendar y cómo se confirman las citas.';
+    final add = catalog == null || empty
+        ? null
+        : UiButton(
+            label: 'Nuevo servicio',
+            icon: Icons.add_rounded,
+            size: wide ? UiButtonSize.md : UiButtonSize.sm,
+            onPressed: () => _edit(),
+          );
+    final Widget header = _operatesAgenda(context)
+        ? UiSubpageHeader(
+            title: 'Servicios',
+            subtitle: subtitle,
+            backLabel: 'Agenda',
+            onBack: _back,
+            titleAction: add,
+          )
+        : UiScreenHeader(title: 'Servicios', subtitle: subtitle, actions: [?add]);
     final Widget body;
     if (catalog == null && _error != null) {
       body = UiEmptyState(

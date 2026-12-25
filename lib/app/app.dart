@@ -21,22 +21,14 @@ class MediopsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(
-          create: (_) => serviceLocator<AuthCubit>()..initialize(),
-          lazy: false,
-        ),
-        BlocProvider(
-          create: (_) => serviceLocator<SettingsCubit>(),
-        ),
-        BlocProvider(
-          create: (_) => serviceLocator<OrganizationsCubit>(),
-        ),
+        BlocProvider(create: (_) => serviceLocator<AuthCubit>()..initialize(), lazy: false),
+        BlocProvider(create: (_) => serviceLocator<SettingsCubit>()),
+        BlocProvider(create: (_) => serviceLocator<OrganizationsCubit>()),
       ],
       // La organización activa es de cada usuario: se vuelve a leer al iniciar
       // sesión, también al recargar la página o al cambiar de cuenta.
       child: BlocListener<AuthCubit, AuthState>(
-        listenWhen: (previous, current) =>
-            previous is! Authenticated && current is Authenticated,
+        listenWhen: (previous, current) => previous is! Authenticated && current is Authenticated,
         listener: (context, state) =>
             context.read<OrganizationsCubit>().fetchActiveOrganizationId(),
         child: BlocBuilder<SettingsCubit, SettingsState>(
@@ -51,8 +43,8 @@ class MediopsApp extends StatelessWidget {
               darkTheme: AppTheme.shad(dark),
               themeMode: state.themeMode,
               // El brillo efectivo lo decide shadcn (también en modo sistema).
-              materialThemeBuilder: (context, theme) => AppTheme.material(
-                  theme.brightness == Brightness.dark ? dark : light),
+              materialThemeBuilder: (context, theme) =>
+                  AppTheme.material(theme.brightness == Brightness.dark ? dark : light),
               locale: state.locale,
               localizationsDelegates: const [
                 AppLocalizations.delegate,
@@ -61,7 +53,10 @@ class MediopsApp extends StatelessWidget {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: const [Locale('en'), Locale('es')],
-              routerConfig: appRouter,
+              routerDelegate: appRouter.routerDelegate,
+              routeInformationParser: appRouter.routeInformationParser,
+              routeInformationProvider: appRouter.routeInformationProvider,
+              backButtonDispatcher: appBackButtonDispatcher,
             );
           },
         ),
